@@ -1,11 +1,25 @@
 {
- "versionCode": 105,
- "versionName": "2.33.2",
+ "versionCode": 106,
+ "versionName": "2.33.3",
  "date": "2026-11-28",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.2-b105/narrativ-v2.33.2-b105.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.3-b106/narrativ-v2.33.3-b106.apk",
  "sizeMb": 12.4,
- "sha256": "5117af6389d90ebad34e761e73622e9f1801cf7e0d7166fb95e5835d91514f1c",
+ "sha256": "e92a4116d29a5c12f322e4438a3ee65f00ce6b8a941cc996ac03a666ab801c58",
  "changelog": [
+  {
+   "version": "2.33.3",
+   "date": "2026-11-28",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Research queue shows what Narrativ.ai will study next, kept full through the day: today's list less the work already done, then the stocks past the daily cap and never-studied stocks (feedback #273)"
+    },
+    {
+     "type": "fixed",
+     "text": "Home \u203a Today's funnel: each bar is at least as wide as its label, so \"15 verified Buys\" sits fully on the green bar (feedback #250)"
+    }
+   ]
+  },
   {
    "version": "2.33.2",
    "date": "2026-11-28",
