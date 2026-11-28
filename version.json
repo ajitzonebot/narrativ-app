@@ -1,11 +1,29 @@
 {
- "versionCode": 106,
- "versionName": "2.33.3",
+ "versionCode": 107,
+ "versionName": "2.33.4",
  "date": "2026-11-28",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.3-b106/narrativ-v2.33.3-b106.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.4-b107/narrativ-v2.33.4-b107.apk",
  "sizeMb": 12.4,
- "sha256": "e92a4116d29a5c12f322e4438a3ee65f00ce6b8a941cc996ac03a666ab801c58",
+ "sha256": "32d69447f2376a21920bc3558b4130b6539af50fd539673e19588c4215c5f092",
  "changelog": [
+  {
+   "version": "2.33.4",
+   "date": "2026-11-28",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Research queue counts everything waiting (no daily caps any more) and lists the first 200, with how many more follow"
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue \u203a Completed: results read in plain words (first study, quick check, outlook scan written), no more words joined with \"_\" (feedback #282)"
+    },
+    {
+     "type": "improved",
+     "text": "Stock \u203a Summary: the line under the price scrolls right to left when it is too long to show (feedback #279)"
+    }
+   ]
+  },
   {
    "version": "2.33.3",
    "date": "2026-11-28",
