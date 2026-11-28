@@ -1723,7 +1723,7 @@ def decision(L: dict, out_l, th: dict | None, scan: dict | None, setup: dict | N
     def gated(label, why_):
         """Buy / Strong Buy only stand once Claude's independent audit passed; caution or fail -> Hold."""
         if ver["state"] in ("caution", "fail"):
-            return res("Hold", [f"Independent audit ({ver.get('date')}): {ver['state']}" + (f" · {ver.get('summary')}" if ver.get("summary") else "")]
+            return res("Hold", [audit_line(ver)]
                        + [f"Audit issue: {x}" for x in ver.get("issues") or []] + why_)
         if ver["state"] == "pass":
             return res(label, why_ + [f"Verified by Narrativ.ai's full review on {ver['date']}"])
@@ -1758,6 +1758,14 @@ def decision(L: dict, out_l, th: dict | None, scan: dict | None, setup: dict | N
 AUDIT_DAYS = 30
 # the app shows "Narrativ.ai" for the reviewer (owner, 25 Nov 2026); decisions stored before then say "Claude": match both
 VERIFIED_BY = ("Verified by Claude", "Verified by Narrativ.ai")
+AUDIT_HEADS = ("Independent audit", "Narrativ.ai's full review")  # the Hold line's start, old and new wording (republish strips both)
+
+
+def audit_line(ver: dict) -> str:
+    """The Hold reason for a review that did not pass, in plain words (feedback #265, 28 Nov 2026: "what does fail mean")."""
+    what = ("did not pass: a number is materially wrong or an issue breaks the case, so no Buy" if ver["state"] == "fail" else
+            "passed with caution: the case holds, but the issues below need watching first, so Hold")
+    return f"Narrativ.ai's full review ({ver.get('date')}) {what}" + (f" · {ver.get('summary')}" if ver.get("summary") else "")
 R8_WHY = "Narrativ.ai's review passed; research pending"  # republish re-applies the gate: one line, not one per pass
 
 
@@ -2027,6 +2035,8 @@ def ungate(d0: dict | None) -> dict:
     label = d0.pop("gated_label", None)
     if not label:
         return d0
+    if (gm := d0.pop("gated_missing", None)):  # the review notes the gates hid (no review is queued while gated)
+        d0["missing"] = list(d0.get("missing") or []) + [m for m in gm if m not in (d0.get("missing") or [])]
     gates = set(d0.pop("gates", None) or [])
     gates |= {plain(g) for g in gates}  # the why lines carry the gates in plain words (gates keep their rule ids)
     why = [w for w in d0.get("why") or [] if w not in gates and not w.startswith("Scores say")]
@@ -2069,7 +2079,12 @@ def apply_buy_rules(d0: dict, Mx: dict, lender: bool, L: dict, th: dict | None, 
         # driver with a verified due date for R4) instead of waiting for the evening run (25 Nov 2026)
         d0 = {k: x for k, x in d0.items() if k != "candidate"} | {
             "d": "Hold", "gates": g, "gated_label": label,
-            "why": [f"Scores say {label}, but the Buy rules are not met (RULES.md):"] + g + [w for w in d0.get("why", []) if not w.startswith("Rules say")]}
+            "why": [f"Scores say {label}, but the Buy rules are not met (RULES.md):"] + g + [w for w in d0.get("why", []) if not w.startswith("Rules say")],
+            # no review is queued for a gated stock (feedback #274, CEIGALL: "says queued ... but not there in the queue")
+            "missing": [m for m in d0.get("missing") or [] if not m.startswith("Verification pending")],
+            "gated_missing": [m for m in d0.get("missing") or [] if m.startswith("Verification pending")]}
+        if not d0["gated_missing"]:
+            d0.pop("gated_missing")
     elif d0.get("d") in BUY:  # a passed review that lacks what R7 requires is not yet a verification
         d0 = {k: x for k, x in d0.items() if k != "incomplete"}
         d0["missing"] = [m for m in d0.get("missing") or [] if not m.startswith(("Research incomplete", "Research pending"))]

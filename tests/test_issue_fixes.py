@@ -77,3 +77,13 @@ def test_ibbi_pdf_link_unquoted_and_private_debtor(monkeypatch):  # 2776d3d5f0
     st = {"rows": {"a": {**rows[0]}, "b": {**rows[0], "debtor": "Vikram Solar Private Limited", "date": "2026-07-01"}}}
     m = ibbi.match(st, {"VIKRAMSOLR.NS": "Vikram Solar Limited"}, date(2026, 11, 28))
     assert [x["url"] for x in m["VIKRAMSOLR.NS"]["as_debtor"]] == ["https://ibbi.gov.in//uploads/announcement/187c.pdf"]
+
+
+def test_price_metrics_in_a_synthesis_allow_the_daily_move():  # 0cf62f842f
+    dos = {"metrics": {"pe": {"v": 42.5}, "roe_pct": {"v": 18.0}}}
+    pt = {"text": "P/E 42.1 with ROE 18", "facts": [{"path": "metrics.pe.v", "value": 42.1}, {"path": "metrics.roe_pct.v", "value": 18}]}
+    assert verify._check_point(pt, dos) is None
+    far = {**pt, "text": "P/E 30 with ROE 18", "facts": [{"path": "metrics.pe.v", "value": 30}, pt["facts"][1]]}
+    assert "not 30" in verify._check_point(far, dos)
+    filed = {**pt, "text": "P/E 42.5 with ROE 17", "facts": [pt["facts"][0], {"path": "metrics.roe_pct.v", "value": 17}]}
+    assert "not 17" in verify._check_point(filed, dos)  # filed numbers keep the exact match

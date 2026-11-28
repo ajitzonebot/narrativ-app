@@ -26,6 +26,13 @@ def _sym(s: str) -> str:
     return s if not s or s.endswith((".NS", ".BO")) else s + ".NS"
 
 
+def _upd(theses: dict, s: str) -> str:
+    """Last research date of the stock under either listing (issue #264: BONDADA.BO was blocked, its research is saved as
+    BONDADA.NS, the code the pipeline uses when both exist)."""
+    base = s.rsplit(".", 1)[0]
+    return max(str((theses.get(x) or {}).get("updated") or "")[:10] for x in (s, base + ".NS", base + ".BO"))
+
+
 def recent(lines: list[str], today: date, days: int = DAYS) -> dict[str, list[dict]]:
     """{symbol: [{"date", "why", "task"}]} from run log lines of the last `days` days, oldest first."""
     cut = str(today - timedelta(days=days - 1))
@@ -49,7 +56,7 @@ def stuck(blocks: dict[str, list[dict]], theses: dict, cleared: dict | None = No
     out = {}
     for s, bs in blocks.items():
         last = max(b["date"] for b in bs)
-        upd = str((theses.get(s) or {}).get("updated") or "")[:10]
+        upd = _upd(theses, s)
         if len(bs) >= STUCK_AFTER and upd < last and str((cleared or {}).get(s) or "") < last:
             out[s] = bs
     return out
@@ -69,7 +76,7 @@ def live(theses: dict, today: date) -> set[str]:
     st = load_state()
     out = set(stuck(recent(lines, today), theses, st.get("cleared")))
     for s in st.get("stuck") or {}:
-        if str((theses.get(s) or {}).get("updated") or "")[:10] < str(st.get("date") or ""):
+        if _upd(theses, s) < str(st.get("date") or ""):
             out.add(s)
     return out
 
@@ -111,7 +118,7 @@ def sync_issues(theses: dict, today: date, repo: str | None = None, tok: str | N
     now = stuck(blocks, theses, cleared)
     for s, its in by_sym.items():  # an open issue keeps its stock stopped until research is saved or the issue is closed
         it = next((x for x in its if x.get("state") == "open"), None)
-        upd = str((theses.get(s) or {}).get("updated") or "")[:10]
+        upd = _upd(theses, s)
         if it and s not in now and not (upd and upd >= str(it.get("created_at") or "")[:10]):
             now[s] = blocks.get(s) or []
     if repo and tok:
@@ -126,7 +133,7 @@ def sync_issues(theses: dict, today: date, repo: str | None = None, tok: str | N
             except Exception as e:  # noqa: BLE001
                 print(f"[blocked] issue for {s} failed: {e}")
         for s, its in by_sym.items():  # research saved since: the stock is unblocked
-            upd = str((theses.get(s) or {}).get("updated") or "")[:10]
+            upd = _upd(theses, s)
             for it in its:
                 if it.get("state") == "open" and s not in now and upd and upd >= str(it.get("created_at") or "")[:10]:
                     try:

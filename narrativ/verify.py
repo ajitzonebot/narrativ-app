@@ -319,6 +319,26 @@ def _same(a, b) -> bool:
     return bool(na and na <= nb) or ta == tb or re.search(r"(?<![\w.,])" + re.escape(ta) + r"(?![\w])", tb) is not None
 
 
+# metrics that move with the share price every day (issue log 0cf62f842f, 28 Nov 2026: a review's "P/E 42.1" was rejected a
+# day later at 42.5, seven times in one day): a cited value counts within PRICE_BAND of today's
+PRICE_METRICS = {"pe", "pb", "peg", "mcap_cr", "free_float_mcap_cr", "ev_ebitda", "ev_sales", "ev_midcycle_ebitda",
+                 "fcf_yield_pct", "net_cash_pct_mcap"}
+PRICE_BAND = 0.15
+
+
+def _price_metric(path) -> bool:
+    parts = str(path or "").split(".")
+    return len(parts) >= 2 and parts[0] == "metrics" and parts[1] in PRICE_METRICS
+
+
+def _near(a, b, band: float) -> bool:
+    try:
+        x, y = float(str(a).replace(",", "")), float(str(b).replace(",", ""))
+    except (TypeError, ValueError):
+        return False
+    return abs(x - y) <= band * max(abs(y), 1e-9)
+
+
 def _check_point(pt: dict, dos: dict) -> str | None:
     facts = pt.get("facts") or []
     if not dos:
@@ -329,6 +349,8 @@ def _check_point(pt: dict, dos: dict) -> str | None:
             return f"path not in dossier: {f.get('path')}"
         if isinstance(got, (dict, list)):
             return f"path points to a group, not a value: {f.get('path')}"
+        if _price_metric(f.get("path")) and _near(f.get("value"), got, PRICE_BAND):
+            continue
         if not _same(f.get("value"), got):
             return f"{f.get('path')} is {got} in the dossier, not {f.get('value')}"
     if len(facts) < 2 and not (pt.get("quote") and facts):

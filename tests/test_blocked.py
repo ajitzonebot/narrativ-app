@@ -70,3 +70,9 @@ def test_request_suffix_maps_to_the_scored_listing():
     from narrativ.requests import _norm
     assert _norm("BONDADA.BO", {"BONDADA.NS"}) == "BONDADA.NS"
     assert _norm("X.BO", {"X.BO", "X.NS"}) == "X.BO" and _norm("Y.BO", set()) == "Y.BO"
+
+
+def test_research_on_the_other_listing_unblocks():  # issue #264: BONDADA.BO blocked, research saved as BONDADA.NS
+    from narrativ import blocked as B
+    blocks = {"BONDADA.BO": [{"date": "2026-11-28", "why": "x"}, {"date": "2026-11-28", "why": "y"}]}
+    assert B.stuck(blocks, {}) and not B.stuck(blocks, {"BONDADA.NS": {"updated": "2026-11-28T14:09"}})

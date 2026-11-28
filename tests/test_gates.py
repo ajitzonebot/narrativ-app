@@ -122,6 +122,10 @@ def test_gated_stock_keeps_its_label_but_no_candidate():
     assert d["d"] == "Hold" and d["gated_label"] == "Buy" and "candidate" not in d  # no review queued, no candidate call
     assert FN.ungate(d) == CAND  # back to the decision before the gates
     assert FN.apply_buy_rules(d, mx(80, oi=40), False, TRIG, {}, TODAY) == d  # gating again is stable
+    pend = {**CAND, "missing": ["Verification pending: queued for Narrativ.ai's full review"]}
+    g = FN.apply_buy_rules(pend, mx(80, oi=40), False, TRIG, {}, TODAY)
+    assert not any(m.startswith("Verification pending") for m in g.get("missing") or [])  # feedback #274: nothing queued
+    assert FN.ungate(g) == pend
 
 
 def test_republish_releases_a_gated_candidate_when_r2_is_answered():

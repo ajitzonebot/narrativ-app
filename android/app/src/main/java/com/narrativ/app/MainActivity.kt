@@ -196,7 +196,9 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
             launch { repo.get<Map<String, Research>>("data/research.json", fresh)?.let { research = it } }
             launch { repo.get<RotationFile>("data/rotation.json", fresh)?.let { rotation = it } }
             launch { repo.get<MemoryFile>("data/memory.json", fresh)?.let { memory = it } }
-            launch { repo.get<QueueFile>("data/queue.json", fresh)?.let { queue = it } }
+            // feedback #273: what the live feed will serve (today's queue less the work done, then the backlog); the daily
+            // queue file only until feed.json exists
+            launch { (repo.get<QueueFile>("data/feed.json", fresh) ?: repo.get<QueueFile>("data/queue.json", fresh))?.let { queue = it } }
             launch { repo.get<IpoToday>("data/ipo_today.json", fresh)?.let { ipo = it } }
             launch {
                 repo.get<VersionInfo>("app/version.json", fresh)?.let { v ->

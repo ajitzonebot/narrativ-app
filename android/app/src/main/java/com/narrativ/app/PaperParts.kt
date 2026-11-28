@@ -221,16 +221,19 @@ fun DateStrip(marks: List<StripMark>, today: LocalDate, modifier: Modifier = Mod
 @Composable
 fun FunnelBar(label: String, fraction: Float, color: Color, grow: Float = 1f) {
     // feedback #119: left-aligned, centred top to bottom (no font padding, line box trimmed). Feedback #250 (28 Nov 2026): a short
-    // bar clipped its label ("15 verified Buy" showed "15"); the label now runs past the bar, ink outside it, paper inside it
+    // bar clipped its label ("15 verified Buys" showed "15"), then the colour covered only "15 verified": the bar is now at least
+    // as wide as its label, so the whole label always sits on the bar
     val style = TextStyle(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-        lineHeight = 11.sp, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        lineHeight = 11.sp, fontSize = 11.sp, fontFamily = PaperFonts.serif, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
             androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both))
-    Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
-        androidx.compose.material3.Text(label, Modifier.padding(horizontal = 6.dp), fontSize = 11.sp, color = C.white, fontFamily = PaperFonts.serif,
-            maxLines = 1, softWrap = false, style = style)
-        Box(Modifier.fillMaxWidth(fraction * grow).height(20.dp).background(color).clipToBounds(), contentAlignment = Alignment.CenterStart) {
+    val tm = rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+        val labelW = with(density) { tm.measure(label, style, maxLines = 1, softWrap = false).size.width.toDp() } + 12.dp
+        val barW = maxOf(maxWidth * (fraction * grow).coerceIn(0f, 1f), labelW).coerceAtMost(maxWidth)
+        Box(Modifier.width(barW).height(20.dp).background(color).clipToBounds(), contentAlignment = Alignment.CenterStart) {
             androidx.compose.material3.Text(label, Modifier.padding(horizontal = 6.dp).wrapContentWidth(Alignment.Start, unbounded = true),
-                fontSize = 11.sp, color = C.bg, fontFamily = PaperFonts.serif, maxLines = 1, softWrap = false, style = style)
+                color = C.bg, maxLines = 1, softWrap = false, style = style)
         }
     }
 }

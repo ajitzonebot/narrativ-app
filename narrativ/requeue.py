@@ -241,6 +241,16 @@ def main() -> dict:
             print(f"[requeue] blocked: {', '.join(st['stuck'])}")
     except Exception as e:  # noqa: BLE001
         print(f"[requeue] blocked sync failed: {e}")
+    try:  # the app's Research queue shows what the feed will serve (feedback #273): queue less the worked items, then backlog
+        from datetime import datetime, timedelta, timezone
+        from . import next as NX
+        fp = OUT / "feed.json"
+        new = json.dumps(NX.waiting_list(q, theses, datetime.now(timezone(timedelta(hours=5, minutes=30)))), indent=0, ensure_ascii=False)
+        if not fp.exists() or fp.read_text() != new:
+            fp.write_text(new)
+            changed = True
+    except Exception as e:  # noqa: BLE001
+        print(f"[requeue] feed list failed: {e}")
     if changed:
         qp.write_text(json.dumps(q, indent=1, ensure_ascii=False))
     print(f"[requeue] {n} done item(s) dropped, {len(added)} added ({', '.join(added) or 'none'}), "

@@ -98,6 +98,21 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     return [x[3] for x in out], skipped
 
 
+def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
+    """What the live feed will serve, in order, for the app's Research queue (feedback #273, 28 Nov 2026: "queue should
+    always be populated as much as possible"): queue.json less the items worked today, then backlog.json (items past the
+    cap, never-studied stocks). Claims are ignored (an item a run holds stays listed until its research is saved), so
+    the list changes only when research or the queue changes. Written as docs/data/feed.json by narrativ/requeue.py."""
+    from .blocked import live
+    backlog = _load(OUT / "backlog.json", {})
+
+    def pack_of(s):
+        return _load(OUT / "packs" / f"{s}.json", None)
+    items, skipped = ladder(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
+    return {"date": queue.get("date"), "items": items, "skipped": dict(skipped),
+            "source": "the live research feed (narrativ/next.py): today's queue less the work done, then the backlog"}
+
+
 CLAIMS = OUT / "claims"
 
 

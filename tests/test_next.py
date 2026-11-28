@@ -56,3 +56,16 @@ def test_old_claim_expires_and_stale_queue_serves_nothing():
 def test_claim_prunes_old():
     c = NX.claim({"items": {"OLD": {"at": "2026-11-28T05:00+05:30"}}}, "NEW", "review", NOW)
     assert list(c["items"]) == ["NEW"]
+
+
+def test_waiting_list_drops_worked_items_and_adds_backlog(tmp_path, monkeypatch):  # feedback #273
+    import json as _j
+    from datetime import datetime as _dt
+    from narrativ import blocked as _bl, next as _nx
+    monkeypatch.setattr(_nx, "OUT", tmp_path)
+    monkeypatch.setattr(_bl, "live", lambda theses, today: set())
+    (tmp_path / "backlog.json").write_text(_j.dumps({"date": "2026-11-27", "items": [{"symbol": "C.NS", "task": "enrich", "pos": "near"}]}))
+    q = {"date": "2026-11-27", "items": [{"symbol": "A.NS", "task": "enrich", "pos": "near"}, {"symbol": "B.NS", "task": "recheck", "pos": "trigger"}]}
+    theses = {"A.NS": {"updated": "2026-11-28"}}
+    out = _nx.waiting_list(q, theses, _dt.fromisoformat("2026-11-28T15:00+05:30"))
+    assert [x["symbol"] for x in out["items"]] == ["B.NS", "C.NS"] and out["date"] == "2026-11-27"

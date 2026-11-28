@@ -52,7 +52,7 @@ def _verify(dec: dict, v: dict, filed: str | None, today) -> dict | None:
     if not label:
         return None  # rules did not say Buy: the review informs, it does not change the rating
     ver = FN.verification(v.get("audit"), filed, today, dec.get("call_since"))  # same latest-call rule as the daily run
-    why = [w for w in dec.get("why") or [] if not w.startswith(("Rules say", *FN.VERIFIED_BY, "Independent audit", "Audit issue"))]
+    why = [w for w in dec.get("why") or [] if not w.startswith(("Rules say", *FN.VERIFIED_BY, *FN.AUDIT_HEADS, "Audit issue"))]
     if v.get("data_issues"):
         return {**dec, "d": "Hold", "candidate": label, "verified": ver["state"],
                 "why": [f"Rules say {label}, but Narrativ.ai found a number to correct: "
@@ -64,7 +64,7 @@ def _verify(dec: dict, v: dict, filed: str | None, today) -> dict | None:
         return d
     if ver["state"] in ("caution", "fail"):
         d = {**dec, "d": "Hold", "verified": ver["state"],
-             "why": [f"Independent audit ({ver.get('date')}): {ver['state']}" + (f" · {ver.get('summary')}" if ver.get("summary") else "")]
+             "why": [FN.audit_line(ver)]
              + [f"Audit issue: {x}" for x in ver.get("issues") or []] + why}
         d.pop("candidate", None)
         d["missing"] = [m for m in dec.get("missing") or [] if not m.startswith("Verification pending")]

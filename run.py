@@ -2,7 +2,6 @@
 import argparse
 import json
 import math
-import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1083,6 +1082,12 @@ def main(limit: int | None) -> None:
     except Exception as e:  # noqa: BLE001
         print(f"[falsealarms] failed: {e}")
     (OUT / "backlog.json").write_text(json.dumps({"date": str(today), "items": backlog}, indent=1, ensure_ascii=False))
+    try:  # the app's Research queue: what the live feed will serve (narrativ/next.py waiting_list; refreshed by requeue)
+        from narrativ import next as NX
+        (OUT / "feed.json").write_text(json.dumps(NX.waiting_list({"date": str(today), "items": queue}, theses, datetime.now(IST)),
+                                                  indent=0, ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001
+        print(f"[feed] failed: {e}")
     (OUT / "funnel.json").write_text(json.dumps({"date": str(today), "funnel": funnel,
         "removed_by": {FN.LEVEL_NAMES[FN.LEVELS[i]]: sum(1 for s in syms if ev[s]["out"] and ev[s]["out"][0] == i + 1) for i in range(7)},
         "industry": {k: v for k, v in istats.items() if v}}, separators=(",", ":"), ensure_ascii=False))
@@ -1254,6 +1259,11 @@ def main(limit: int | None) -> None:
             print(f"[holidays] failed: {e}")
     H.mark("charts")
     alerts.send([p for p in picks if not p.get("out")][:60], newly_due_all, changes, new_events)
+    try:  # before the consistency check, which compares its "dated drivers found" with the research (K9, issue #275)
+        from narrativ import runlog
+        runlog.completed(theses=theses)  # docs/data/research_done.json: Research queue > Completed
+    except Exception as e:  # noqa: BLE001
+        print(f"[run] research_done.json failed: {e}")
     try:  # every screen tells the same story (owner, 28 Nov 2026): compare them for every stock, alert on hard mismatches
         from narrativ import consistency
         rep = consistency.run()
@@ -1284,11 +1294,6 @@ def main(limit: int | None) -> None:
         RULES.update(today, gate_n, held, funnel.get("decisions") or {}, cl)
     except Exception as e:  # noqa: BLE001
         print(f"[rules] failed: {e}")
-    try:
-        from narrativ import runlog
-        runlog.completed(theses=theses)  # docs/data/research_done.json: Research queue > Completed
-    except Exception as e:  # noqa: BLE001
-        print(f"[run] research_done.json failed: {e}")
     H.write(today, details, {"universe": len(syms), "in_funnel": len(infunnel), "decisions": funnel.get("decisions")})
     try:  # the daily run's own failures go to the shared issue log (narrativ/issuelog.py): one row per failing step, a sighting a day
         import re as _re
