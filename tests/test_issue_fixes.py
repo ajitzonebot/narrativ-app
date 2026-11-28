@@ -105,3 +105,13 @@ def test_split_ratio_and_repair():  # feedback #281: BANSALWIRE 5-for-1 split le
     # already adjusted (no jump), or applied before: left alone
     assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, applied) == []
     assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, set()) == []
+
+
+def test_due_periods_next_month_and_joined_fiscal_years():  # issue log e43ada663b
+    from datetime import date
+    from narrativ.verify import due_periods, due_support
+    assert ("next september.", date(2027, 9, 30)) in due_periods("Shivshankar Lature: Next September. The target", date(2026, 11, 5))
+    q = "cumulative operating cash flow of approximately Rs. 800 crores over FY '27 and '28 combined."
+    assert due_support("2028-03-31", q, "2026-10-28") and due_support("2027-03-31", q, "2026-10-28")
+    assert due_periods("commissioning in Q1 of FY 2029", date(2026, 11, 5))[0][1] == date(2028, 6, 30)  # Indian fiscal quarter
+    assert due_periods("this will pick up in the next quarter", date(2026, 10, 16))[0][1] == date(2027, 3, 31)

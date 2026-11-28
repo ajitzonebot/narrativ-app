@@ -139,6 +139,14 @@ jobs:
             w=$((w + ${c:-0}))
           done
           if [ "$w" != "0" ]; then echo "a daily run is already waiting: it takes the new research"; exit 0; fi
+          # a daily run that started after this research was pushed checks it out itself (it waits for this job first): starting
+          # another would rebuild the same research twice (28 Nov 2026: a manual run at 16:00:46 and this job's at 16:02:11)
+          t=$(git show -s --format=%cI "$HEAD" 2>/dev/null | xargs -I{} date -u -d {} +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)
+          if [ -n "$t" ]; then
+            c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=in_progress \
+                --jq "[.workflow_runs[] | select(.created_at > \"$t\")] | length" 2>/dev/null || echo 0)
+            if [ "${c:-0}" != "0" ]; then echo "a daily run started after this research: it takes it"; exit 0; fi
+          fi
           gh workflow run daily.yml --ref main -R "$GITHUB_REPOSITORY" && echo "rebuild started"
       - name: Save the log in the private repo
         if: failure()

@@ -41,8 +41,26 @@ def _load(p: Path, default):
         return default
 
 
-def _group(it: dict) -> str | None:
-    return "first_study" if it.get("pos") == "first_study" else pos_group(it)
+FIRST_REASON = ("first study: never studied, passes every check: quick check first (is something changing, can the company "
+                "capture it, is it already in the price; RESEARCH.md Quick check); only if it passes, write the outlook scan and "
+                "any dated driver")
+
+
+def _group(it: dict, theses: dict | None = None) -> str | None:
+    """The item's serve group. A driver hunt on a stock never studied is a first study (quick check first): the 28 Nov 2026
+    uncapped build queued the never-studied stocks as 'no forward driver yet' hunts."""
+    if it.get("pos") == "first_study" or (theses is not None and it.get("task") == "enrich" and it.get("symbol") not in theses):
+        return "first_study"
+    return pos_group(it)
+
+
+def as_served(it: dict, theses: dict) -> dict:
+    """The item as a run gets it: a never-studied stock carries the first-study reason."""
+    g = _group(it, theses)
+    out = {**it, "group": g}
+    if g == "first_study" and it.get("pos") != "first_study":
+        out.update({"pos": "first_study", "reason": FIRST_REASON, "was": it.get("reason")})
+    return out
 
 
 def docs_ready(pack: dict | None) -> bool | None:
@@ -68,7 +86,7 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     taken = {s for s, c in (claims.get("items") or {}).items() if str(c.get("at") or "") >= cut.isoformat(timespec="minutes")}
     out, seen = [], set()
     for i, it in enumerate(items):
-        s, t, g = it.get("symbol"), it.get("task"), _group(it)
+        s, t, g = it.get("symbol"), it.get("task"), _group(it, theses)
         if not s or (s, t) in seen:
             continue
         seen.add((s, t))
@@ -117,7 +135,8 @@ def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
     def pack_of(s):
         return _load(OUT / "packs" / f"{s}.json", None)
     items, skipped = ladder(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
-    return {"date": queue.get("date"), "waiting": len(items), "items": items[:config.FEED_SHOW], "skipped": dict(skipped),
+    return {"date": queue.get("date"), "waiting": len(items), "items": [as_served(x, theses) for x in items[:config.FEED_SHOW]],
+            "skipped": dict(skipped),
             "source": "the live research feed (narrativ/next.py): today's queue less the work done, then the backlog"}
 
 
@@ -163,11 +182,11 @@ def main(argv=None) -> dict:
         return _load(OUT / "packs" / f"{s}.json", None)
     from .blocked import live
     items, skipped = ladder(queue, backlog, theses, claims, pack_of, a.task, today, now, live(theses, now.date()))
-    first = [x for x in backlog.get("items") or [] if x.get("pos") == "first_study"]
+    first = [x for x in backlog.get("items") or [] if _group(x, theses) == "first_study"]
     stats = {"queue_date": queue.get("date"), "waiting": len(items), "skipped": dict(skipped),
-             "first_studies_waiting": sum(1 for x in items if x.get("pos") == "first_study"), "first_studies_listed": len(first)}
+             "first_studies_waiting": sum(1 for x in items if _group(x, theses) == "first_study"), "first_studies_listed": len(first)}
     if a.peek:
-        r = {**stats, "next": [{"task": x.get("task"), "symbol": x.get("symbol"), "group": _group(x)} for x in items[:a.peek]]}
+        r = {**stats, "next": [{"task": x.get("task"), "symbol": x.get("symbol"), "group": _group(x, theses)} for x in items[:a.peek]]}
     elif not items:
         r = {**stats, "none": True}
     else:
@@ -175,7 +194,7 @@ def main(argv=None) -> dict:
         f = run_file(a.task, a.run, now)
         CLAIMS.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(claim(_load(f, {}), it["symbol"], a.task, now), indent=1))
-        r = {**stats, "waiting": len(items) - 1, "item": {**it, "group": _group(it)}, "pack": f"docs/data/packs/{it['symbol']}.json"}
+        r = {**stats, "waiting": len(items) - 1, "item": as_served(it, theses), "pack": f"docs/data/packs/{it['symbol']}.json"}
     print(json.dumps(r, ensure_ascii=False, default=str))
     return r
 

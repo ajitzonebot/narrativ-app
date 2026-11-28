@@ -247,6 +247,8 @@ def main(limit: int | None) -> None:
     px = prices.download_cached(syms + [config.BENCHMARK], period="5y")
     H.mark("prices")
     H.source("prices", stocks=len(px))
+    H.source("price splits / bonus", actions=prices.LAST_SPLITS.get("actions"), repaired=len(prices.LAST_SPLITS.get("repaired") or []),
+             examples=[f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]], error=prices.LAST_SPLITS.get("error"))
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)
     if len(bench_close):  # data date = last trading date of the prices, not the IST calendar day (a run after midnight IST, or on a holiday, must not stamp the next day on old prices)
@@ -879,6 +881,10 @@ def main(limit: int | None) -> None:
         return t.get("outcome") == "no_story" and bool(d) and (today - d).days < config.THESIS_STALE_DAYS and not new_docs(s)
     n_enrich = [0]
     def enrich(s, why, pos=None):
+        # a never-studied stock is a first study (quick check first), not a driver hunt: with no caps the hunts took all 500+
+        # of them on 28 Nov 2026 and the first-study list came out empty
+        if s not in raw_theses:
+            return
         if (config.ENRICH_PER_DAY is None or n_enrich[0] < config.ENRICH_PER_DAY) and not fresh(s) and s not in seen and not no_story_hold(s):
             n_enrich[0] += 1
             q(s, why, "enrich", pos=pos)

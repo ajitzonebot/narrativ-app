@@ -545,6 +545,11 @@ def due_periods(quote: str, said_on: date | None) -> list[tuple[str, date]]:
     for m in re.finditer(r"(?<![a-z0-9])" + _FYW + r"\s*" + _YR, q):
         if free(m):
             add(m, date(fy_year(m), 3, 31))
+            # a second fiscal year joined to it: "FY '27 and '28", "FY27 & FY28" (issue log e43ada663b, BANSALWIRE 28 Nov 2026)
+            m2 = re.match(r"\s*(?:and|&|,)\s*(?:" + _FYW + r"\s*)?'?\s*(\d{4}|\d{2})(?![\d%])", q[m.end():])
+            if m2:
+                taken.append((m.end(), m.end() + m2.end()))
+                out.append((m.group(0).strip() + m2.group(0).rstrip(), date(_yr(m2.group(1)), 3, 31)))
     # calendar year: CY27, calendar year 2027
     for m in re.finditer(r"(?<![a-z0-9])(?:cy|calendar\s+year|calendar)\s*'?\s*(\d{4}|\d{2})(?!\d)", q):
         if free(m):
@@ -604,7 +609,8 @@ def due_periods(quote: str, said_on: date | None) -> list[tuple[str, date]]:
             add(m, end if end >= said_on else _month_end(said_on.year + 1 + (b < a), b))
     # a month with no year after a time word ('from November', 'by March'): its next occurrence from the date said on.
     # 'may' only as 'month of May' (otherwise it is the verb)
-    for m in re.finditer(r"(?<![a-z])(?:from|by|in|till|until|before|since|starting|during|end\s+of|mid(?:-|\s+of)?|middle\s+of|"
+    # 'next September' (issue log e43ada663b, SUYOG 28 Nov 2026) reads like 'by September': the next one after the date said on
+    for m in re.finditer(r"(?<![a-z])(?:next|from|by|in|till|until|before|since|starting|during|end\s+of|mid(?:-|\s+of)?|middle\s+of|"
                          r"early|late|beginning\s+of)\s*(?:the\s+)?(month\s+of\s+)?"
                          + _MONTH + r"(?![a-z\d'-])", q):
         if free(m) and (m.group(2) != "may" or m.group(1)):

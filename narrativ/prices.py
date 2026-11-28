@@ -180,11 +180,14 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
             _cf._splits(ns, st_cf, today)
             _cf.STORE.parent.mkdir(parents=True, exist_ok=True)
             _cf.STORE.write_text(json.dumps(st_cf, separators=(",", ":")))
-        fixed = repair_splits(store, _cf.splits(), applied)
+        acts = _cf.splits()
+        fixed = repair_splits(store, acts, applied)
+        LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed})
         meta["applied"] = sorted(applied)[-5000:]
         if fixed:
             print(f"[prices] splits / bonus repaired: {', '.join(f'{a} {b} x{c}' for a, b, c in fixed[:20])}")
     except Exception as e:  # noqa: BLE001
+        LAST_SPLITS["error"] = str(e)[:200]
         print(f"[prices] split repair failed: {e}")
     cut = pd.Timestamp(today) - pd.Timedelta(days=5 * 366)
     out = {s: store[s][store[s].index >= cut].astype("float32") for s in syms if s in store}
@@ -202,6 +205,7 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
     return {s: d.astype("float64") for s, d in out.items()}
 
 
+LAST_SPLITS: dict = {}  # this run's split / bonus repair, for the health report (run.py)
 SPLIT_TOL = 0.15  # the day's fall must be within 15% of the split ratio to count as an unadjusted split
 
 
