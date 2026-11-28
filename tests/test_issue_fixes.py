@@ -87,3 +87,21 @@ def test_price_metrics_in_a_synthesis_allow_the_daily_move():  # 0cf62f842f
     assert "not 30" in verify._check_point(far, dos)
     filed = {**pt, "text": "P/E 42.5 with ROE 17", "facts": [pt["facts"][0], {"path": "metrics.roe_pct.v", "value": 17}]}
     assert "not 17" in verify._check_point(filed, dos)  # filed numbers keep the exact match
+
+
+def test_split_ratio_and_repair():  # feedback #281: BANSALWIRE 5-for-1 split left as a fall from 323 to 65
+    import pandas as pd
+    from narrativ.corpfil import split_ratio
+    from narrativ.prices import repair_splits
+    assert split_ratio("Face Value Split (Sub-Division) - From Rs 5/- Per Share To Re 1/- Per Share") == 5
+    assert split_ratio("Bonus 1:1") == 2 and split_ratio("Dividend - Rs 2 Per Share") is None
+    idx = pd.DatetimeIndex(["2026-10-14", "2026-10-15", "2026-10-16"])
+    df = pd.DataFrame({"Open": [320, 65, 66], "High": [325, 66, 67], "Low": [318, 64, 65], "Close": [323.05, 65.14, 66.0],
+                       "Volume": [1000, 5000, 5200]}, index=idx)
+    store, applied = {"BANSALWIRE.NS": df}, set()
+    assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, applied) == [["BANSALWIRE.NS", "2026-10-15", 5.0]]
+    s = store["BANSALWIRE.NS"]
+    assert abs(s["Close"].iloc[0] - 64.61) < 0.01 and s["Volume"].iloc[0] == 5000 and s["Close"].iloc[1] == 65.14
+    # already adjusted (no jump), or applied before: left alone
+    assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, applied) == []
+    assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, set()) == []

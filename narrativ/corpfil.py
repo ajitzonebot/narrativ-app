@@ -53,6 +53,52 @@ def _ranges(start: date, end: date, days: int):
         a = b + timedelta(days=1)
 
 
+# ------------------------------------------------------------------ splits and bonus issues (corporate actions)
+# feedback #281 (28 Nov 2026): BANSALWIRE's chart kept a 5-for-1 split as a fall from 323 to 65. Kept for narrativ/prices.py
+# repair_splits(): {symbol: [[ex date, subject]]} for face-value splits and bonus issues
+_SPLIT_BONUS = re.compile(r"face\s*value\s*split|sub-?division|\bbonus\b", re.I)
+
+
+def _splits(ns, st, today):
+    s = st.setdefault("sb", {"asof": None, "rows": {}})
+    start = date.fromisoformat(s["asof"]) - timedelta(days=10) if s["asof"] else today - timedelta(days=5 * 365 + 30)
+    n = 0
+    for a, b in _ranges(start, today + timedelta(days=30), 365):  # announced ex-dates ahead are kept too
+        x = ns.get(f"{API}/corporates-corporateActions", params={"index": "equities", "from_date": f"{a:%d-%m-%Y}", "to_date": f"{b:%d-%m-%Y}"})
+        if x is None:
+            print(f"[corp] splits / bonus {a}..{b} failed")
+            return
+        for r in _rows(x):
+            sub, sym, ex = r.get("subject") or "", r.get("symbol"), _d(r.get("exDate"))
+            if sym and ex and _SPLIT_BONUS.search(sub):
+                rs = s["rows"].setdefault(f"{sym}.NS", [])
+                if [ex, sub[:160]] not in rs:
+                    rs.append([ex, sub[:160]])
+                    n += 1
+    s["rows"] = {k: sorted(v) for k, v in s["rows"].items()}
+    s["asof"] = today.isoformat()
+    print(f"[corp] splits / bonus: {n} new, {len(s['rows'])} companies")
+
+
+def split_ratio(subject: str) -> float | None:
+    """How many shares one old share becomes: 'Face Value Split (Sub-Division) - From Rs 5/- Per Share To Re 1/- Per Share'
+    -> 5; 'Bonus 1:1' -> 2; 'Bonus 2:5' -> 1.4. None when the subject gives no ratio."""
+    t = str(subject or "")
+    m = re.search(r"from\s*(?:rs\.?|re\.?|inr|₹)\s*(\d+(?:\.\d+)?)\D{0,30}?to\s*(?:rs\.?|re\.?|inr|₹)\s*(\d+(?:\.\d+)?)", t, re.I)
+    if m and float(m.group(2)) > 0 and float(m.group(1)) > float(m.group(2)):
+        return float(m.group(1)) / float(m.group(2))
+    m = re.search(r"bonus\D{0,20}?(\d+)\s*:\s*(\d+)", t, re.I)
+    if m and int(m.group(2)) > 0:
+        return (int(m.group(1)) + int(m.group(2))) / int(m.group(2))
+    return None
+
+
+def splits() -> dict:
+    """{symbol: [[ex date, ratio]]} from the stored corporate actions (the previous run's, before this run's refresh)."""
+    rows = ((_load().get("sb") or {}).get("rows")) or {}
+    return {k: [[ex, r] for ex, sub in v if (r := split_ratio(sub))] for k, v in rows.items()}
+
+
 # ------------------------------------------------------------------ dividends (corporate actions)
 def _dividends(ns, st, today):
     s = st.setdefault("ca", {"asof": None, "rows": {}})
@@ -257,7 +303,8 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 8, bse_codes: 
         print(f"[corp] session failed: {e}")
         return st
     nse = [s for s in symbols if s.endswith(".NS")]
-    for name, fn in (("dividends", lambda: _dividends(ns, st, today)), ("BSE dividends", lambda: _bse_dividends(st, today, bse_codes)),
+    for name, fn in (("dividends", lambda: _dividends(ns, st, today)), ("splits / bonus", lambda: _splits(ns, st, today)),
+                     ("BSE dividends", lambda: _bse_dividends(st, today, bse_codes)),
                      ("preferential", lambda: _preferential(ns, st, today))):
         try:
             fn()

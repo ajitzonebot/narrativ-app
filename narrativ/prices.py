@@ -173,6 +173,19 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
                 seeded.append(sym)
             else:
                 miss[sym] = today.isoformat()
+    try:  # splits and bonus issues the previous-close check missed (feedback #281): from NSE's corporate actions list
+        from . import corpfil as _cf
+        st_cf = _cf._load()
+        if ns and not (st_cf.get("sb") or {}).get("asof"):  # first run with the split list: load it now, not one run later
+            _cf._splits(ns, st_cf, today)
+            _cf.STORE.parent.mkdir(parents=True, exist_ok=True)
+            _cf.STORE.write_text(json.dumps(st_cf, separators=(",", ":")))
+        fixed = repair_splits(store, _cf.splits(), applied)
+        meta["applied"] = sorted(applied)[-5000:]
+        if fixed:
+            print(f"[prices] splits / bonus repaired: {', '.join(f'{a} {b} x{c}' for a, b, c in fixed[:20])}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[prices] split repair failed: {e}")
     cut = pd.Timestamp(today) - pd.Timedelta(days=5 * 366)
     out = {s: store[s][store[s].index >= cut].astype("float32") for s in syms if s in store}
     STORE.parent.mkdir(parents=True, exist_ok=True)
@@ -187,6 +200,41 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
     if not files or (max(files) < today and today.weekday() < 5):
         print(f"[prices] today's exchange file not published yet (latest {max(files) if files else '–'})")
     return {s: d.astype("float64") for s, d in out.items()}
+
+
+SPLIT_TOL = 0.15  # the day's fall must be within 15% of the split ratio to count as an unadjusted split
+
+
+def repair_splits(store: dict, actions: dict, applied: set) -> list:
+    """Re-base history the exchange previous-close check missed: for each split or bonus (actions {symbol: [[ex, ratio]]}),
+    if the close before the ex-date over the close on it is within SPLIT_TOL of the ratio, the bars before the ex-date are
+    still in pre-split prices: prices / ratio, volume x ratio. Already-adjusted history shows no such jump and is left
+    alone; each action is applied once (`applied`). Returns [[symbol, ex date, ratio]]."""
+    cols4 = ["Open", "High", "Low", "Close"]
+    out = []
+    for sym, acts in actions.items():
+        df = store.get(sym)
+        if df is None or not len(df):
+            continue
+        for ex, k in acts:
+            key = f"{sym}|{ex}|ca"
+            if key in applied or not k or k <= 1:
+                continue
+            t = pd.Timestamp(ex)
+            before, after = df[df.index < t], df[df.index >= t]
+            if not len(before) or not len(after):
+                continue
+            c0, c1 = float(before["Close"].iloc[-1]), float(after["Close"].iloc[0])
+            if c1 <= 0 or abs((c0 / c1) / k - 1) > SPLIT_TOL:
+                continue
+            df = df.astype("float64")
+            m = df.index < t
+            df.loc[m, cols4] = df.loc[m, cols4] / k
+            df.loc[m, "Volume"] = df.loc[m, "Volume"] * k
+            store[sym] = df
+            applied.add(key)
+            out.append([sym, ex, round(k, 4)])
+    return out
 
 
 def _download_long(symbols: list[str], period: str) -> dict[str, pd.DataFrame]:

@@ -121,7 +121,9 @@ private fun PriceBlock(p: P, onNarrativ: (() -> Unit)? = null) {
             T(" today", 15.sp, C.muted, modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
         }
         // feedback #126: industry, business type and market cap once, here (Paper adds the type: "Finance · NBFC · ₹2,785 cr")
-        T(listOfNotNull(p.i, p.bt.takeIf { Look.paper }, p.mc?.let { "₹${fmt(it, 0)} cr" }).joinToString(" · "), 12.sp, C.dim, maxLines = 1)
+        // feedback #279: a line too long for the row scrolls right to left (as list rows do); one that fits stays still
+        T(listOfNotNull(p.i, p.bt.takeIf { Look.paper }, p.mc?.let { "₹${fmt(it, 0)} cr" }).joinToString(" · "), 12.sp, C.dim, maxLines = 1,
+            modifier = Modifier.rowMarquee())
     }
     if (onNarrativ != null) {
         Spacer(Modifier.width(S.s))

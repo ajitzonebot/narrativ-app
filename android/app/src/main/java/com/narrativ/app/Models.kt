@@ -43,7 +43,8 @@ import kotlinx.serialization.json.JsonPrimitive
 @Serializable data class QTarget(val status: String? = null, val text: String? = null, val date: String? = null)
 @Serializable data class QOverdue(val kind: String? = null, val what: String? = null, val due: String? = null,
                                   @SerialName("days_late") val daysLate: Int? = null)
-@Serializable data class QueueFile(val date: String? = null, val items: List<QItem> = emptyList())
+/** queue.json, or feed.json (what the live feed will serve): `waiting` is the full count; feed.json lists the first 200 items. */
+@Serializable data class QueueFile(val date: String? = null, val items: List<QItem> = emptyList(), val waiting: Int? = null)
 
 /** One computed value with its formula, inputs and source. */
 @Serializable data class Metric(val v: Double? = null, val f: String = "", @SerialName("in") val inputs: Map<String, kotlinx.serialization.json.JsonPrimitive> = emptyMap(),

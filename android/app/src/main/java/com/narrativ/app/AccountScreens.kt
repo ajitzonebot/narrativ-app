@@ -658,7 +658,7 @@ private fun LazyListScope.waitingList(st: AppState, q: QueueFile?, qFilter: Stri
         .sortedBy { (_, e) -> e }
     item {
         val mix = q.items.groupingBy { it.task ?: "scan" }.eachCount()
-        FilterMenu(listOf(Triple("All", "All", q.items.size)) + mix.entries.sortedByDescending { it.value }.map { Triple(it.key, queueTaskName(it.key), it.value) },
+        FilterMenu(listOf(Triple("All", "All", q.waiting ?: q.items.size)) + mix.entries.sortedByDescending { it.value }.map { Triple(it.key, queueTaskName(it.key), it.value) },
             qFilter, { k -> queueTaskColor(k) }) { onQFilter(it) }
     }
     item {
@@ -669,6 +669,9 @@ private fun LazyListScope.waitingList(st: AppState, q: QueueFile?, qFilter: Stri
             }
         }
     }
+    val more = (q.waiting ?: 0) - q.items.size
+    if (more > 0) item { T("…and $more more waiting after these (Narrativ.ai keeps going while its run time lasts).", 12.sp, C.dim,
+        lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
 }
 
 /** One filter button with a menu: label, count and colour dot per option; the button names the chosen option (owner, 27 Nov 2026). */
@@ -1043,13 +1046,14 @@ fun doneGroup(r: String?): String {
     return when {
         x == "pass" -> "Pass"; x == "caution" -> "Caution"; x == "fail" -> "Fail"
         x.startsWith("review_flag") || "flag" in x -> "Flags checked"
+        x.startsWith("first_study") || x.startsWith("story") || x.startsWith("no_story") -> "First studies"
         x.startsWith("enrich") || x.startsWith("fund_use") -> "Catalyst"
         x.startsWith("recheck") || x.startsWith("skipped") || "no change" in x -> "Recheck"
         else -> "Other"
     }
 }
 fun doneGroupColor(g: String): Color = when (g) {
-    "Pass" -> TierC.darkGreen; "Caution" -> C.amber; "Fail" -> C.red; "Recheck" -> C.grey; "Catalyst" -> TierC.lime; "Flags checked" -> C.white; else -> C.dim
+    "Pass" -> TierC.darkGreen; "Caution" -> C.amber; "Fail" -> C.red; "Recheck" -> C.grey; "Catalyst" -> TierC.lime; "Flags checked" -> C.white; "First studies" -> C.teal; else -> C.dim
 }
 
 /** A research run's start in IST, "27 Nov 04:05" (the raw start when it does not parse). */
@@ -1190,12 +1194,22 @@ private fun doneOutcome(it: DoneItem): DoneOutcome {
         }, C.blue)
         // feedback #219: say "found" only when the stock has a verified dated driver on record (it.dated, from the pipeline)
         "enrich" -> when {
-            raw.contains("no_concall") -> DoneOutcome("Looked for a dated driver", "no earnings call to read", C.dim)
+            raw.contains("no_concall") || raw.contains("no concall") -> DoneOutcome("Looked for a dated driver", "no earnings call to read", C.dim)
             raw.contains("none found") || it.dated == 0 -> DoneOutcome("Looked for a dated driver", "none with a confirmed date", C.dim)
             raw.contains("already had") -> DoneOutcome("Dated driver", "already on record", C.blue)
             else -> DoneOutcome("Dated driver found", it.dated?.let { n -> "$n on record" } ?: "", TierC.darkGreen)
         }
-        else -> DoneOutcome(QUEUE_TASKS[word]?.first ?: "Research done", rest, C.blue)
+        // feedback #282: the runs' other result words in plain words (no "first_study" or "no_dated_driver" on screen)
+        "first_study", "story", "no_story" -> {
+            val none = word == "no_story" || raw.contains("no story") || raw.contains("no_story")
+            DoneOutcome(if (word == "first_study") "First study" else "Quick check",
+                if (none) "no story yet" else if (word == "story" || raw.contains("story")) "story found" else rest.replace('_', ' '),
+                if (none) C.dim else TierC.darkGreen)
+        }
+        "scan" -> DoneOutcome("Outlook scan written", rest.trimStart('+', ' ').replace('_', ' '), C.blue)
+        "no_dated_driver" -> DoneOutcome("Looked for a dated driver", "none with a confirmed date", C.dim)
+        "researched" -> DoneOutcome("Research done", rest.replace('_', ' '), C.blue)
+        else -> DoneOutcome(QUEUE_TASKS[word]?.first ?: "Research done", rest.replace('_', ' '), C.blue)
     }
 }
 

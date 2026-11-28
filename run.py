@@ -718,7 +718,7 @@ def main(limit: int | None) -> None:
     queue, seen, spill = [], set(), []  # spill: items past the cap, kept for the live feed (backlog.json, narrativ/next.py)
 
     def q(sym, why, task, extra=None, pos=None):
-        if sym in seen or len(spill) >= config.SPILL_MAX or sym not in s0i.index and sym not in mem:
+        if sym in seen or (config.SPILL_MAX is not None and len(spill) >= config.SPILL_MAX) or sym not in s0i.index and sym not in mem:
             return
         seen.add(sym)
         item = {"symbol": sym, "name": (mem.get(sym) or {}).get("name") or sym, "reason": why, "task": task, **(extra or {})}
@@ -879,7 +879,7 @@ def main(limit: int | None) -> None:
         return t.get("outcome") == "no_story" and bool(d) and (today - d).days < config.THESIS_STALE_DAYS and not new_docs(s)
     n_enrich = [0]
     def enrich(s, why, pos=None):
-        if n_enrich[0] < config.ENRICH_PER_DAY and not fresh(s) and s not in seen and not no_story_hold(s):
+        if (config.ENRICH_PER_DAY is None or n_enrich[0] < config.ENRICH_PER_DAY) and not fresh(s) and s not in seen and not no_story_hold(s):
             n_enrich[0] += 1
             q(s, why, "enrich", pos=pos)
     near = [s for s in top if not has_driver(s) and all(0 < ev[s]["L"][k]["t"] <= 3 for k in ("surv", "qual", "val"))]
@@ -939,7 +939,9 @@ def main(limit: int | None) -> None:
             for x in queue:  # every pack says whether the latest call is in it (idea 1)
                 call_of(x["symbol"])
             from narrativ import blocked as BL
-            pb = packs.build(queue + backlog, today, ann_st, ex, dec, ev, mx, annc, theses, mem, MX.val, aflags, calls=calls,
+            from narrativ.next import feed_order
+            pb = packs.build(feed_order(queue + backlog), today, ann_st, ex, dec, ev, mx, annc, theses, mem, MX.val, aflags, calls=calls,
+                             max_minutes=config.PACK_MINUTES,
                              sites={x["symbol"]: (fund.get(x["symbol"]) or {}).get("website") for x in queue + backlog},
                              blocked=BL.live(raw_theses, today))
             H.source("company website documents", tried=pb.get("website_tried"), found=pb.get("website_found"))

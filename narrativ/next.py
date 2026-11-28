@@ -6,7 +6,8 @@ A run asks for one item at a time instead of reading queue.json once:
     python3 -m narrativ.next --task review|catalyst            # the next item, claimed for this run (prints one JSON line)
     python3 -m narrativ.next --task review|catalyst --peek 12  # the first 12 waiting, nothing claimed (work check)
 
-One ladder over queue.json (today's 60) and backlog.json (items past the cap, then never-studied stocks that pass every check):
+One ladder over queue.json (today's 60) and backlog.json (every item past the 60, then every never-studied stock that passes every
+check; no item caps since 28 Nov 2026):
 the daily run's groups in order (narrativ/requeue.py POS), with first studies after old-research rechecks and before the
 forward-driver hunts on stocks without a driver. A review run takes full reviews and red flags first; a catalyst run never
 takes them (only the review task sets `audit`). Skipped: a stock already worked today (theses.json `updated`), a first study
@@ -98,6 +99,13 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     return [x[3] for x in out], skipped
 
 
+def feed_order(items: list) -> list:
+    """Items in the order the feed serves them (review tasks first, then the slots), so the daily run's time-capped document
+    search (config.PACK_MINUTES) reaches the items the runs will take first."""
+    return [x for _, x in sorted(enumerate(items), key=lambda p: (p[1].get("task") not in REVIEW_TASKS,
+                                                                SLOT.get(_group(p[1]), UNKNOWN_SLOT), p[0]))]
+
+
 def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
     """What the live feed will serve, in order, for the app's Research queue (feedback #273, 28 Nov 2026: "queue should
     always be populated as much as possible"): queue.json less the items worked today, then backlog.json (items past the
@@ -109,7 +117,7 @@ def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
     def pack_of(s):
         return _load(OUT / "packs" / f"{s}.json", None)
     items, skipped = ladder(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
-    return {"date": queue.get("date"), "items": items, "skipped": dict(skipped),
+    return {"date": queue.get("date"), "waiting": len(items), "items": items[:config.FEED_SHOW], "skipped": dict(skipped),
             "source": "the live research feed (narrativ/next.py): today's queue less the work done, then the backlog"}
 
 

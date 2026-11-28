@@ -128,6 +128,18 @@ def detail(th: dict | None) -> dict | None:
     return out or None
 
 
+def plain_result(v: str | None) -> str:
+    """A run's result word in plain words after its first token (feedback #282, 28 Nov 2026: "some statements have _"):
+    "recheck news_read" -> "recheck news read", "scan+no_dated_driver" -> "scan + no dated driver". The first token stays
+    as written: the app and republish.prune_queue read it ("review_flag", "first_study")."""
+    v = (v or "done").strip()
+    m = re.match(r"[A-Za-z_]+", v)
+    head = m.group(0) if m else ""
+    rest = v[len(head):].replace("_", " ")
+    rest = re.sub(r"\s*\+\s*", " + ", rest)
+    return (head + rest).strip()
+
+
 def completed(days: int = 7, now: datetime | None = None, path: Path | None = None, out_path: Path | None = None,
               theses: dict | None = None) -> dict:
     """docs/data/research_done.json for the app's Research queue > Completed: every item a research run finished in the last
@@ -155,7 +167,7 @@ def completed(days: int = 7, now: datetime | None = None, path: Path | None = No
                     one = one.strip()
                     if one:
                         sym = one if "." in one else f"{one}.NS"
-                        it = {"s": sym, "r": (v or "done").strip()}
+                        it = {"s": sym, "r": plain_result(v)}
                         if theses is not None:
                             it["dated"] = sum(1 for x in (theses.get(sym) or {}).get("drivers") or [] if x.get("due_verified"))
                             if (dt := detail(theses.get(sym))):

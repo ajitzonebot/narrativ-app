@@ -69,3 +69,10 @@ def test_waiting_list_drops_worked_items_and_adds_backlog(tmp_path, monkeypatch)
     theses = {"A.NS": {"updated": "2026-11-28"}}
     out = _nx.waiting_list(q, theses, _dt.fromisoformat("2026-11-28T15:00+05:30"))
     assert [x["symbol"] for x in out["items"]] == ["B.NS", "C.NS"] and out["date"] == "2026-11-27"
+
+
+def test_feed_order_puts_reviews_first_then_slots():
+    from narrativ.next import feed_order
+    items = [{"symbol": "N", "task": "enrich", "pos": "no_driver"}, {"symbol": "F", "task": "enrich", "pos": "first_study"},
+             {"symbol": "R", "task": "review", "pos": "complete"}]
+    assert [x["symbol"] for x in feed_order(items)] == ["R", "F", "N"]

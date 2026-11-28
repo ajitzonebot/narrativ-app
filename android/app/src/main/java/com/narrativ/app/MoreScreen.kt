@@ -87,7 +87,7 @@ fun SettingsScreen(st: AppState) {
                 // feedback #207 (owner, 27 Nov 2026): the queue is opened often, so it sits in Settings; the rest goes to Advanced
                 val done by produceState(st.repo.peek<DoneFile>("data/research_done.json")) { st.repo.cacheFirst<DoneFile>("data/research_done.json") { value = it } }
                 val nDone = done?.runs.orEmpty().sumOf { r -> r.items.size }
-                SetRow(Icons.Rounded.Science, "Research queue", "${st.queue?.items?.size ?: 0} waiting" + (done?.let { " · $nDone done in ${it.days} days" } ?: ""),
+                SetRow(Icons.Rounded.Science, "Research queue", "${st.queue?.waiting ?: st.queue?.items?.size ?: 0} waiting" + (done?.let { " · $nDone done in ${it.days} days" } ?: ""),
                     { st.go(Screen.Queue) })
             }
         }

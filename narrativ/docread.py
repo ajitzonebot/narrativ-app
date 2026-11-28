@@ -107,7 +107,18 @@ def plan() -> list[dict]:
             todo.append({**d, "ocr": scanned, "why": "Claude's queue"})
         elif scanned:
             todo.append({**d, "ocr": True, "why": "no text layer"})
-    todo.sort(key=lambda d: (d["why"] != "Claude's queue", d.get("rk") or 10 ** 9))
+    # the filing behind each red flag a run must review (issue #277, 28 Nov 2026: VIKRAMSOLR's IBBI notice is a scanned PDF the
+    # run could not reach): converted first, so `python3 -m narrativ.verify --text <url>` and the quote check read it from git
+    seen = {d["url"] for d in todo}
+    for f in sorted(Path("docs/data/packs").glob("*.json")):
+        for fl in json.loads(f.read_text()).get("flags_to_review") or []:
+            u = str(fl.get("url") or "")
+            if (u.lower().endswith(".pdf") and u not in seen
+                    and not (u in idx and (idx[u].get("ok") or (idx[u].get("tries") or 0) >= 2))):
+                seen.add(u)
+                todo.append({"url": u, "s": f.stem, "kind": "flag filing", "ocr": False, "why": "red flag to review"})
+    order = {"red flag to review": 0, "Claude's queue": 1}
+    todo.sort(key=lambda d: (order.get(d["why"], 2), d.get("rk") or 10 ** 9))
     return todo
 
 
