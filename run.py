@@ -248,7 +248,8 @@ def main(limit: int | None) -> None:
     H.mark("prices")
     H.source("prices", stocks=len(px))
     H.source("price splits / bonus", actions=prices.LAST_SPLITS.get("actions"), repaired=len(prices.LAST_SPLITS.get("repaired") or []),
-             examples=[f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]], error=prices.LAST_SPLITS.get("error"))
+             examples=[f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]],
+             skipped=prices.LAST_SPLITS.get("skipped"), error=prices.LAST_SPLITS.get("error"))
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)
     if len(bench_close):  # data date = last trading date of the prices, not the IST calendar day (a run after midnight IST, or on a holiday, must not stamp the next day on old prices)

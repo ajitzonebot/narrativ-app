@@ -105,6 +105,12 @@ def test_split_ratio_and_repair():  # feedback #281: BANSALWIRE 5-for-1 split le
     # already adjusted (no jump), or applied before: left alone
     assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, applied) == []
     assert repair_splits(store, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, set()) == []
+    # marked applied while the history still holds the jump (the live BANSALWIRE case): the jump decides, so it is repaired
+    store2, marked = {"BANSALWIRE.NS": df}, {"BANSALWIRE.NS|2026-10-15|ca"}
+    assert repair_splits(store2, {"BANSALWIRE.NS": [["2026-10-15", 5.0]]}, marked) == [["BANSALWIRE.NS", "2026-10-15", 5.0]]
+    from narrativ.prices import SPLIT_SKIPS
+    assert repair_splits(store2, {"BANSALWIRE.NS": [["2026-10-15", 5.0]], "X.NS": [["2026-10-15", 2.0]]}, marked) == []
+    assert SPLIT_SKIPS == {"already adjusted": 1, "no prices": 1}
 
 
 def test_due_periods_next_month_and_joined_fiscal_years():  # issue log e43ada663b

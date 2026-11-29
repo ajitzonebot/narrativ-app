@@ -182,7 +182,7 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
             _cf.STORE.write_text(json.dumps(st_cf, separators=(",", ":")))
         acts = _cf.splits()
         fixed = repair_splits(store, acts, applied)
-        LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed})
+        LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed, "skipped": dict(SPLIT_SKIPS)})
         meta["applied"] = sorted(applied)[-5000:]
         if fixed:
             print(f"[prices] splits / bonus repaired: {', '.join(f'{a} {b} x{c}' for a, b, c in fixed[:20])}")
@@ -206,30 +206,43 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
 
 
 LAST_SPLITS: dict = {}  # this run's split / bonus repair, for the health report (run.py)
+SPLIT_SKIPS: dict = {}  # why an action was not repaired: {reason: count}
 SPLIT_TOL = 0.15  # the day's fall must be within 15% of the split ratio to count as an unadjusted split
 
 
 def repair_splits(store: dict, actions: dict, applied: set) -> list:
     """Re-base history the exchange previous-close check missed: for each split or bonus (actions {symbol: [[ex, ratio]]}),
     if the close before the ex-date over the close on it is within SPLIT_TOL of the ratio, the bars before the ex-date are
-    still in pre-split prices: prices / ratio, volume x ratio. Already-adjusted history shows no such jump and is left
-    alone; each action is applied once (`applied`). Returns [[symbol, ex date, ratio]]."""
+    still in pre-split prices: prices / ratio, volume x ratio. The jump itself decides: adjusted history shows no such
+    jump, so a repair is never applied twice. `applied` only records it (BANSALWIRE, 29 Nov 2026: an action marked applied
+    while the stored history still held the 323 -> 65 fall was skipped every run). Returns [[symbol, ex date, ratio]];
+    SPLIT_SKIPS counts why the others were left alone, for the health report."""
     cols4 = ["Open", "High", "Low", "Close"]
     out = []
+    SPLIT_SKIPS.clear()
+
+    def skip(why):
+        SPLIT_SKIPS[why] = SPLIT_SKIPS.get(why, 0) + 1
     for sym, acts in actions.items():
         df = store.get(sym)
         if df is None or not len(df):
+            skip("no prices")
             continue
+        df = df.sort_index()
+        df = df[~df.index.duplicated(keep="last")]
         for ex, k in acts:
             key = f"{sym}|{ex}|ca"
-            if key in applied or not k or k <= 1:
+            if not k or k <= 1:
+                skip("no ratio")
                 continue
             t = pd.Timestamp(ex)
             before, after = df[df.index < t], df[df.index >= t]
             if not len(before) or not len(after):
+                skip("outside the price history")
                 continue
             c0, c1 = float(before["Close"].iloc[-1]), float(after["Close"].iloc[0])
             if c1 <= 0 or abs((c0 / c1) / k - 1) > SPLIT_TOL:
+                skip("already adjusted")
                 continue
             df = df.astype("float64")
             m = df.index < t
