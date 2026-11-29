@@ -75,8 +75,10 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) = Bo
 /** Screen scaffold: gradient background, top bar (back arrow unless [back] is false) and the rows in [content]. */
 @Composable
 fun AccScreen(st: AppState, title: String, subtitle: String? = null, context: String = title, back: Boolean = true, big: Boolean = false,
-              actions: @Composable RowScope.() -> Unit = {}, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().pageBackground().then(modifier), contentPadding = PaddingValues(bottom = 110.dp)) {
+              actions: @Composable RowScope.() -> Unit = {}, modifier: Modifier = Modifier,
+              state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+              content: LazyListScope.() -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().pageBackground().then(modifier), state = state, contentPadding = PaddingValues(bottom = 110.dp)) {
         item { TopBar(st, title, context, subtitle, back, big, actions = actions) }
         content()
     }
@@ -167,7 +169,9 @@ fun TrackRecordScreen(st: AppState) {
     val mat by produceState(st.repo.peek<CallsMat>("data/calls.json")) { st.repo.cacheFirst<CallsMat>("data/calls.json") { value = it } }
     val c = cf?.v
     val v = c?.calls.orEmpty().filter { it.kind == "verified" }
-    AccScreen(st, "Track record", if (v.isEmpty()) "Verified Buys vs Nifty" else "Verified Buys since ${skDay(v.minOf { it.date })}", "Track record") {
+    // feedback #287: the list keeps its place when a stock opened from it is closed (state held in AppState)
+    AccScreen(st, "Track record", if (v.isEmpty()) "Verified Buys vs Nifty" else "Verified Buys since ${skDay(v.minOf { it.date })}", "Track record",
+        state = st.trackList) {
         if (cf == null) { item { LoadingCard() }; item { LoadingCard(4) }; return@AccScreen }
         if (c == null) { item { Empty("The track record loads with an internet connection.") }; return@AccScreen }
         val sm = c.summary.now
@@ -207,7 +211,7 @@ fun TrackRecordScreen(st: AppState) {
                     T("Outcome mix vs goal", 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     T("${m.n} Buys", 12.sp, C.dim)
                 }
-                T("Goal per 10", 12.sp, C.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                T("Goal", 12.sp, C.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 SegmentedBar(MIX_GOAL.map { Segment(it.second.toDouble(), it.third) }, height = 6.dp, legend = SegLegend.None)
                 T("Now", 12.sp, C.dim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 if (m.n > 0) SegmentedBar(now.mapIndexed { i, n -> Segment(n.toDouble(), MIX_GOAL[i].third) }, height = 14.dp, legend = SegLegend.None)
@@ -218,9 +222,10 @@ fun TrackRecordScreen(st: AppState) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 StatusDot(col, size = 7.dp); T(name, 11.sp, C.dim, maxLines = 1)
                             }
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                T(if (m.n > 0) "${now[i]}" else "–", 15.sp, weight = FontWeight.Bold); T(" / $goal", 12.sp, C.dim)
-                            }
+                            // feedback #286: shares as percentages (now: of the m.n Buys in the header; goal: per 10 Buys x 10),
+                            // the goal on its own line so "100%" and the goal both fit a quarter of the card
+                            T(if (m.n > 0) "${Math.round(now[i] * 100.0 / m.n)}%" else "–", 15.sp, weight = FontWeight.Bold, maxLines = 1)
+                            T("Goal ${goal * 10}%", 11.sp, C.dim, maxLines = 1)
                         }
                     }
                 }
@@ -269,7 +274,7 @@ private fun callVs(c: CallRec): Double? = if (c.ended != null) c.toEndVsNifty el
 private fun EveryBuyCard(st: AppState, v: List<CallRec>) {
     val sorted = v.sortedWith(compareBy<CallRec> { callVs(it) == null }.thenByDescending { callVs(it) ?: 0.0 })
     val mx = sorted.mapNotNull { callVs(it)?.let { x -> abs(x) } }.maxOrNull()?.takeIf { it > 0 } ?: 1.0
-    var all by remember { mutableStateOf(false) }
+    var all by st::trackAll  // kept with the scroll position (feedback #287), so a Buy past the first 15 is still there on return
     val shown = if (all) sorted else sorted.take(15)
     Card(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(), pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1136,6 +1141,11 @@ private fun DoneDetailCard(d: DoneDetail) {
                 color = if (s.status == "intact") C.white else C.amber)
         }
         if (!d.scan) T("Outlook scan not written yet", 12.sp, C.amber)
+        // feedback #296: research holding only the outlook scan ({"scan": true}) opened an empty card; say what is on record
+        else if (d.drivers.isEmpty() && d.review == null && d.flags.isEmpty() && d.story == null && d.pending.isEmpty()) {
+            T("Outlook scan written", 12.sp, lineHeight = 16.sp)
+            T("No dated driver with a verified due date on record yet", 12.sp, C.dim, lineHeight = 16.sp)
+        }
         if (d.pending.isNotEmpty()) {
             T("RESEARCH PENDING", 10.sp, C.amber, FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
             d.pending.forEach { p -> T("· ${p.replaceFirstChar { c -> c.uppercase() }}", 12.sp, C.dim, lineHeight = 16.sp) }

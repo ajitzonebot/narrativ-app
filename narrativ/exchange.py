@@ -155,6 +155,8 @@ def per_stock(symbols: list[str], today: date, scrip_codes: dict | None = None, 
     if bse_syms and scrip_codes:
         try:
             from bse import BSE
+
+            from .bseann import url_of
             with BSE(download_folder=DL) as b:
                 for s in bse_syms:
                     code = scrip_codes.get(s)
@@ -170,7 +172,7 @@ def per_stock(symbols: list[str], today: date, scrip_codes: dict | None = None, 
                         out[s]["filings"] = fil[:12]
                         out[s]["events"] = events.from_announcements([
                             {"date": str(a.get("NEWS_DT", ""))[:10], "text": a.get("HEADLINE") or a.get("NEWSSUB"), "category": a.get("CATEGORYNAME"),
-                             "url": f"https://www.bseindia.com/xml-data/corpfiling/AttachLive/{a['ATTACHMENTNAME']}" if a.get("ATTACHMENTNAME") else None}
+                             "url": url_of(a)}  # e55e10201b: the XBRL link when there is no attachment
                             for a in res])[:40]
                     except Exception as e:  # noqa: BLE001
                         print(f"[exchange] {s} bse announcements: {e}")

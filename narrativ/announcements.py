@@ -242,6 +242,7 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
             d = _pdate(x.get("an_dt") or "")
             sym = f"{x.get('symbol')}.NS"
             cat, txt, url = (x.get("desc") or "").strip(), (x.get("attchmntText") or "").strip(), x.get("attchmntFile")
+            url = url if str(url or "").startswith("http") else None  # 5b56412333: "-" (no attachment) is no link, nor a de-dup key
             key = url or f"{sym}|{d}|{txt[:80]}"
             if not d or key in seen:
                 continue
@@ -283,7 +284,7 @@ def _hit(rows, key, since, extra=None):
             continue
         if extra and not extra(s):
             continue
-        out.append({"d": d, "t": (txt or cat)[:160], "u": url})
+        out.append({"d": d, "t": (txt or cat)[:160], "u": url if str(url or "").startswith("http") else None})  # 5b56412333
     return out
 
 

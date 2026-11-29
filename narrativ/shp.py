@@ -33,6 +33,13 @@ def _qdate(s: str) -> str | None:
         return None
 
 
+def _xbrl(u) -> str | None:
+    """The filing's XBRL link, or None. NSE lists some filings (mostly revised ones) with the placeholder link
+    '.../corporate/xbrl/-' (issue log 79f1edf29c, 29 Nov 2026: CANBK and ZENSARTECH Dec 2025, MODIS Mar 2026): no file."""
+    u = str(u or "").strip()
+    return u if u.rsplit("/", 1)[-1] not in ("", "-") else None
+
+
 def _f(x):
     try:
         return float(str(x).strip())
@@ -109,15 +116,15 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
             lists += 1
             if isinstance(j, list):
                 m = [{"date": _qdate(r.get("date")), "promoter_pct": _f(r.get("pr_and_prgrp")), "public_pct": _f(r.get("public_val")),
-                      "xbrl": r.get("xbrl"), "revised": r.get("revisedData") == "Y"} for r in j]
+                      "xbrl": _xbrl(r.get("xbrl")), "revised": r.get("revisedData") == "Y"} for r in j]
                 m = {x["date"]: x for x in (rec.get("master") or []) + [x for x in m if x["date"]]}  # list wins over older entries
                 rec["master"] = sorted(m.values(), key=lambda x: x["date"])[-21:]
                 rec["checked"] = today.isoformat()
             else:
                 errs += 1
-                bad.setdefault("list", []).append(s)
+                bad.setdefault("list not fetched", []).append(s)
                 continue
-        want = [x for x in (rec.get("master") or [])[-KEEP_Q:] if x.get("xbrl")]
+        want = [x for x in (rec.get("master") or [])[-KEEP_Q:] if _xbrl(x.get("xbrl"))]
         for x in want:
             old = rec["q"].get(x["date"])
             if old and not ("error" in old and (today - date.fromisoformat(old.get("tried") or "2000-01-01")).days >= RETRY_EVERY) \
@@ -126,9 +133,10 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
             if time.time() - t0 > max_minutes * 60:
                 continue
             t = ns.get(x["xbrl"], as_json=False)
-            if not t:
+            if not t:  # retried weekly like a parse error, not every run (issue log 79f1edf29c: DDEVPLSTIK's Sep 2025 file is a 404)
                 errs += 1
-                bad.setdefault("xbrl", []).append(s)
+                bad.setdefault("xbrl not fetched", []).append(s)
+                rec["q"][x["date"]] = {"error": "not fetched", "tried": today.isoformat()}
                 continue
             try:
                 rec["q"][x["date"]] = parse(t)
@@ -136,7 +144,7 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
                 parsed += 1
             except Exception as e:  # noqa: BLE001
                 errs += 1
-                bad.setdefault("parse", []).append(s)
+                bad.setdefault("xbrl not parsed", []).append(s)
                 rec["q"][x["date"]] = {"error": str(e)[:80], "tried": today.isoformat()}
         keep = {x["date"] for x in want}
         rec["q"] = {k: v for k, v in rec["q"].items() if k in keep}
@@ -150,14 +158,18 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
         ok = [d for d, v in (r.get("q") or {}).items() if "error" not in v]
         if m is None:
             state["list not fetched yet"] += 1
-        elif not m or not any(y.get("xbrl") for y in m):
+        elif not m or not any(_xbrl(y.get("xbrl")) for y in m):
             state["no filings at NSE"] += 1
-        elif len(ok) >= min(KEEP_Q, sum(1 for y in m[-KEEP_Q:] if y.get("xbrl"))):
+        elif len(ok) >= min(KEEP_Q, sum(1 for y in m[-KEEP_Q:] if _xbrl(y.get("xbrl")))):
             state["complete"] += 1
         else:
             state["some quarters unread"] += 1
-    print(f"[shp] {lists} filing lists, {parsed} filings parsed{f", {errs} errors" if errs else ""} in {time.time() - t0:.0f}s; {state} of {len(nse)} NSE stocks"
-          + "".join(f"; {k} failed: {', '.join(v[:8])}" for k, v in bad.items()))
+    # a few files NSE does not serve are not a stage failure (issue log 79f1edf29c: 9 of 2,135 stocks raised 'daily run: shp
+    # failed' every day); most requests failing still is
+    print(f"[shp] {lists} filing lists, {parsed} filings parsed{f", {errs} unread" if errs else ""} in {time.time() - t0:.0f}s; {state} of {len(nse)} NSE stocks"
+          + "".join(f"; {k}: {', '.join(v[:8])}" for k, v in bad.items()))
+    if errs >= 10 and errs > (lists + parsed + errs) // 2:
+        print(f"[shp] failed: {errs} of {lists + parsed + errs} NSE requests or parses failed")
     return st
 
 
@@ -172,7 +184,7 @@ def _market_wide(ns, st: dict, nse_set: set, today: date, meta: dict) -> set:
     fresh = set()
     for r in j:
         s = f"{(r.get('symbol') or '').strip()}.NS"
-        d, x = _qdate(r.get("date")), r.get("xbrl")
+        d, x = _qdate(r.get("date")), _xbrl(r.get("xbrl"))
         if s not in nse_set or not d or not x:
             continue
         rec = st.setdefault(s, {"q": {}})

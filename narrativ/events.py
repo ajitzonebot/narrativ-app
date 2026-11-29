@@ -23,6 +23,10 @@ RULES = [  # (type, severity, regex on headline + category[, context regex that 
     ("Default / delayed payment", "red", _NOT_DEFAULT + r"|delay(ed)? in (payment|servicing)|non-?payment of (interest|principal)"),
     # NCLT alone is not insolvency: it also sanctions schemes of arrangement / mergers (feedback #251, 28 Nov 2026: ESAFSFB's
     # promoter's NCLT-sanctioned scheme of arrangement was typed red); those fall to the scheme rule below
+    # the exchange asking about a news report quotes the headline ("sought clarification ... news item captioned 'YES Bank
+    # denies fraud ...'"): the query is not the event, so it is a watch, ahead of the red rules (YESBANK, 29 Nov 2026)
+    ("Exchange query on a news report", "watch", r"news verification|news item|news (article|report)\s+(captioned|titled)|"
+                                                  r"clarification.{0,80}\bnews\b"),
     ("Insolvency", "red", r"insolvency|\bibc\b|\bcirp\b|resolution professional|winding up|"
                           r"^(?!.*(scheme of|amalgamat|demerg|\bmerger\b)).*\bnclt\b"),
     ("Auditor resigned", "red", r"(statutory )?auditors?.{0,40}resign|resign.{0,40}auditor"),
@@ -110,8 +114,14 @@ def classify(text: str) -> tuple[str, str]:
     return "Other", "info"
 
 
+def sourced(e: dict) -> bool:
+    """The event links to its filing. NSE gives "-" for an exchange notice with no attachment (issue log 5b56412333:
+    CHOLAFIN's NCD trading suspension): such a red cannot be quoted, so it is not served as bad news to review."""
+    return str(e.get("url") or "").startswith("http")
+
+
 def _key(e: dict) -> str:
-    return e.get("url") or f"{e.get('date')}|{e.get('text')}"
+    return e["url"] if sourced(e) else f"{e.get('date')}|{e.get('text')}"  # 5b56412333: "-" is not a key
 
 
 _RANK = {}
@@ -159,6 +169,7 @@ def from_announcements(rows: list[dict]) -> list[dict]:
             continue
         seen.add(key)
         t, s = classify(f"{r.get('text') or ''} {r.get('category') or ''}")
+        u = r.get("url") if sourced(r) else None
         out.append({"date": r.get("date"), "type": t, "sev": s, "text": (r.get("text") or r.get("category") or "")[:220],
-                    "category": r.get("category"), "url": r.get("url")})
+                    "category": r.get("category"), "url": u} | ({"unsourced": True} if not u and s != "info" else {}))
     return sorted(out, key=lambda e: e.get("date") or "", reverse=True)

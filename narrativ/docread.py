@@ -117,6 +117,15 @@ def plan() -> list[dict]:
                     and not (u in idx and (idx[u].get("ok") or (idx[u].get("tries") or 0) >= 2))):
                 seen.add(u)
                 todo.append({"url": u, "s": f.stem, "kind": "flag filing", "ocr": False, "why": "red flag to review"})
+    # other pack documents with poor text that the reader index does not list, e.g. the results filing (issue log 8bc10c30d1,
+    # 29 Nov 2026: AARON's results PDF gave 1.3k characters from 7 pages); packs read docling's text instead once it exists
+    for f in sorted(Path("docs/data/packs").glob("*.json")):
+        for d in json.loads(f.read_text()).get("documents") or []:
+            u = str(d.get("url") or "")
+            if (u in poor and u not in seen and u.lower().split("?")[0].endswith(".pdf")
+                    and not (u in idx and (idx[u].get("ok") or (idx[u].get("tries") or 0) >= 2))):
+                seen.add(u)
+                todo.append({"url": u, "s": f.stem, "kind": d.get("kind") or "document", "ocr": True, "why": "Claude's queue"})
     order = {"red flag to review": 0, "Claude's queue": 1}
     todo.sort(key=lambda d: (order.get(d["why"], 2), d.get("rk") or 10 ** 9))
     return todo

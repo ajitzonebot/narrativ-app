@@ -13,6 +13,18 @@ from .announcements import _KEEP_OLD, _ORDER, DEV, MONTHS, RECENT_DAYS
 
 STORE = Path("data/source_cache/bse_announcements.json.gz")
 ATT = "https://www.bseindia.com/xml-data/corpfiling/AttachLive/"
+# an announcement filed as XBRL only (no PDF, e.g. the quarterly disclosure of defaults) is served by BSE at this address
+# (issue log e55e10201b, GitHub #292: INDIAHOMES.BO flag A2 had no url; checked 29 Nov 2026, it returns the filing's XBRL)
+XBRL = "https://www.bseindia.com/Msource/90D/CorpXbrlGen.aspx?Bsenewid={id}&Scripcode={code}"
+
+
+def url_of(a: dict) -> str | None:
+    """The filing's link: its attachment, else its XBRL (e55e10201b), else None."""
+    if a.get("ATTACHMENTNAME"):
+        return ATT + a["ATTACHMENTNAME"]
+    if a.get("NEWSID") and a.get("SCRIP_CD"):
+        return XBRL.format(id=a["NEWSID"], code=a["SCRIP_CD"])
+    return None
 
 
 def _load() -> dict:
@@ -31,7 +43,7 @@ def _row(a: dict) -> list | None:
     cat = " / ".join(x for x in (a.get("CATEGORYNAME"), a.get("SUBCATNAME")) if x and x != "-1")
     sub, head = (a.get("NEWSSUB") or "").strip(), (a.get("HEADLINE") or "").strip()
     txt = f"{sub} - {head}" if sub and head and head.lower() not in sub.lower() else (sub or head)
-    url = ATT + a["ATTACHMENTNAME"] if a.get("ATTACHMENTNAME") else None
+    url = url_of(a)
     g, rule = docfunnel.classify(cat, txt)
     s = f"{cat} {txt}"
     return [d, cat[:80], txt[:600] if _ORDER.search(s) else txt[:240], url, g, rule]
@@ -62,6 +74,9 @@ def _keep(rec: list, today: date) -> bool:
 def refresh(codes: dict[str, str], today: date, max_minutes: float = 6) -> dict:
     """codes: {BSE-only symbol: scrip code}."""
     st = _load()
+    if st.get("v", 1) < 2:  # e55e10201b: rows loaded before the XBRL link have none; reload those stocks once (still covered meanwhile)
+        st["redo"], st["v"] = sorted(s for s, rs in st["rows"].items() if s in st["loaded"] and any(not r[3] for r in rs)), 2
+    redo = set(st.get("redo") or [])
     t0, first, calls = time.time(), 0, 0
     by_code = {str(c).lstrip("0"): s for s, c in codes.items() if c}
     try:
@@ -82,7 +97,7 @@ def refresh(codes: dict[str, str], today: date, max_minutes: float = 6) -> dict:
             st["last"] = today.isoformat()
             # first load per stock (25 months), within the time budget
             for s, c in codes.items():
-                if s in st["loaded"] or not c:
+                if (s in st["loaded"] and s not in redo) or not c:
                     continue
                 if time.time() - t0 > max_minutes * 60:
                     break
@@ -103,6 +118,7 @@ def refresh(codes: dict[str, str], today: date, max_minutes: float = 6) -> dict:
                 recs = [r for r in (_row(a) for a in rows) if r and _keep(r, today)]
                 st["rows"][s] = recs
                 st["loaded"][s] = today.isoformat()
+                st["redo"] = [x for x in st.get("redo") or [] if x != s]
                 first += 1
     except Exception as e:  # noqa: BLE001
         print(f"[bseann] BSE session failed: {e}")

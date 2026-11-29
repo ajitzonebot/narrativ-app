@@ -43,6 +43,10 @@ FEEDS = [
     ("PIB", "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3", "policy"),
 ]
 IST = timezone(timedelta(hours=5, minutes=30))
+# PIB's feed has no dates (each item takes its collection time, so it always looks newest) and holds its latest 20 items:
+# with one cap of 40, PIB filled the pack's policy list and left out every RBI release (pack written 28 Nov: 40 of 40 PIB,
+# all Hindi, collected 28 Nov 11:50-23:50; catalyst 8b skipped on 29 Nov)
+POLICY_PER_SOURCE = 20
 # words that alone would match too many headlines
 _COMMON = set("""india indian national bharat global power energy capital finance financial bank industries industry
 international united general new first star city prime royal super standard modern premier great golden green life
@@ -55,6 +59,19 @@ nifty sensex rally sector sectors rate rates bharat hindustan east eastern west 
 _TAIL = {"india", "industries", "limited", "ltd", "corporation", "company", "enterprises", "international", "(india)"}
 _JUNK = re.compile(r"share price (live updates|highlights)|stock price history|stocks to (buy|watch)|top (gainers|losers)", re.I)
 _SUFFIX = re.compile(r"\b(limited|ltd\.?|private|pvt\.?|\(india\)|india|corporation|corp\.?|company|co\.?)\s*$", re.I)
+# c6b3ddbc3d: a broker named as the source of a tip ("Motilal Oswal names 3 shares", "stock ideas by Motilal Oswal",
+# "JM Financial sees 21% further upside", "on JM Financial's bullish call") is not news about the broker: such a mention
+# does not match a Capital Markets / Finance company (the stocks it names still match).
+_BROKER_IND = {"Capital Markets", "Finance"}
+_TIP_AFTER = re.compile(r"^(?:['’]s)?\s+(?:names\b[^.;:|?]*\b(?:stocks?|shares?|picks?|ideas?)\b|sees\s+[\d.]+\s*%\s+(?:\w+\s+)?"
+                        r"(?:upside|downside|returns?|gains?|rise|fall)|(?:is|turns?|stays?|remains?)\s+(?:bullish|bearish)\b|"
+                        r"(?:bullish|bearish|buy|sell)\s+(?:call|view|stance|rating|recommendation)|(?:top\s+)?(?:picks?|stock ideas?)\b|"
+                        r"(?:raises|cuts|hikes|lowers|ups)\s+(?:its\s+)?(?:target|tp)\b|target\s+price|"
+                        r"(?:upgrades|downgrades|initiates coverage|recommends|suggests)\b|says\s+(?:buy|sell|add|accumulate|hold|reduce)\b|"
+                        r"(?:has|assigns?|gives?|retains?|maintains?|reiterates?)\s+(?:an?\s+)?['‘\"]?(?:buy|sell|hold|add|reduce|accumulate|"
+                        r"neutral|outperform|underperform|overweight|underweight)\b)", re.I)
+_TIP_BEFORE = re.compile(r"(?:\b(?:ideas?|picks?|recommendations?|calls?|tips?|targets?|ratings?)\s+(?:by|from)|\baccording\s+to|"
+                         r"\bbrokerages?(?:\s+firm)?|\banalysts?\s+at)\s+$", re.I)
 
 
 def _get(url: str) -> bytes | None:
@@ -171,6 +188,7 @@ def matcher(rows: list[dict]):
     owners: dict[str, set] = {}
     full: dict[str, str] = {}
     codes: dict[str, str] = {}
+    brokers = {r["s"] for r in rows if r.get("i") in _BROKER_IND}
     for r in rows:
         ph, code = names_for(r.get("n") or "", r["s"])
         if ph:
@@ -193,14 +211,19 @@ def matcher(rows: list[dict]):
     r1 = re.compile(r"\b(" + "|".join(re.escape(p) for p in sorted(single, key=len, reverse=True)) + r")\b") if single else None
     rc = re.compile(r"\b(" + "|".join(sorted(codes, key=len, reverse=True)) + r")\b") if codes else None
 
+    def tip(text: str, m, ss: set) -> set:  # c6b3ddbc3d: not a broker named only as the tip's source
+        if ss & brokers and (_TIP_AFTER.match(text[m.end():]) or _TIP_BEFORE.search(text[:m.start()])):
+            return ss - brokers
+        return ss
+
     def find(text: str) -> set:
-        hit = set()
-        for m in (rx.finditer(text or "") if rx else []):
-            hit |= phrases.get(m.group(1).lower(), set())
-        for m in (r1.finditer(text or "") if r1 else []):
-            hit |= single.get(m.group(1), set())
-        for m in (rc.finditer(text or "") if rc else []):
-            hit.add(codes[m.group(1)])
+        hit, text = set(), text or ""
+        for m in (rx.finditer(text) if rx else []):
+            hit |= tip(text, m, phrases.get(m.group(1).lower(), set()))
+        for m in (r1.finditer(text) if r1 else []):
+            hit |= tip(text, m, single.get(m.group(1), set()))
+        for m in (rc.finditer(text) if rc else []):
+            hit |= tip(text, m, {codes[m.group(1)]})
         return hit
     return find
 
@@ -237,8 +260,12 @@ def industry_packs(rows, rotation, commodities, per, items, today, extra) -> dic
     except Exception:  # noqa: BLE001
         pass
     since30 = str(today - timedelta(days=30))
-    policy = [{k: it[k] for k in ("title", "url", "time", "source", "summary")} for it in items
-              if it["kind"] == "policy" and (it.get("time") or "")[:10] >= since30][:40]
+    policy, n_src = [], {}
+    for it in items:  # newest first, at most POLICY_PER_SOURCE per source (RBI is not crowded out by PIB)
+        if it["kind"] == "policy" and (it.get("time") or "")[:10] >= since30 and n_src.get(it["source"], 0) < POLICY_PER_SOURCE:
+            n_src[it["source"]] = n_src.get(it["source"], 0) + 1
+            policy.append({k: it[k] for k in ("title", "url", "time", "source", "summary")})
+    policy = policy[:40]
     members: dict[str, list] = {}
     for r in rows:
         if r.get("i"):

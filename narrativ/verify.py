@@ -185,6 +185,21 @@ def fetch_text(url: str) -> str | None:
     return t + "\n" + extra if t and extra else t or extra
 
 
+def linked_text(text: str | None) -> tuple[str | None, str | None, list[str]]:
+    """A filing that is only a cover letter (issue log e0edc13baa / cb2dbd83a6, 29 Nov 2026: the transcript filing names a
+    company web address): the text of the first link that is the document itself (a PDF, or a web page that reads like a call
+    transcript, narrativ/packs.page_text). -> (text, url it came from, links tried). Quote the document with its own url."""
+    from .packs import LINK, clean_links, page_text, thin_text
+    if not text or not thin_text(text):
+        return None, None, []
+    links = clean_links(LINK.findall(text))[:3]
+    for u in links:
+        t = _fetch_text(u) if u.lower().split("?")[0].endswith(".pdf") else page_text(u)
+        if t and not thin_text(t):
+            return t, u, links
+    return None, None, links
+
+
 _NSE_HOSTS = ("nsearchives.nseindia.com", "nsearchives.nseindia.in")
 
 
@@ -1127,6 +1142,19 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--text"]:  # research runs: a document's text the way the verifier reads it (cache, docling, other NSE host)
         for u in sys.argv[2:]:
             t = fetch_text(u)
+            lt, lu, tried = linked_text(t)
+            if lu:  # issue log e0edc13baa: the filing is a cover letter, print the document it links to
+                print(f"[verify] {u} is a cover letter; the text below is from the document it links to: {lu} (quote with that url)")
+                t = lt
+            elif tried:
+                print(f"[verify] {u} is a cover letter linking {', '.join(tried)}; none gave document text (a page whose document "
+                      "links a script fills in needs a browser: open it yourself)")
+            from .docread import source_text
+            from .packs import garbled
+            why = garbled(_fetch_text(u)) if t and not lu else None
+            if why and not source_text(u):  # issue log 35ff3a4710: say so instead of leaving the run to guess
+                print(f"[verify] {u}: pypdf text looks garbled ({why}); no docling text yet (the docling job reads poor documents "
+                      "of queued stocks after the daily run)")
             print(t if t else f"[verify] no text for {u}")
         sys.exit(0)
     th = json.loads(Path("docs/data/theses.json").read_text())

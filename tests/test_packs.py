@@ -33,9 +33,66 @@ def test_cover_letter_without_readable_link_stays(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "TXT", tmp_path)
     monkeypatch.setattr(P, "_text", lambda u, ns: (letter, 1) if "nse" in u else (None, None))
     monkeypatch.setattr(P, "_pdf_bytes", lambda u, ns: None)
+    monkeypatch.setattr(P, "page_text", lambda u: None)
     t, _, src = P.doc_text("https://nsearchives.nseindia.com/corporate/Y.pdf", None, "transcript")
     assert t == letter and src.endswith("Y.pdf")
     assert P.letter_links("https://nsearchives.nseindia.com/corporate/Y.pdf", None, letter) == ["https://www.example.com/investors"]
+
+
+class _Resp:
+    def __init__(self, text, ctype="text/html; charset=utf-8", status=200):
+        self.text, self.content, self.status_code = text, text.encode(), status
+        self.ok, self.headers = status < 400, {"content-type": ctype}
+
+
+# issue log e0edc13baa (LICHSGFIN) / cb2dbd83a6 (KPIL): the transcript filing is a cover letter naming a company web page
+LIC_LETTER = ("Dear Sir/ Madam, Re.:- Disclosure in terms of Regulation 46 (2) (oa) of SEBI (LODR) regulations, 2015. The Conference "
+              "Call Transcript Q2 FY2026-27 has been uploaded on the website of the Company namely www.lichousing.com. "
+              "Transcript of the Call: https://www.lichousing.com/investors/concall-transcript We request you to kindly take the same on record.")
+TRANSCRIPT_PAGE = ("<html><head><script>var x = {\"menu\": 1};</script><style>p{}</style></head><body><h1>Q2 FY27 earnings call</h1>"
+                   "<p>Moderator: Ladies and gentlemen, good day and welcome.</p>"
+                   + "<p>We expect loan growth of 12% in FY27 &amp; margins near 2.6%.</p>" * 60
+                   + "<p>We will now begin the question-and-answer session.</p></body></html>")
+# a listing whose document links a script fills in (what both pages served on 29 Nov 2026): no transcript in the HTML
+SCRIPT_LISTING = ("<html><head><title>Concall Transcript</title></head><body><div id=\"root\"></div>"
+                  "<script>self.__next_f.push([1, \"" + "menu item " * 400 + "\"])</script></body></html>")
+
+
+def test_cover_letter_followed_to_transcript_web_page(monkeypatch, tmp_path):
+    import narrativ.packs as P
+    page = "https://www.lichousing.com/investors/concall-transcript"
+    monkeypatch.setattr(P, "TXT", tmp_path)
+    monkeypatch.setattr(P, "_text", lambda u, ns: (LIC_LETTER, 1) if "nse" in u else (None, None))
+    monkeypatch.setattr(P, "_pdf_bytes", lambda u, ns: None)
+    monkeypatch.setattr("requests.get", lambda u, **k: _Resp(TRANSCRIPT_PAGE))
+    t, pages, src = P.doc_text("https://nsearchives.nseindia.com/corporate/LICHSGFIN_x_Transcript_of_Call_Q2.PDF", None, "transcript")
+    assert src == page and pages is None
+    assert "Moderator: Ladies and gentlemen" in t and "loan growth of 12% in FY27 & margins" in t
+    assert "menu" not in t and "<p>" not in t  # scripts and tags removed
+
+
+def test_cover_letter_to_script_listing_stays(monkeypatch, tmp_path):
+    import narrativ.packs as P
+    monkeypatch.setattr(P, "TXT", tmp_path)
+    monkeypatch.setattr(P, "_text", lambda u, ns: (LIC_LETTER, 1) if "nse" in u else (None, None))
+    monkeypatch.setattr(P, "_pdf_bytes", lambda u, ns: None)
+    monkeypatch.setattr("requests.get", lambda u, **k: _Resp(SCRIPT_LISTING))
+    t, _, src = P.doc_text("https://nsearchives.nseindia.com/corporate/LICHSGFIN_x.PDF", None, "transcript")
+    assert t == LIC_LETTER and src.endswith("LICHSGFIN_x.PDF")
+    assert P.page_text("https://www.lichousing.com/investors/concall-transcript") is None
+
+
+def test_verify_text_follows_cover_letter(monkeypatch, tmp_path):
+    import narrativ.packs as P
+    from narrativ import verify
+    monkeypatch.setattr(P, "TXT", tmp_path)
+    monkeypatch.setattr("requests.get", lambda u, **k: _Resp(TRANSCRIPT_PAGE))
+    t, u, tried = verify.linked_text(LIC_LETTER)
+    assert u == "https://www.lichousing.com/investors/concall-transcript" and "Moderator:" in t and tried[0] == u
+    assert verify.linked_text("Moderator: hello. " * 400) == (None, None, [])  # a real document is not followed
+    monkeypatch.setattr("requests.get", lambda u, **k: _Resp(SCRIPT_LISTING))
+    monkeypatch.setattr(P, "TXT", tmp_path / "b")
+    assert verify.linked_text(LIC_LETTER)[:2] == (None, None)
 
 
 def test_latest_call_matching_and_waiting():

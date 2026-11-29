@@ -555,7 +555,7 @@ def main(limit: int | None) -> None:
         cut = str(today - timedelta(days=FN.BAD_NEWS_DAYS))
         seen = {r.get("url") for r in th.get("news_reviews") or []}  # a filing reviewed one by one (real or false alarm) is read
         return [e for e in (mem.get(s) or {}).get("events") or [] if e.get("sev") == "red" and (d := str(e.get("date") or "")) >= cut
-                and d > nr and d >= rv and e.get("url") not in seen]
+                and d > nr and d >= rv and e.get("url") not in seen and EV.sourced(e)]  # 5b56412333: no link, nothing to quote
     dec = {s: FN.decision(ev[s]["L"], ev[s]["out"], theses.get(s), (theses.get(s) or {}).get("scan"), ev[s]["setup"], price_of(s), annc.get(s), today=today,
                           filed=(mx.get(s) or {}).get("filed"), scored=ev[s]["vd"] != "Not enough data",
                           call_since=(call_pre.get(s) or {}).get("since"), bad_news=unread_bad_news(s))
@@ -621,13 +621,14 @@ def main(limit: int | None) -> None:
                     cps.append({"id": f"{kind}-{n}-{w['due']}", "type": kind, "due": w["due"], "what": w.get("text", ""),
                                 "expected": w.get("check"), "source": w.get("source")})
         # every exchange announcement is stored; new red/watch/green ones after the last research re-queue the stock
-        known = {e.get("url") or f"{e.get('date')}|{e.get('text')}" for e in rec.get("events", [])}
+        known = {EV._key(e) for e in rec.get("events", [])}  # 5b56412333: a stored "-" url keys by date and text, as the source does
+        known |= {f"{e.get('date')}|{e.get('text')}" for e in rec.get("events", [])}  # e55e10201b: a stored unlinked event that now has its XBRL link
         src_ev = (ex.get(s) or {}).get("events") or ANN.recent_events(bse_ann if s.endswith(".BO") else ann_st, s)
         recent = (today - timedelta(days=7)).isoformat()  # first sight of a stock's history must not flood alerts
         # stored events take the current rules (a rule fix reaches filings already kept); one that turns red alerts like a new one
         all_ev = (ex.get(s) or {}).get("events") or ANN.recent_events(bse_ann if s.endswith(".BO") else ann_st, s, limit=None, info=True)
         new_events += [(s, x) for x in EV.retype(rec.get("events", []), all_ev, str(today)) if (x.get("date") or "") >= recent]
-        fresh = [ev for ev in src_ev if (ev.get("url") or f"{ev.get('date')}|{ev.get('text')}") not in known]
+        fresh = [ev for ev in src_ev if EV._key(ev) not in known and f"{ev.get('date')}|{ev.get('text')}" not in known]
         if fresh:
             rec["events"] = sorted(rec.get("events", []) + fresh, key=lambda e: e.get("date") or "", reverse=True)[:80]
             new_events += [(s, ev) for ev in fresh if ev["sev"] == "red" and (ev.get("date") or "") >= recent]
@@ -817,7 +818,7 @@ def main(limit: int | None) -> None:
         return (e.get("date") or "") > r or (e.get("red_seen") or "") >= r
     for sev, why in (("red", "bad news filed since the last research: check kill switches and the thesis"),):
         for s, th in theses.items():
-            evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == sev and new_since(e, th)] or unread_bad_news(s)
+            evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == sev and new_since(e, th) and EV.sourced(e)] or unread_bad_news(s)
             if evs:  # unread_bad_news: a Buy held by bad news stays queued until a recheck records news_read
                 q(s, why, "recheck", {"events": evs[:5]}, "bad_news")
     try:  # ledger stage 4: a material target behind, missed, lowered or not restated since the last research -> recheck

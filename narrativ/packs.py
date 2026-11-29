@@ -104,7 +104,7 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
     if f.exists():
         t = f.read_text()
         pg = f.with_suffix(".pages")
-        return t, (int(pg.read_text()) if pg.exists() else None)
+        return _prefer_docling(url, t, int(pg.read_text()) if pg.exists() else None)
     try:
         from pypdf import PdfReader
         pdf = _pdf_bytes(url, ns)
@@ -116,7 +116,7 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
             return _docling_only(url, len(rd.pages))
         f.write_text(t)
         f.with_suffix(".pages").write_text(str(len(rd.pages)))
-        return t, len(rd.pages)
+        return _prefer_docling(url, t, len(rd.pages))
     except Exception as e:  # noqa: BLE001
         print(f"[packs] {url[-60:]}: {str(e)[:80]}")
         return _docling_only(url)
@@ -186,7 +186,14 @@ def letter_links(url: str, ns, txt: str | None) -> list[str]:
                         found.append(str(u))
     except Exception as e:  # noqa: BLE001
         print(f"[packs] links {url[-50:]}: {str(e)[:80]}")
-    found += [u for u in LINK.findall(txt or "")]
+    out = clean_links(found + [u for u in LINK.findall(txt or "")])
+    TXT.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(out[:5]))
+    return out[:5]
+
+
+def clean_links(found: list[str]) -> list[str]:
+    """Web addresses from a letter, exchange sites dropped, PDFs and document-like names first."""
     out = []
     for u in found:
         u = u.strip().rstrip(".,;:")
@@ -194,9 +201,37 @@ def letter_links(url: str, ns, txt: str | None) -> list[str]:
         if u.lower().startswith("http") and not EXCHANGE.search(u) and u not in out:
             out.append(u)
     out.sort(key=lambda u: (not u.lower().split("?")[0].endswith(".pdf"), not DOC_WORDS.search(u)))
+    return out
+
+
+# A cover letter may link a web page that holds the transcript as HTML (issue log e0edc13baa / cb2dbd83a6, 29 Nov 2026).
+# Only a page that reads like a call transcript counts: an investor page whose document list a script fills in (LICHSGFIN's
+# concall-transcript page and KPIL's conference-call page, both checked 29 Nov 2026) has no transcript in its HTML and needs a
+# browser, so it gives no text here.
+_NOT_TEXT = re.compile(r"<(script|style|noscript|template)\b.*?</\1\s*>", re.I | re.S)
+SPEAKER = re.compile(r"\b(moderator|operator)\s*:", re.I)
+
+
+def page_text(url: str) -> str | None:
+    """Text of a web page that is itself a call transcript (scripts, styles and tags removed); None otherwise."""
+    import html as H
+    f = TXT / (hashlib.sha1(url.encode()).hexdigest() + ".txt")
+    if f.exists():
+        return f.read_text()
+    try:
+        r = __import__("requests").get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    except Exception as e:  # noqa: BLE001
+        print(f"[packs] page {url[:60]}: {str(e)[:80]}")
+        return None
+    if not r.ok or r.content[:4] == b"%PDF" or "html" not in r.headers.get("content-type", "html"):
+        return None
+    t = H.unescape(re.sub(r"<[^>]+>", " ", _NOT_TEXT.sub(" ", r.text)))
+    t = re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t\r\f\v]+", " ", t)).strip()
+    if thin_text(t) or not (QA.search(t) or SPEAKER.search(t)):
+        return None
     TXT.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(out[:5]))
-    return out[:5]
+    f.write_text(t)
+    return t
 
 
 # ---------- Company website: the investor page when the exchange has no readable call (owner, 28 Nov 2026) ----------
@@ -257,9 +292,21 @@ def doc_text(url: str, ns, kind: str | None = None) -> tuple[str | None, int | N
         return txt, pages, url
     for u in letter_links(url, ns, txt)[:3]:
         t2, p2 = _text(u, ns)
+        if not t2 and kind == "transcript":  # a web page holding the transcript (issue log e0edc13baa / cb2dbd83a6)
+            t2, p2 = page_text(u), None
         if t2 and not thin_text(t2):
             return t2, p2, u
     return txt, pages, url
+
+
+def _prefer_docling(url: str, t: str, pages: int | None) -> tuple[str, int | None]:
+    """pypdf text that is garbled or too short for its pages (issue log 35ff3a4710 KSCL, 8bc10c30d1 AARON: 1.3k characters
+    from 7 pages): docling's text instead once it has read the PDF (docread.plan queues pack documents graded poor)."""
+    if quality(t, pages)["grade"] != "poor":
+        return t, pages
+    from .docread import text_for
+    md = text_for(url)
+    return (md, pages) if md and len(md.strip()) >= 200 else (t, pages)
 
 
 def _docling_only(url: str, pages: int | None = None) -> tuple[str | None, int | None]:
@@ -422,8 +469,23 @@ def quality(text: str, pages: int | None) -> dict:
     n = len(t)
     alpha = sum(ch.isalpha() for ch in t) / n if n else 0
     cpp = n / pages if pages else None
-    grade = "poor" if (cpp is not None and cpp < 300) or alpha < 0.55 else "weak" if (cpp is not None and cpp < 900) or alpha < 0.65 else "good"
-    return {"grade": grade, "chars_per_page": round(cpp) if cpp else None, "letters_pct": round(alpha * 100)}
+    bad = garbled(t)
+    grade = ("poor" if (cpp is not None and cpp < 300) or alpha < 0.55 or bad
+             else "weak" if (cpp is not None and cpp < 900) or alpha < 0.65 else "good")
+    return {"grade": grade, "chars_per_page": round(cpp) if cpp else None, "letters_pct": round(alpha * 100)} | ({"garbled": bad} if bad else {})
+
+
+def garbled(text: str | None) -> str | None:
+    """Text cut into fragments mid-word, or words run together: why, or None (issue log 35ff3a4710, 29 Nov 2026: KSCL's Q2
+    transcript gave 'major growth se', 'es growth, we h': 44% of its words had 1-2 letters, 21-25% in normal transcripts)."""
+    toks = re.findall(r"[A-Za-z]+", text or "")
+    if len(toks) < 200:
+        return None
+    if sum(len(x) <= 2 for x in toks) / len(toks) > 0.35:
+        return "broken words"
+    if sum(len(x) for x in toks if len(x) >= 20) / sum(map(len, toks)) > 0.05:
+        return "missing spaces"
+    return None
 
 
 QA = re.compile(r"question[- ]and[- ]answer|q\s*&\s*a session|first question|open the floor for questions|we will now begin the question", re.I)
@@ -557,7 +619,8 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
                     _docling(d)
                     attach_reader(d)
                     if qd["grade"] == "poor":
-                        d["note"] = "poor text extraction (likely scanned or garbled): open the PDF yourself"
+                        d["note"] = ("poor text extraction (likely scanned or garbled): open the PDF yourself; the docling job reads "
+                                     "it after the daily run and the next pack uses that text")  # issue log 35ff3a4710
                 else:
                     d.update({"has_text": False, "excerpts": [], "note": "no text layer or not reachable: open the PDF yourself or skip"})
                 docs.append(d)

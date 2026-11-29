@@ -126,8 +126,17 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
     private val details = mutableStateMapOf<String, Detail?>()
 
     val current: Screen get() = stack.last()
-    fun go(s: Screen) { stack.add(s) }
-    fun tab(s: Screen) { stack.clear(); stack.add(s) }
+    /** Track record's list position and "show all Buys" (feedback #287): a stock opened from Track record replaces it on
+     *  screen, so state remembered inside the screen was lost on the way back. Kept here while Track record is in the stack;
+     *  a fresh open of Track record starts at the top. */
+    var trackList = androidx.compose.foundation.lazy.LazyListState(); private set
+    var trackAll by mutableStateOf(false)
+    private fun isTrack(s: Screen) = s == Screen.TrackRecord || s == Screen.Tracking
+    private fun freshTrack(s: Screen) {
+        if (isTrack(s) && stack.none { isTrack(it) }) { trackList = androidx.compose.foundation.lazy.LazyListState(); trackAll = false }
+    }
+    fun go(s: Screen) { freshTrack(s); stack.add(s) }
+    fun tab(s: Screen) { stack.clear(); freshTrack(s); stack.add(s) }
     fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
 
     fun toggleWatch(sym: String) {
