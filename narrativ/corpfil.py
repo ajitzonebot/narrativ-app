@@ -143,21 +143,32 @@ def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
             if [ex, sub[:80]] not in rs:
                 rs.append([ex, sub[:80]])
                 n += 1
+    # a BSE timeout (the bse library raises TimeoutError) keeps the stored rows and stops the BSE calls for this run with one
+    # line, not a "[corp] ... failed" stage failure: issue log 1f5d20fce3 (29 Nov 2026, "BSE dividends failed: Request timed out")
+    slow = None
     with BSE(download_folder=Path("data/exchange_tmp")) as b:
-        for r in b.actions() or []:  # upcoming actions, all companies
-            add(by_code.get(str(r.get("scrip_code") or "").lstrip("0")), r)
+        try:
+            for r in b.actions() or []:  # upcoming actions, all companies
+                add(by_code.get(str(r.get("scrip_code") or "").lstrip("0")), r)
+        except TimeoutError as e:
+            slow = f"upcoming actions: {e}"
         for sym, code in bse_codes.items():
-            if sym in loaded or not code or time.time() - t0 > max_minutes * 60:
+            if slow or sym in loaded or not code or time.time() - t0 > max_minutes * 60:
                 continue
             try:
                 for r in b.actions(scripcode=str(code)) or []:
                     add(sym, r)
                 loaded.add(sym)
                 first += 1
+            except TimeoutError as e:
+                slow = f"actions {sym}: {e}"
             except Exception as e:  # noqa: BLE001
                 print(f"[corp] BSE actions {sym}: {e}")
     s["loaded"] = sorted(loaded)
-    s["asof"] = today.isoformat()
+    if slow:
+        print(f"[corp] BSE dividends: BSE did not answer ({slow}); stored dividends kept, the rest is tried next run")
+    else:
+        s["asof"] = today.isoformat()
     print(f"[corp] BSE dividends: {n} new ({first} stocks loaded with full history), {len(loaded & set(bse_codes))} of {len(bse_codes)} "
           f"BSE-only companies covered, {sum(1 for x in bse_codes if x in rows)} with dividends")
 

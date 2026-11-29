@@ -42,6 +42,9 @@ def page(n: int) -> list[dict] | None:
     import requests
     try:
         r = requests.get(URL, params={"page": n}, headers=UA, timeout=60)
+        if r.status_code == 404 and n > 1:  # past the last page: the list ends (health problem "[ibbi] page 755: 404", 29 Nov 2026)
+            print(f"[ibbi] page {n}: past the last page, list ends")
+            return []
         r.raise_for_status()
     except Exception as e:  # noqa: BLE001
         print(f"[ibbi] page {n}: {str(e)[:100]}")

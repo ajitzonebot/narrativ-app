@@ -9,7 +9,7 @@ and the app shows a dash.
 Each metric is returned as {"v": value, "f": formula, "in": {name: value}, "src": text, "url": link?}.
 """
 import math
-from datetime import date
+from datetime import date, timedelta
 
 CR = 1e7
 GROWTH_CAP = (-90.0, 300.0)  # % ; outside this range growth is shown as n/m and kept out of scores
@@ -46,6 +46,42 @@ def _prev_q(d: date, n: int = 1) -> str:
     return f"{y}-{m:02d}-{last}"
 
 
+# point-in-time lines filed in the period columns: the same in the quarter and year-to-date column, never differenced
+_POINT_KEYS = {"share_cap", "fv", "gnpa", "nnpa", "gnpa_ratio", "nnpa_ratio", "cet1_ratio", "at1_ratio"}
+_EPS_KEYS = {"eps", "eps_basic", "eps_all", "eps_basic_all", "eps_bank", "eps_basic_bank"}
+# some filers put the QUARTER's figures in that one column dated as the year to date (INGERRAND Sep 2025: 321.94 cr
+# "Apr-Sep" against 315.32 cr for Apr-Jun): differencing gives nonsense, so the derived quarter's revenue and expenses must
+# sit within this band of the previous quarter's, else the filing stays out (as before) rather than guessed
+DERIVE_BAND = (0.5, 2.0)
+
+
+def _derived_quarter(qs: dict, basis: str, qe: str, p: dict) -> dict | None:
+    """A filing with only the year-to-date column (SHAREINDIA Sep 2026 filed the half year in OneD and no quarter: issue log
+    951a327d20, 65 stocks' Sep-2026 quarters) was dropped, so the stock stayed on the previous quarter. The quarter is the
+    filed year to date less the previous quarter's filed year to date (or its quarter, when that one opened the year).
+    EPS is not differenced (share counts move); returns None when the previous filing does not line up or the result is
+    implausible (DERIVE_BAND)."""
+    y, ys = p.get("ytd") or {}, p.get("ytd_start")
+    if y.get("rev") is None or not ys or p.get("end", qe) != qe:
+        return None
+    p0 = (qs.get(_prev_q(_q_end(qe))) or {}).get(basis) or {}
+    prev = p0.get("ytd") if p0.get("ytd_start") == ys and p0.get("ytd") else p0.get("q") if p0.get("q_start") == ys else None
+    if not prev or prev.get("rev") is None:
+        return None
+    q = {k: v - prev[k] for k, v in y.items() if k not in _POINT_KEYS | _EPS_KEYS and isinstance(prev.get(k), (int, float))}
+    q.update({k: v for k, v in y.items() if k in _POINT_KEYS})
+    for k in ("rev", "exp"):
+        a, b = q.get(k), (p0.get("q") or {}).get(k)
+        if a is None or not b or not DERIVE_BAND[0] <= a / b <= DERIVE_BAND[1]:
+            return None
+    p2 = {**p, "q": q, "q_start": str(_q_end(_prev_q(_q_end(qe))) + timedelta(days=1)), "q_derived": True}
+    if not p2.get("shares") and q.get("share_cap") and q.get("fv"):
+        p2["shares"] = q["share_cap"] / q["fv"]
+    p2["flags"] = list(p.get("flags") or []) + [f"quarter not filed as a column: year to date from {ys} less the "
+                                                 f"{p0.get('end') or _prev_q(_q_end(qe))} filing's"]
+    return p2
+
+
 def series(fin: dict) -> dict:
     """Choose one basis for the whole series (consolidated if filed for the latest quarter), return quarter->data.
     Quarters filed in the wrong unit are corrected or dropped by scale_guard (listed under "scale")."""
@@ -57,6 +93,8 @@ def series(fin: dict) -> dict:
     out = {}
     for qe, bases in qs.items():
         p = bases.get(basis)
+        if p and (p.get("q") or {}).get("rev") is None:
+            p = _derived_quarter(qs, basis, qe, p)
         if p and (p.get("q") or {}).get("rev") is not None:
             out[qe] = p
     out, scale = scale_guard(out)

@@ -760,6 +760,7 @@ def main(limit: int | None) -> None:
             return None
     from narrativ.packs import _text as PK_text
     from narrativ.packs import new_documents as PK_new
+    from narrativ import requeue as RQ
     for s in to_audit:  # idea 2: results due soon, a scheduled call, or results out and the call not yet: review after it
         rd = (cal.get(s) or {}).get("date")
         sc = LC.scheduled_call(s, ann_st, today, intimation_text) if (calls.get(s) or call_of(s) or {}).get("state") != "found" else None
@@ -773,8 +774,8 @@ def main(limit: int | None) -> None:
                                                 if m.startswith("Verification pending: ")]
             nd = (theses.get(s) or {}).get("no_dated_driver") or {}
             ndd = iso_date(nd.get("date"))
-            if (gaps and all(str(g).startswith("R8 no dated driver") for g in gaps) and ndd
-                    and (today - ndd).days < config.RECENT_RESEARCH_DAYS
+            # the gaps are plain() text ("No dated driver ..."): issue log 33dc480e61 (29 Nov 2026)
+            if (RQ.driver_gap_only(gaps) and ndd and (today - ndd).days < config.RECENT_RESEARCH_DAYS
                     and not PK_new((ex.get(s) or {}).get("filings"), (raw_theses.get(s) or theses.get(s) or {}).get("updated"))):
                 dec[s]["missing"] = [f"No dated driver in the filings Narrativ.ai read on {ndd}: back in the research queue when a new "
                                      "document is filed"] + list(dec[s].get("missing") or [])

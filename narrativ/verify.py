@@ -331,6 +331,21 @@ def _price_metric(path) -> bool:
     return len(parts) >= 2 and parts[0] == "metrics" and parts[1] in PRICE_METRICS
 
 
+def _price_item_near(path, a, b, dos: dict) -> bool:
+    """A level item built on a price metric (V1/V2 "EV / mid-cycle EBITDA 26.9 vs own 13.1-26.1 ...", k = ev_midcycle_ebitda)
+    carries today's value in its text, so a synthesis citing it was rejected the next day (issue log 2993ae2be4, SAKAR 26.9
+    -> 27.2). Same words, same numbers, except the dossier's copy of today's price metric, which may move within PRICE_BAND."""
+    parts = str(path or "").split(".")
+    if len(parts) < 5 or parts[0] != "levels" or parts[2] != "items" or parts[-1] != "v":
+        return False
+    k = (resolve(dos, ".".join(parts[:-1])) or {}).get("k")
+    cur = ((dos.get("metrics") or {}).get(k) or {}).get("v") if k in PRICE_METRICS else None
+    if cur is None or NUM.sub("#", str(a)) != NUM.sub("#", str(b)):
+        return False
+    pairs = list(zip(NUM.findall(str(a)), NUM.findall(str(b))))
+    return all(x == y or (_near(y, cur, 0.005) and _near(x, y, PRICE_BAND)) for x, y in pairs)
+
+
 def _near(a, b, band: float) -> bool:
     try:
         x, y = float(str(a).replace(",", "")), float(str(b).replace(",", ""))
@@ -350,6 +365,8 @@ def _check_point(pt: dict, dos: dict) -> str | None:
         if isinstance(got, (dict, list)):
             return f"path points to a group, not a value: {f.get('path')}"
         if _price_metric(f.get("path")) and _near(f.get("value"), got, PRICE_BAND):
+            continue
+        if _price_item_near(f.get("path"), f.get("value"), got, dos):  # 2993ae2be4
             continue
         if not _same(f.get("value"), got):
             return f"{f.get('path')} is {got} in the dossier, not {f.get('value')}"
@@ -420,6 +437,27 @@ def value_check(value, unit, quote: str, doc: str = "") -> str | None:
         return None if u and scaled_in(f, u, quote) else f"value {value} not in quote"
     bad = unit_mismatch(f"{n} {UNIT_TEXT[u]}", quote, doc) if u else []
     return f"value {value} {unit}: the quote has {n} with another unit or none" if bad else None
+
+
+# fields filed as a non-current and a current line (Ind AS balance sheet): the app value is their sum, which the filing
+# does not print (issue log 14c2e02d1e, cecdd38ebf; RESEARCH.md's own example logs 707.25 + 43.63 = 750.88)
+_SUM_FIELDS = ("borrowings_cr", "lease_liabilities_cr")
+
+
+def sum_parts(field, value, quote: str) -> tuple[str, str] | None:
+    """Two numbers in the quote that add up to a sum field's found_value (non-current + current), or None."""
+    if str(field or "").split(".")[-1] not in _SUM_FIELDS:
+        return None
+    try:
+        f = float(str(value).replace(",", ""))
+    except ValueError:
+        return None
+    ns = sorted({_numkey(n) for n in nums(quote)}, key=float)
+    for i, a in enumerate(ns):
+        for b in ns[i + 1:]:
+            if abs(float(a) + float(b) - f) <= 0.005:
+                return a, b
+    return None
 
 
 # ---------- forward ledger target (RESEARCH.md drivers.target, 27 Nov 2026): what the number is, checked against the quote ----------
@@ -959,10 +997,13 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
             for di in au.get("data_issues") or []:
                 w = check(di, ("found",))
                 fv = di.get("found_value")
+                parts = None
                 if not w and fv is not None and _numkey(str(fv)) not in {_numkey(n) for n in nums(di.get("quote", ""))}:
-                    w = f"found_value {fv} not in quote"
+                    parts = sum_parts(di.get("field"), fv, di.get("quote", ""))  # non-current + current (14c2e02d1e, cecdd38ebf)
+                    w = None if parts else f"found_value {fv} not in quote"
                 if not w and fv is not None and unit_of(di.get("unit")):
-                    w = value_check(fv, di.get("unit"), di.get("quote", ""), fetch_text(di.get("source")) or "")
+                    doc = fetch_text(di.get("source")) or ""
+                    w = next(filter(None, (value_check(x, di.get("unit"), di.get("quote", ""), doc) for x in parts or [fv])), None)
                 if not w and di.get("scope") not in ("stock", "systemic"):
                     w = "scope must be stock or systemic"
                 if w:

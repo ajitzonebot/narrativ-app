@@ -110,6 +110,26 @@ def label_positions(items: list[dict]) -> list[dict]:
     return items
 
 
+def driver_gap_only(gaps) -> bool:
+    """Every gap is the R8 dated-driver gap. The decision's gaps are plain() text ("No dated driver with a verified due
+    date"), so the old match on "R8 no dated driver" never held: issue log 33dc480e61 (29 Nov 2026)."""
+    gaps = [str(g) for g in gaps or []]
+    return bool(gaps) and all(g.removeprefix("R8 ").lower().startswith("no dated driver") for g in gaps)
+
+
+def no_driver_held(th: dict | None, filings: list | None, today: str) -> bool:
+    """A recent no_dated_driver search (RESEARCH.md step 5, within config.RECENT_RESEARCH_DAYS) with no real document filed
+    after it (packs.new_documents): the stock waits for a new filing or call. Issue log 33dc480e61 (29 Nov 2026)."""
+    from datetime import date
+    from .packs import new_documents
+    nd = str(((th or {}).get("no_dated_driver") or {}).get("date") or "")[:10]
+    try:
+        age = (date.fromisoformat(today[:10]) - date.fromisoformat(nd)).days
+    except ValueError:
+        return False
+    return age < config.RECENT_RESEARCH_DAYS and not new_documents(filings, nd)
+
+
 def _fin(sym: str) -> dict:
     p = OUT / "fin" / f"{sym}.json"
     try:
@@ -172,9 +192,7 @@ def resort(queue: dict, picks: dict, theses: dict, requests: list[dict], cap: in
             dec = _fin(s).get("decision") or {}
             gaps = dec.get("incomplete") or []
             it = next((x for x in items if x.get("symbol") == s and x.get("task") == "review"), None)
-            nd = str(((theses.get(s) or {}).get("no_dated_driver") or {}).get("date") or "")[:10]
-            if it is None and gaps and all(str(g).startswith("R8 no dated driver") for g in gaps) and nd and nd >= str(
-                    t0 - timedelta(days=config.RECENT_RESEARCH_DAYS)):
+            if it is None and driver_gap_only(gaps) and no_driver_held(theses.get(s), None, str(t0)):
                 continue  # searched for a dated driver recently and none is filed: the daily run re-queues it on a new document
             if it is None and gaps:
                 it = {"symbol": s, "name": p.get("n") or s, "task": "review", "complete": gaps,

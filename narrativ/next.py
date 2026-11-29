@@ -12,7 +12,8 @@ the daily run's groups in order (narrativ/requeue.py POS), with first studies af
 forward-driver hunts on stocks without a driver. A review run takes full reviews and red flags first; a catalyst run never
 takes them (only the review task sets `audit`). Skipped: a stock already worked today (theses.json `updated`), a first study
 of a stock researched since, a stock any run took in the last config.CLAIM_MINUTES (docs/data/claims/<run>.json, one file per
-run so two runs never conflict on a rebase; committed with the research), and first studies or driver hunts whose pack found no readable call transcript or presentation.
+run so two runs never conflict on a rebase; committed with the research), first studies or driver hunts whose pack found no readable call transcript or presentation,
+and a Buy whose only gap is the dated driver while its no_dated_driver search holds (no new document since).
 """
 import argparse
 import json
@@ -22,7 +23,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import config
-from .requeue import POS, pos_group
+from .requeue import POS, driver_gap_only, no_driver_held, pos_group
 
 OUT = Path("docs/data")
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -96,6 +97,10 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
         u = str(th.get("updated") or "")[:10]
         if u == today or (i >= nq and u >= qd[:10]):  # backlog.json is not pruned between daily runs (queue.json is)
             skipped["worked today or since the daily run"] += 1
+            continue
+        if t == "review" and driver_gap_only(it.get("complete")) and no_driver_held(th, it.get("filings"), today):
+            # issue log 33dc480e61 (29 Nov 2026): VADILALIND was served 4 times on 28-29 Nov with today's no_dated_driver held
+            skipped["no dated driver filed; waits for a new document"] += 1
             continue
         if g == "first_study" and s in theses:
             skipped["studied since the daily run"] += 1
@@ -185,6 +190,12 @@ def main(argv=None) -> dict:
     first = [x for x in backlog.get("items") or [] if _group(x, theses) == "first_study"]
     stats = {"queue_date": queue.get("date"), "waiting": len(items), "skipped": dict(skipped),
              "first_studies_waiting": sum(1 for x in items if _group(x, theses) == "first_study"), "first_studies_listed": len(first)}
+    try:  # a run line left provisional by an earlier run: closed here, committed with this run's log (29 Nov 2026)
+        from .runlog import close_provisional
+        if (n := close_provisional(OUT / "research_runs.jsonl")):
+            stats["run_logs_closed"] = n
+    except Exception:  # noqa: BLE001
+        pass
     if a.peek:
         r = {**stats, "next": [{"task": x.get("task"), "symbol": x.get("symbol"), "group": _group(x, theses)} for x in items[:a.peek]]}
     elif not items:

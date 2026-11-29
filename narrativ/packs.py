@@ -123,12 +123,38 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
 
 
 _FETCHES = [0]  # PDF downloads this process: the polite pause follows a download, not a text-cache hit (cost audit 26 Nov 2026)
+# Company websites (health problems of 29 Nov 2026: ongcindia.com timed out 6 times in one run, cgglobal.com twice): a host
+# that could not be reached (connection error or timeout) is not tried again this run, and its failure is printed once.
+WEB_TIMEOUT = 20
+_DEAD_HOSTS: dict[str, str] = {}
+
+
+def _host(url: str) -> str:
+    from urllib.parse import urlparse
+    return urlparse(url).netloc.lower().removeprefix("www.")
+
+
+def _web_get(url: str, headers: dict):
+    """GET on a company website; None when its host failed earlier this run or fails now (printed once per host)."""
+    rq = __import__("requests")
+    h = _host(url)
+    if h in _DEAD_HOSTS:
+        return None
+    try:
+        return rq.get(url, headers=headers, timeout=WEB_TIMEOUT)
+    except (rq.ConnectionError, rq.Timeout) as e:
+        _DEAD_HOSTS[h] = str(e)[:80]
+        print(f"[packs] website {url[:60]}: {str(e)[:80]} (host {h} not tried again this run)")
+        return None
 
 
 def _pdf_bytes(url: str, ns) -> bytes | None:
     _FETCHES[0] += 1
     rq = __import__("requests")
     bh = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.bseindia.com/"}
+    if not EXCHANGE.search(_host(url)):  # a company website (cover-letter link or investor page)
+        r = _web_get(url, bh)
+        return r.content if r is not None and r.ok and r.content.startswith(b"%PDF") else None
     r = ns.s.get(url, timeout=60) if "nseindia" in url else rq.get(url, headers=bh, timeout=60)
     if r.status_code in (403, 404, 406) and "/AttachLive/" in url:  # BSE moves older attachments to its archive folder (406 seen 28 Nov)
         r = rq.get(url.replace("/AttachLive/", "/AttachHis/"), headers=bh, timeout=60)
@@ -185,10 +211,9 @@ _YEAR = re.compile(r"(?<!\d)(20[12]\d)(?!\d)|fy ?(\d{2})(?!\d)", re.I)
 
 def _page_links(url: str) -> list[tuple[str, str]]:
     from urllib.parse import urljoin
-    rq = __import__("requests")
     try:
-        r = rq.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-        if not r.ok or "html" not in r.headers.get("content-type", "html"):
+        r = _web_get(url, {"User-Agent": "Mozilla/5.0"})
+        if r is None or not r.ok or "html" not in r.headers.get("content-type", "html"):
             return []
         return [(urljoin(r.url, h.strip()), re.sub(r"<[^>]+>|\s+", " ", t).strip()) for h, t in _HREF.findall(r.text)]
     except Exception as e:  # noqa: BLE001

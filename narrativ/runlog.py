@@ -86,6 +86,42 @@ def read(path: Path | str = FILE) -> list[dict]:
     return out
 
 
+PROVISIONAL = re.compile(r"\bprovisional\b", re.I)
+CLOSE_HOURS = 3  # a run takes 60 minutes plus its log: a provisional line this old is from a run that has ended
+ENDED = "ended without a final log"
+
+
+def close_provisional(path: Path | str = FILE, now: datetime | None = None, hours: float = CLOSE_HOURS) -> int:
+    """Close out run lines left provisional (the review run of 28 Nov 2026 23:05 IST wrote "provisional entry, updated at
+    the end of the run" and never wrote its final line): a line whose `stopped` says provisional and whose last known end
+    (else start) is more than `hours` ago gets "ended without a final log", with that end time. Called by the live feed (narrativ/next.py),
+    so the next research run commits it with its own run log. Other lines are kept byte for byte. Returns lines closed."""
+    now = now or datetime.now(timezone.utc)
+    p = Path(path)
+    try:
+        lines = p.read_text().splitlines(keepends=True)
+    except OSError:
+        return 0
+    n = 0
+    for i, ln in enumerate(lines):
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        why = str((r.get("stopped") if isinstance(r, dict) else None) or "")
+        if not PROVISIONAL.search(why) or why.startswith(ENDED):
+            continue
+        t = parse_time(r.get("end"), r.get("queue_date")) or parse_time(r.get("start"), r.get("queue_date"))
+        if not t or now - t < timedelta(hours=hours):
+            continue
+        r["stopped"] = f"{ENDED} (the provisional entry was never updated; last known end {r.get('end') or 'unknown'})"
+        lines[i] = json.dumps(r, ensure_ascii=False) + ("\n" if ln.endswith("\n") else "")
+        n += 1
+    if n:
+        p.write_text("".join(lines))
+    return n
+
+
 def summary(runs: list[dict] | None = None) -> dict:
     """Runs logged, runs that stopped on an error or without work, and the last logged run (for health.json)."""
     runs = read() if runs is None else runs

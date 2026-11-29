@@ -262,7 +262,10 @@ def audit_fields(txt: str) -> dict:
 
 # leases sit under other (non)current financial liabilities, or other (non)current liabilities (AUTOAXLES, GOLDIAM)
 _DESC = re.compile(r'<[\w-]+:DescriptionOf(Other(?:Noncurrent|Current)(?:Financial)?Liabilities)\b[^>]*contextRef="([^"]+)"[^>]*>([^<]*)<')
-LEASE_CHK = 2.0  # parser version: 2 reads other (non)current liabilities too
+# 3 also keeps the cash-flow lease payments (lease_pay, added 19 Nov 2026) on balance sheets parsed before: without them
+# metrics.leases_known stayed True and lease liabilities filed inside "other financial liabilities" (ELECON, NDRAUTO,
+# WHEELS) showed as a silent 0 in debt-to-equity instead of the "check leases" flag (issue log 253f2716b5, 14c2e02d1e, cecdd38ebf)
+LEASE_CHK = 3.0  # parser version: 2 reads other (non)current liabilities too
 _CTX_DATE = re.compile(r'<xbrli:context id="([^"]+)">.*?<xbrli:instant>([^<]+)</xbrli:instant>', re.S)
 
 
@@ -302,6 +305,11 @@ def reread_leases(symbols: list[str], max_minutes: float = 50) -> int:
                 bs.pop("lease_ncur", None)
                 bs.update(_leases(txt, qe))
                 p["bs"] = bs
+                full = parse_xbrl(txt)
+                for part in ("q", "ytd"):  # LEASE_CHK 3: the lease payments filed in the cash-flow statement
+                    lp = (full.get(part) or {}).get("lease_pay") if full.get("end") == qe else None
+                    if lp is not None and p.get(part) is not None:
+                        p[part]["lease_pay"] = lp
                 changed, n = True, n + 1
         if changed:
             f.write_text(json.dumps(d, separators=(",", ":")))
