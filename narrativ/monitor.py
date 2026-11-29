@@ -298,7 +298,8 @@ def run(theses: dict, today: date, fins: dict | None = None, events: dict | None
         fy = bases.fy(sym, today)
         rev = (fy.get(max(fy)) or {}).get("rev") if fy else None
         company = (theses.get(sym) or {}).get("company") or (names or {}).get(sym) or sym.split(".")[0]
-        for r, stt, det in link_events(rs, (events or {}).get(sym), (orders or {}).get(sym), rev, seen_ev, today, company):
+        for hit, stt, det in link_events(rs, (events or {}).get(sym), (orders or {}).get(sym), rev, seen_ev, today, company):
+            r = hit
             if r is None:
                 r = {"sym": sym, "id": f"stock:{sym}", "material": int(any(x.get("material") == 1 for x in rs)), "measure": None,
                      "text": "(the stock's open targets)"}

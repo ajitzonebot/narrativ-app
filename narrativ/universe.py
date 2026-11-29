@@ -49,7 +49,7 @@ def _nse_master(ns) -> dict:
         else:
             raise RuntimeError(f"NSE master unavailable: {u}")
         for x in csv.DictReader(io.StringIO(r.text)):
-            x = {k.strip(): (v or "").strip() for k, v in x.items() if k}
+            x = {k.strip(): (v or "").strip() for k, v in x.items() if k}  # noqa: PLW2901 strip keys and values
             if x.get("SYMBOL"):
                 ld = None
                 try:
@@ -71,7 +71,7 @@ def bse_list(max_age_days: int = 7) -> dict:
         from bse import BSE
         with BSE(download_folder=Path("data/exchange_tmp")) as b:
             for g in BSE_GROUPS:
-                for attempt in range(2):
+                for _attempt in range(2):
                     try:
                         for x in b.listSecurities(segment="Equity", status="Active", group=g) or []:
                             i = (x.get("ISIN_NUMBER") or "").strip()

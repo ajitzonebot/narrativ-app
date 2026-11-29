@@ -44,7 +44,7 @@ def test_push_retry_script_exits_1_and_leaves_no_rebase(tmp_path):
     fast = script.read_text().replace("sleep 5", "sleep 0")
     fast_path = tmp_path / "push_retry_fast.sh"
     fast_path.write_text(fast)
-    r = subprocess.run(["bash", str(fast_path)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(fast_path)], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 1
     assert "failed after 3 attempts" in r.stdout
     assert not (tmp_path / ".git" / "rebase-merge").exists()

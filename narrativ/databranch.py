@@ -78,7 +78,7 @@ def stage() -> int:
 # ---------------------------------------------------------------- git
 def _auth() -> list[str]:
     tok = os.environ.get("GIT_PUSH_TOKEN", "")
-    have = subprocess.run(["git", "config", "--get-all", "http.https://github.com/.extraheader"], capture_output=True, text=True).stdout
+    have = subprocess.run(["git", "config", "--get-all", "http.https://github.com/.extraheader"], capture_output=True, text=True, check=False).stdout
     if not tok or have.strip():
         return []
     b = base64.b64encode(f"x-access-token:{tok}".encode()).decode()
@@ -89,7 +89,7 @@ def git(*a: str, index: str | None = None, inp: bytes | None = None, check: bool
     e = {**os.environ, **(env or {})}
     if index:
         e["GIT_INDEX_FILE"] = index
-    r = subprocess.run(["git", *a], input=inp, capture_output=True, env=e)
+    r = subprocess.run(["git", *a], input=inp, capture_output=True, env=e, check=False)
     if check and r.returncode:
         raise RuntimeError(f"git {' '.join(a[:3])}: {r.stderr.decode(errors='replace').strip()[:300]}")
     return r.stdout.decode("utf-8", "surrogateescape")
@@ -99,7 +99,7 @@ def _ok(*a: str, index: str | None = None) -> bool:
     e = {**os.environ}
     if index:
         e["GIT_INDEX_FILE"] = index
-    return subprocess.run(["git", *a], capture_output=True, env=e).returncode == 0
+    return subprocess.run(["git", *a], capture_output=True, env=e, check=False).returncode == 0
 
 
 def gitdir() -> Path:
@@ -114,7 +114,7 @@ def fetch_tip(full: bool = False) -> str | None:
     """Fetch origin's `data` into refs/remotes/origin/data; its sha, or None when the branch does not exist."""
     # full: the branch's whole history only (a huge depth; --unshallow would also pull main's history into a shallow clone)
     a = [*_auth(), "fetch", "-q", "--no-tags", "--depth=1000000" if full else "--depth=1"]
-    r = subprocess.run(["git", *a, "origin", f"+{REF}:{TRACK}"], capture_output=True, text=True)
+    r = subprocess.run(["git", *a, "origin", f"+{REF}:{TRACK}"], capture_output=True, text=True, check=False)
     if r.returncode:
         if "couldn't find remote ref" in r.stderr or "not found" in r.stderr.lower():
             return None
@@ -180,7 +180,7 @@ def push(commit: str, force_lease: str | None = None, ref: str = REF) -> bool:
     a = [*_auth(), "push", "-q", "origin"]
     if force_lease:
         a.append(f"--force-with-lease={ref}:{force_lease}")
-    r = subprocess.run(["git", *a, f"{commit}:{ref}"], capture_output=True, text=True)
+    r = subprocess.run(["git", *a, f"{commit}:{ref}"], capture_output=True, text=True, check=False)
     if r.returncode:
         print(f"[databranch] push {ref}: {r.stderr.strip()[:200]}")
     return r.returncode == 0
@@ -204,7 +204,7 @@ def after_push(commit: str, archive: bool = False) -> None:
         jobs.append(("Archive to R2", ["python3", "-m", "narrativ.archive", "--rev", commit], "[archive]", 600))
     for title, cmd, tag, tmo in jobs:
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo)
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=tmo, check=False)
             out, rc = r.stdout + r.stderr, r.returncode
         except subprocess.TimeoutExpired:
             out, rc = f"{tag} timed out", 124
@@ -294,7 +294,7 @@ def gate(base: str, idx: str, picks: bool = True) -> bool:
     a = [sys.executable, str(gate_py), "--base", base]
     if not picks:
         a.append("--no-picks")
-    r = subprocess.run(a, env={**os.environ, "GIT_INDEX_FILE": idx}, capture_output=True, text=True)
+    r = subprocess.run(a, env={**os.environ, "GIT_INDEX_FILE": idx}, capture_output=True, text=True, check=False)
     print(r.stdout.rstrip())
     if r.returncode:
         print(r.stderr.rstrip())
@@ -418,11 +418,11 @@ def resync(direction: str) -> int:
         print("[databranch] main already holds the data branch's files")
         return 0
     git("commit", "-q", "-m", f"data: resync from {BRANCH} {tip[:8]}")
-    return subprocess.run(["bash", "scripts/push_retry.sh"]).returncode
+    return subprocess.run(["bash", "scripts/push_retry.sh"], check=False).returncode
 
 
 def parity(main_rev: str = "origin/main") -> int:
-    subprocess.run(["git", *_auth(), "fetch", "-q", "origin", "main:refs/remotes/origin/main"], capture_output=True)
+    subprocess.run(["git", *_auth(), "fetch", "-q", "origin", "main:refs/remotes/origin/main"], capture_output=True, check=False)
     tip = fetch_tip()
     if tip is None:
         print(f"[databranch] no `{BRANCH}` branch")
@@ -434,7 +434,7 @@ def parity(main_rev: str = "origin/main") -> int:
 
 
 def bootstrap(rev: str = "origin/main", force: bool = False) -> int:
-    subprocess.run(["git", *_auth(), "fetch", "-q", "origin", "main:refs/remotes/origin/main"], capture_output=True)
+    subprocess.run(["git", *_auth(), "fetch", "-q", "origin", "main:refs/remotes/origin/main"], capture_output=True, check=False)
     if fetch_tip() is not None and not force:
         print(f"[databranch] `{BRANCH}` already exists: nothing to do")
         return 0
@@ -504,7 +504,7 @@ def trim(days: int = DAYS, test_ref: str | None = None, bundle: bool = True, tri
     if not test_ref and stage() < 4:
         print("[databranch] trim runs from stage 4 (DATA_STAGE); nothing done")
         return 0
-    for i in range(tries):
+    for _attempt in range(tries):
         tip = fetch_tip(full=True)
         if tip is None:
             print(f"[databranch] no `{BRANCH}` branch")
@@ -518,7 +518,7 @@ def trim(days: int = DAYS, test_ref: str | None = None, bundle: bool = True, tri
             return 1
         if test_ref:  # a dry run: the result goes to its own ref, the data branch is not touched
             ref = f"refs/heads/{test_ref}"
-            ok = subprocess.run(["git", *_auth(), "push", "-q", "-f", "origin", f"{new}:{ref}"], capture_output=True).returncode == 0
+            ok = subprocess.run(["git", *_auth(), "push", "-q", "-f", "origin", f"{new}:{ref}"], capture_output=True, check=False).returncode == 0
         else:
             ref = REF
             ok = push(new, tip, ref)  # force-with-lease: only when the branch is still at the tip this run rewrote

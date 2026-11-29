@@ -73,7 +73,7 @@ def roid_people(xml: str) -> list[dict]:
     tags = re.findall(r"<in-capmkt(?:-ent)?:(\w+)[^>]*>([^<]{1,300})</", xml)
     people, cur, reasons = [], None, []
     for tag, val in tags:
-        val = " ".join(val.split())
+        val = " ".join(val.split())  # noqa: PLW2901 collapse whitespace in place
         if tag == "TypeOfChange":
             cur = {"type": val}
             people.append(cur)

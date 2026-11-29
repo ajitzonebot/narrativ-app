@@ -276,7 +276,7 @@ def extra_prices(universe: set[str], bench_close: pd.Series) -> dict:
         return {}
     px, ser, fdate = {}, {}, None
     for row in rd:  # every series (ETFs are not always EQ); EQ preferred when a symbol has several
-        row = [c.strip() for c in row]
+        row = [c.strip() for c in row]  # noqa: PLW2901 strip cells in place
         if len(row) < len(head):
             continue
         sym, se = row[ix["SYMBOL"]], row[ix["SERIES"]]

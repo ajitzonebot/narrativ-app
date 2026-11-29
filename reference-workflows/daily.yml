@@ -66,6 +66,8 @@ jobs:
       # Tests gate publishing: the public copies have no push trigger, so this is where code changes get tested (~15 s).
       - name: Tests (ruff, pytest)
         if: steps.skip.outputs.skip != 'true'
+        env:
+          CONTRACT_REPORT_ONLY: "1"   # data contract problems are reported in health.json, not a reason to stop the run
         run: |
           pip install -r requirements-dev.txt
           ruff check .

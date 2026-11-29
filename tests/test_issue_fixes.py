@@ -321,3 +321,37 @@ def test_half_year_only_filing_gives_the_quarter():  # 951a327d20 (SHAREINDIA Se
     # the quarter's own figures filed under year-to-date dates (INGERRAND Sep 2025): not differenced, left out as before
     fin["quarters"]["2026-09-30"]["Consolidated"]["ytd"] = {**h1, "rev": 4500000000.0, "exp": 2900000000.0}
     assert max(metrics.series(fin)["q"]) == "2026-06-30"
+
+
+def test_nse_session_falls_back_to_the_other_domain_only_when_blocked(monkeypatch):  # NSE serves .com and .in
+    from narrativ import filings as F
+    assert F._other_host("https://www.nseindia.com/api/x?a=1") == "https://www.nseindia.in/api/x?a=1"
+    assert F._other_host("https://www.nseindia.in/api/x") == "https://www.nseindia.com/api/x"
+    assert F._other_host("https://nsearchives.nseindia.com/a.pdf") is None
+
+    class R:
+        def __init__(self, code, body=b"[]"):
+            self.status_code, self.content, self.ok = code, body, code < 400
+
+        def json(self):
+            return []
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(url)
+        if "/api/" not in url:
+            return R(200, b"<html>")
+        return R(403) if "nseindia.com" in url else R(200)
+    monkeypatch.setattr(F.time, "sleep", lambda s: None)
+    ns = F.NSESession.__new__(F.NSESession)
+    ns.s, ns.calls = type("S", (), {"get": staticmethod(fake_get)})(), 0
+    assert ns.get("https://www.nseindia.com/api/x") == []
+    assert any("nseindia.in/api/x" in c for c in calls)
+    calls.clear()
+
+    def not_found(url, params=None, timeout=None):
+        calls.append(url)
+        return R(404, b"")
+    ns.s = type("S", (), {"get": staticmethod(not_found)})()
+    assert ns.get("https://www.nseindia.com/api/y") is None
+    assert not any("nseindia.in" in c for c in calls)  # a 404 is an answer: no second host

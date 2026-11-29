@@ -165,16 +165,16 @@ def test_trim_keeps_the_tip_tree_and_recent_history(env, monkeypatch):
 
 def test_gitignore_matches_the_path_lists():
     for p in DB.NEVER:
-        assert subprocess.run(["git", "check-ignore", "-q", f"{p}/x"], cwd=ROOT).returncode == 0, p
+        assert subprocess.run(["git", "check-ignore", "-q", f"{p}/x"], cwd=ROOT, check=False).returncode == 0, p
     for p in DB.MAIN_OWNED:
-        assert subprocess.run(["git", "check-ignore", "-q", p], cwd=ROOT).returncode == 1, p
+        assert subprocess.run(["git", "check-ignore", "-q", p], cwd=ROOT, check=False).returncode == 1, p
         assert not DB.in_data(p)
     assert DB.in_data("docs/data/picks.json") and DB.in_data("data/financials/A.json") and not DB.in_data("RULES.md")
 
 
 def _publish(cwd, stage, *args):
     e = {**os.environ, "DATA_STAGE": str(stage)}
-    return subprocess.run(["bash", str(ROOT / "scripts/publish.sh"), *args], cwd=cwd, env=e, capture_output=True, text=True)
+    return subprocess.run(["bash", str(ROOT / "scripts/publish.sh"), *args], cwd=cwd, env=e, capture_output=True, text=True, check=False)
 
 
 def test_publish_stage0_is_a_plain_main_commit(env):

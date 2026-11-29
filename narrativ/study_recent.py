@@ -475,7 +475,7 @@ REFERENCE = {
 }
 
 
-def eval_rules(rules: dict, train, test, base_tr, base_te, all_df) -> dict:
+def eval_rules(rules: dict, train, test, base_tr, base_te) -> dict:
     out = {}
     for name, fn in rules.items():
         rule = fn[1] if isinstance(fn, tuple) else fn
@@ -499,7 +499,7 @@ WIND_ORD = {"Headwind": 0, "Neutral": 1, "Tailwind": 2}
 def _matrix(df: pd.DataFrame, rank: bool = False) -> tuple[np.ndarray, list[str]]:
     cols = []
     X = {}
-    for grp, fs in GROUPS.items():
+    for _grp, fs in GROUPS.items():
         for f in fs:
             if f in ("stop", "mcap_band"):
                 continue
@@ -742,12 +742,12 @@ def run() -> dict:
                                  and max(c["train"].get("lift") or 9, c["test"].get("lift") or 9) <= 0.8],
                                 key=lambda x: max(x["train"]["lift"], x["test"]["lift"]))[:15]
     C = combos(Q)
-    R["reference"] = eval_rules(REFERENCE, train, test, base_tr, base_te, df)
-    R["combinations"] = eval_rules(C, train, test, base_tr, base_te, df)
+    R["reference"] = eval_rules(REFERENCE, train, test, base_tr, base_te)
+    R["combinations"] = eval_rules(C, train, test, base_tr, base_te)
     ltr, lte = liquid(train), liquid(test)
     lb_tr, lb_te = (float(ltr["win"].mean()) if len(ltr) else 0.0), (float(lte["win"].mean()) if len(lte) else 0.0)
-    R["reference_liquid"] = eval_rules(REFERENCE, ltr, lte, lb_tr, lb_te, df)
-    R["combinations_liquid"] = eval_rules(C, ltr, lte, lb_tr, lb_te, df)
+    R["reference_liquid"] = eval_rules(REFERENCE, ltr, lte, lb_tr, lb_te)
+    R["combinations_liquid"] = eval_rules(C, ltr, lte, lb_tr, lb_te)
     R["liquid_filter"] = LIQ_TEXT
     R["tree"] = tree_pass(train, test, base_tr, base_te)
     R["tree_ranked"] = tree_pass(train, test, base_tr, base_te, rank=True)

@@ -246,7 +246,7 @@ def owners_guard(q: dict) -> tuple[dict, list[dict]]:
             continue
         p2 = dict(p)
         p2["flags"] = list(p.get("flags") or [])
-        for part, (val_, how, f, why) in fixes.items():
+        for part, (val_, _how, _f, why) in fixes.items():
             p2[part] = {**(p.get(part) or {}), "pat_owners": val_}
             p2["flags"].append(f"{'quarter' if part == 'q' else 'year-to-date'} {why}")
         nq = p2.get("q") or {}

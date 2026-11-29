@@ -86,7 +86,7 @@ def update_checkpoints(rec: dict, new_cps: list[dict], resolved: dict, today: da
         d = iso_date(c.get("due"))
         if d is None:  # a model-written due like "2027-03" is no checkpoint (it would stop the run below)
             continue
-        c = {**c, "due": str(d)}
+        c = {**c, "due": str(d)}  # noqa: PLW2901 copy with normalised due
         if c["id"] not in cps:
             cps[c["id"]] = {**c, "status": "open", "created": str(today)}
         elif cps[c["id"]]["status"] in ("open", "due"):

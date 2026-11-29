@@ -33,6 +33,8 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
+      - name: Dependency vulnerabilities (pip-audit, PyPA)
+        run: pip install pip-audit && pip-audit -r requirements.txt -r requirements-dev.txt
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

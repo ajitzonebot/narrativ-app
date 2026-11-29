@@ -223,7 +223,7 @@ def _words(text: str) -> set:
     out = set()
     txt = re.sub(r"\bfy\s?'?\d{2,4}\b|'\d\d\b|\b(?:cy|h[12])\s?\d{2,4}\b", " ", str(text or "").lower().replace("₹", " "))
     for t in _TOK.findall(txt):
-        t = t.replace(",", "")
+        t = t.replace(",", "")  # noqa: PLW2901 drop thousands separators
         if t in _STOP:
             continue
         if t[0].isdigit():

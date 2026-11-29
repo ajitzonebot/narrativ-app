@@ -102,7 +102,7 @@ def bulk_deals(days: int = 31) -> dict:
         r = NSESession().s.get("https://nsearchives.nseindia.com/content/equities/bulk.csv", timeout=60)
         if r.ok and r.text.lstrip().startswith("Date"):
             for x in csv.DictReader(io.StringIO(r.text)):
-                x = {k.strip(): (v or "").strip() for k, v in x.items() if k}
+                x = {k.strip(): (v or "").strip() for k, v in x.items() if k}  # noqa: PLW2901 strip keys and values
                 d = _pdate(x.get("Date", ""))
                 if not d or not x.get("Symbol"):
                     continue
@@ -178,7 +178,7 @@ def per_stock(symbols: list[str], today: date, scrip_codes: dict | None = None, 
                         print(f"[exchange] {s} bse announcements: {e}")
         except Exception as e:  # noqa: BLE001
             print(f"[exchange] BSE session failed: {e}")
-    for s, v in out.items():
+    for _s, v in out.items():
         h = v.get("promoter") or []
         if len(h) >= 2:
             v["promoter_chg_qoq"] = round(h[-1]["promoter_pct"] - h[-2]["promoter_pct"], 2)

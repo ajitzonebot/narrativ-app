@@ -195,8 +195,8 @@ def letter_links(url: str, ns, txt: str | None) -> list[str]:
 def clean_links(found: list[str]) -> list[str]:
     """Web addresses from a letter, exchange sites dropped, PDFs and document-like names first."""
     out = []
-    for u in found:
-        u = u.strip().rstrip(".,;:")
+    for raw in found:
+        u = raw.strip().rstrip(".,;:")
         u = "https://" + u if u.lower().startswith("www.") else u
         if u.lower().startswith("http") and not EXCHANGE.search(u) and u not in out:
             out.append(u)
@@ -385,7 +385,7 @@ def _docs_for(sym: str, ann_st: dict, ex: dict, today: date, transcripts: int = 
     (BSE for BSE-only listings). Companies that hold no calls simply have none."""
     since = str(today - timedelta(days=days))
     cand = []
-    for d, cat, txt, url, g, rule in (ann_st.get("rows") or {}).get(sym, []):
+    for d, cat, txt, url, _g, rule in (ann_st.get("rows") or {}).get(sym, []):
         if rule in DOC_RULES and url and d >= since and not junk_filing({"text": txt or cat, "url": url}):
             cand.append({"kind": "transcript" if rule == "Transcript" else "presentation", "date": d, "title": (txt or cat)[:140], "url": url})
     for x in (ex.get(sym) or {}).get("filings") or []:
@@ -691,28 +691,28 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
             pack["no_call_note"] = "No call transcript in the last 400 days (the company may not hold calls): work from results filings, presentations and announcements"
         # every pack carries the numbers, machine checks and Claude's checklist (small): a task can be turned into a full review
         # at any time (owner request, one-off override) without the checks going missing; documents stay task-sized
-        if True:  # everything the app claims, with formula, inputs and source, for an independent check
-            keys = ("mcap_cr", "revenue_ttm_cr", "pat_ttm_cr", "ebitda_margin_pct", "pe", "ev_ebitda", "roce_pct", "roe_pct", "de",
-                    "net_debt_ebitda", "interest_cover", "rev_yoy_pct", "pat_yoy_pct", "rev_cagr_3y_pct", "pat_cagr_3y_pct", "cfo_to_ebitda_pct",
-                    "receivable_days", "equity_cr")
-            pack["app_numbers"] = {k: {"value": Mx[k].get("v"), "formula": Mx[k].get("f"), "inputs": Mx[k].get("in"), "source": Mx[k].get("src"),
-                                       "url": Mx[k].get("url")} for k in keys if isinstance(Mx.get(k), dict)}
-            pack["app_basis"] = {k: Mx.get(k) for k in ("basis", "last_quarter", "bs_date", "filed", "kind")}
-            pack["consistency_flags"] = (aflags or {}).get(s) or []
-            from .funnel import audit_flag_items
-            ids = audit_flag_items(Mx, (ev.get(s) or {}).get("lender"))  # the same flags, with the id audit.flag_notes[].flag names
-            pack["consistency_flag_ids"] = [{"flag": i, "text": t} for i, t in ids]
-            mc, need = machine_checks(Mx)
-            pack["machine_checked"] = mc
-            pack["claude_checks"] = need + [f"consistency flag [{i}]: {t} (explain it in audit.flag_notes with flag '{i}', note, quote, source)"
-                                            for i, t in ids]
-            if not s.endswith(".NS"):
-                pack["claude_checks"].append("BSE-only stock: code has no shareholding or insider-trading data (R5, T14 promoter buying, "
-                                             "T15 not evaluated). Say what you checked instead in audit.bse_only_note {text, source}")
-            pack["decision_reasons"] = (dec.get(s) or {}).get("why")
-            # RULES.md R8 (owner, 27 Nov 2026): what the research record still lacks before a pass is a verification
-            from .funnel import research_missing
-            pack["complete_record"] = research_missing(theses.get(s)) or ["complete: keep it current"]
+        # everything the app claims, with formula, inputs and source, for an independent check
+        keys = ("mcap_cr", "revenue_ttm_cr", "pat_ttm_cr", "ebitda_margin_pct", "pe", "ev_ebitda", "roce_pct", "roe_pct", "de",
+                "net_debt_ebitda", "interest_cover", "rev_yoy_pct", "pat_yoy_pct", "rev_cagr_3y_pct", "pat_cagr_3y_pct", "cfo_to_ebitda_pct",
+                "receivable_days", "equity_cr")
+        pack["app_numbers"] = {k: {"value": Mx[k].get("v"), "formula": Mx[k].get("f"), "inputs": Mx[k].get("in"), "source": Mx[k].get("src"),
+                                   "url": Mx[k].get("url")} for k in keys if isinstance(Mx.get(k), dict)}
+        pack["app_basis"] = {k: Mx.get(k) for k in ("basis", "last_quarter", "bs_date", "filed", "kind")}
+        pack["consistency_flags"] = (aflags or {}).get(s) or []
+        from .funnel import audit_flag_items
+        ids = audit_flag_items(Mx, (ev.get(s) or {}).get("lender"))  # the same flags, with the id audit.flag_notes[].flag names
+        pack["consistency_flag_ids"] = [{"flag": i, "text": t} for i, t in ids]
+        mc, need = machine_checks(Mx)
+        pack["machine_checked"] = mc
+        pack["claude_checks"] = need + [f"consistency flag [{i}]: {t} (explain it in audit.flag_notes with flag '{i}', note, quote, source)"
+                                        for i, t in ids]
+        if not s.endswith(".NS"):
+            pack["claude_checks"].append("BSE-only stock: code has no shareholding or insider-trading data (R5, T14 promoter buying, "
+                                         "T15 not evaluated). Say what you checked instead in audit.bse_only_note {text, source}")
+        pack["decision_reasons"] = (dec.get(s) or {}).get("why")
+        # RULES.md R8 (owner, 27 Nov 2026): what the research record still lacks before a pass is a verification
+        from .funnel import research_missing
+        pack["complete_record"] = research_missing(theses.get(s)) or ["complete: keep it current"]
         write_if_changed(OUT / f"{s}.json", json.dumps(pack, ensure_ascii=False, indent=0, default=str))
     print(f"[packs] {len(queue)} packs, {n_docs} documents ({n_ok} with text), company websites tried {ir['tried']}, "
           f"documents found there {ir['found']}, {time.time() - t0:.0f}s")

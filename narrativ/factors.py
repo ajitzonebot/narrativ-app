@@ -45,12 +45,12 @@ def _prefetch(shas: list[str]) -> None:
     try:
         blobs = []
         for h in shas:
-            r = subprocess.run(["git", "rev-parse", f"{h}:docs/data/picks.json"], capture_output=True, text=True)
+            r = subprocess.run(["git", "rev-parse", f"{h}:docs/data/picks.json"], capture_output=True, text=True, check=False)
             if r.returncode == 0:
                 blobs.append(r.stdout.strip())
         for i in range(0, len(blobs), 100):
             subprocess.run(["git", "fetch", "--no-tags", "--no-write-fetch-head", "origin", *blobs[i:i + 100]],
-                           capture_output=True, text=True, timeout=600)
+                           capture_output=True, text=True, timeout=600, check=False)
     except Exception as e:  # noqa: BLE001
         print(f"[factors] prefetch skipped: {e}")
 
@@ -93,7 +93,7 @@ def git_snapshots() -> dict[str, dict]:
     """{date: slim picks.json} from git history, the last commit of each data date."""
     shas = subprocess.run(["git", "log", "--format=%H", "--", "docs/data/picks.json"], capture_output=True, text=True,
                           check=True).stdout.split()
-    if subprocess.run(["git", "config", "--get", "remote.origin.promisor"], capture_output=True, text=True).stdout.strip() == "true":
+    if subprocess.run(["git", "config", "--get", "remote.origin.promisor"], capture_output=True, text=True, check=False).stdout.strip() == "true":
         _prefetch(shas)
     out = {}
     for h in reversed(shas):  # oldest first: a later commit of the same date wins

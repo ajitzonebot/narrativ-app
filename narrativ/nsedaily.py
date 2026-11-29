@@ -47,7 +47,7 @@ def _delivery_day(ns, d: date) -> dict | None:
     head = [h.strip() for h in next(rows)]
     ix = {h: i for i, h in enumerate(head)}
     for row in rows:
-        row = [c.strip() for c in row]
+        row = [c.strip() for c in row]  # noqa: PLW2901 strip cells in place
         if len(row) < len(head):
             continue
         sym, ser, pct = row[ix["SYMBOL"]], row[ix["SERIES"]], _num(row[ix["DELIV_PER"]])
@@ -170,7 +170,7 @@ def surveillance(ns) -> dict:
         r = ns.s.get(f"{ARCH}/content/equities/suspension.csv", timeout=40)
         if r.ok:
             for row in csv.DictReader(io.StringIO(r.text)):
-                row = {k.strip(): (v or "").strip() for k, v in row.items() if k}
+                row = {k.strip(): (v or "").strip() for k, v in row.items() if k}  # noqa: PLW2901 strip keys and values
                 if row.get("Symbol"):
                     rec(row["Symbol"])["susp"] = row.get("Date of Suspension") or "listed"
     except Exception as e:  # noqa: BLE001

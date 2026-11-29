@@ -758,7 +758,7 @@ def verify_scan(sc: dict, other_quotes: str) -> tuple[dict, list]:
     for lens in LENS_ORDER:
         marks = []
         for m in (sc.get("checklist") or {}).get(lens, []):
-            m = {k: m.get(k, "") for k in ("id", "name", "mark", "note", "quote", "source")}
+            m = {k: m.get(k, "") for k in ("id", "name", "mark", "note", "quote", "source")}  # noqa: PLW2901 known keys only
             if m["mark"] not in ("y", "p", "n", "u"):
                 m["mark"] = "u"
             if m["mark"] != "u":
@@ -821,12 +821,13 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
         all_quotes = ""
         # promises and their updates
         promises = []
-        for p in th.get("promises", []):
-            why = check(p, ("promise",))
+        for raw in th.get("promises", []):
+            why = check(raw, ("promise",))
             if why:
-                rej.append({"id": p.get("id"), "field": "promise", "reason": why})
+                rej.append({"id": raw.get("id"), "field": "promise", "reason": why})
                 continue
-            all_quotes += " " + p["quote"]
+            all_quotes += " " + raw["quote"]
+            p = raw  # the verified promise: due basis and checked target added below
             # a due date counts (`due_verified`: shown, promise checkpoint, conviction C1) only when the quote states that
             # period, the same rule as drivers (due_support; relative phrases read against `made_on`), or the due is the
             # results date settling it (within PROMISE_SETTLE_DAYS after the period). Until 25 Nov 2026 any number in the
@@ -904,7 +905,7 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
         # watch filing read in a recheck is real or a false alarm, with the quote from the filing that shows which
         nrv = []
         for it in th.get("news_reviews") or []:
-            it = it or {}
+            it = it or {}  # noqa: PLW2901 a null entry reads as empty
             if it.get("verdict") not in ("real", "false_alarm"):
                 w = "verdict must be real or false_alarm"
             elif not str(it.get("url") or "").startswith("http") or not str(it.get("why") or "").strip():

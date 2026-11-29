@@ -200,7 +200,7 @@ def completed(days: int = 7, now: datetime | None = None, path: Path | None = No
                 # "A.NS/B.NS:..." (one note for two stocks) becomes one row per stock: the app opens each row's stock page,
                 # and "BONDADA.NS/CAPLIPOINT.NS" opened an empty page (feedback #136, 26 Nov 2026)
                 for one in re.split(r"\s*/\s*|\s*,\s*|\s+(?:and|&|\+)\s+", k):  # "&" only with spaces: J&KBANK and M&M are symbols (review 26 Nov 2026)
-                    one = one.strip()
+                    one = one.strip()  # noqa: PLW2901 strip in place
                     if one:
                         sym = one if "." in one else f"{one}.NS"
                         it = {"s": sym, "r": plain_result(v)}

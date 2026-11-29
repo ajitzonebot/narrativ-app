@@ -40,7 +40,7 @@ def load(known: set[str]) -> list[dict]:
     out = []
     if FILE.exists():
         for line in FILE.read_text().splitlines():
-            line = line.split("#", 1)[0].strip()
+            line = line.split("#", 1)[0].strip()  # noqa: PLW2901 drop comment and whitespace
             if line:
                 s = _norm(line.split()[0], known)
                 if s:

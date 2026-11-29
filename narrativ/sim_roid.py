@@ -27,9 +27,6 @@ def main() -> None:
                     import re
                     for tag, val in re.findall(r"<in-capmkt(?:-ent)?:(\w+)[^>]*>([^<]{1,200})</", b.decode("utf-8", "replace")):
                         print(f"   {tag} = {val.strip()}")
-                elif n.lower().endswith(".pdf") and False:
-                    from pypdf import PdfReader
-                    print((PdfReader(io.BytesIO(b)).pages[0].extract_text() or "")[:1500])
         except Exception as e:  # noqa: BLE001
             print(f"!! {u}: {type(e).__name__}: {e}")
     Path("docs/research/sim_roid.md").write_text("```\n" + "\n".join(str(x) for x in out) + "\n```\n")

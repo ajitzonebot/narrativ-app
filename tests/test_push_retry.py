@@ -39,7 +39,7 @@ def test_packs_conflict_keeps_this_runs_copy(tmp_path):
     _commit(b, {"docs/data/packs/X.json": '{"v": "reader"}\n'}, "reader", env)
     _git(b, "push", "-q", "origin", "HEAD:main", env=env)
     _commit(a, {"docs/data/packs/X.json": '{"v": "daily"}\n', "docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
-    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stdout + r.stderr
     assert _git(remote, "show", "main:docs/data/packs/X.json", env=env) == '{"v": "daily"}\n'
     assert _git(remote, "show", "main:docs/data/picks.json", env=env) == '{"v": 1}\n'
@@ -51,7 +51,7 @@ def test_conflict_outside_packs_fails_and_leaves_no_rebase(tmp_path):
     _commit(b, {"docs/data/picks.json": '{"v": "other"}\n'}, "other", env)
     _git(b, "push", "-q", "origin", "HEAD:main", env=env)
     _commit(a, {"docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
-    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 1
     assert "failed after 3 attempts" in r.stdout
     assert not (a / ".git" / "rebase-merge").exists() and not (a / ".git" / "rebase-apply").exists()
@@ -71,7 +71,7 @@ def test_app_files_go_to_r2_only_after_a_successful_push(tmp_path):
     env, remote, a, b, fast = _setup(tmp_path)
     env = _fake_python(tmp_path, env)
     _commit(a, {"docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
-    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stdout + r.stderr  # a failed upload never fails the step
     log = (tmp_path / "appsync.log").read_text().split()
     assert log[:2] == ["-m", "narrativ.appsync"] and log[2] == _git(a, "rev-parse", "HEAD", env=env).strip()  # pushed first
@@ -83,5 +83,5 @@ def test_no_upload_when_the_push_fails(tmp_path):
     _commit(b, {"docs/data/picks.json": '{"v": "other"}\n'}, "other", env)
     _git(b, "push", "-q", "origin", "HEAD:main", env=env)
     _commit(a, {"docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
-    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 1 and not (tmp_path / "appsync.log").exists()

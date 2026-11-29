@@ -41,7 +41,7 @@ def repo(tmp_path):
 
 
 def _gate(repo, *args):
-    return subprocess.run([sys.executable, str(GATE), *args], cwd=repo, capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(GATE), *args], cwd=repo, capture_output=True, text=True, check=False)
 
 
 def test_gate_passes_a_normal_build(repo):

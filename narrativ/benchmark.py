@@ -129,7 +129,7 @@ def winners() -> dict:
     # episodes: first month of each run of consecutive qualifying month ends (per stock and horizon)
     mi = {str(idx[i].date()): n for n, i in enumerate(starts)}
     eps = []
-    for (s, h), g in pd.DataFrame(obs).groupby(["s", "h"]) if obs else []:
+    for (_s, _h), g in pd.DataFrame(obs).groupby(["s", "h"]) if obs else []:
         prev = None
         for r in g.sort_values("start").to_dict("records"):
             m = mi[r["start"]]

@@ -1285,7 +1285,7 @@ def peer_medians(rows):
         a.setdefault((bt, ind), []).append((sym, x))
         b.setdefault((mk, ind), []).append((sym, x))
     res = {}
-    for sym, ind, bt, mk, x in rows:
+    for sym, ind, bt, mk, _x in rows:
         grp = [y for s, y in a.get((bt, ind), []) if s != sym]
         scope = f"{bt.lower()} peers in {ind}"
         if len(grp) < 5:

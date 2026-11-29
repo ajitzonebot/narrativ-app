@@ -139,7 +139,7 @@ def compute(px: dict, bench: pd.Series, today: date) -> dict:
     ]
     inputs, scores = [], []
     for key, name, s, inv, unit, src, nd in spec:
-        s = s.dropna() if len(s) else s
+        s = s.dropna() if len(s) else s  # noqa: PLW2901 drop gaps in place
         if not len(s):
             inputs.append({"k": key, "name": name, "src": src, "note": "not available today"})
             continue
@@ -168,7 +168,7 @@ def compute(px: dict, bench: pd.Series, today: date) -> dict:
     idx = closes.index[-22:]
     for d_ in idx:
         ps = []
-        for key, name, s, inv, *_ in spec[:5]:
+        for _key, _name, s, inv, *_ in spec[:5]:
             p = _pct(s, d_) if len(s) else None
             if p is not None:
                 ps.append(100 - p if inv else p)

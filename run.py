@@ -248,8 +248,9 @@ def main(limit: int | None) -> None:
     H.mark("prices")
     H.source("prices", stocks=len(px))
     H.source("price splits / bonus", actions=prices.LAST_SPLITS.get("actions"), repaired=len(prices.LAST_SPLITS.get("repaired") or []),
-             examples=[f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]],
-             skipped=prices.LAST_SPLITS.get("skipped"), error=prices.LAST_SPLITS.get("error"))
+             examples=", ".join(f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]) or None,
+             skipped=", ".join(f"{k} {v}" for k, v in (prices.LAST_SPLITS.get("skipped") or {}).items()) or None,
+             error=prices.LAST_SPLITS.get("error"))  # scalars only: the app reads each source as {key: JsonPrimitive}
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)
     if len(bench_close):  # data date = last trading date of the prices, not the IST calendar day (a run after midnight IST, or on a holiday, must not stamp the next day on old prices)
@@ -703,6 +704,8 @@ def main(limit: int | None) -> None:
         return (ti, ts, -round(blend, 2), -ev[s]["pr"])
     rank_of = {s: i + 1 for i, s in enumerate(sorted(syms, key=readiness))}
 
+    H.mark("memory, exchange data per stock and ranking")  # the old 622 s stage split in five (29 Nov 2026)
+
     # ---------- Forward ledger (narrativ/ledger.py, narrativ/monitor.py; owner, 27 Nov 2026) ----------
     # before the queue and conviction: material bad signals queue a recheck (stage 4) and conviction reads the signals
     try:
@@ -717,6 +720,8 @@ def main(limit: int | None) -> None:
         print(f"[ledger monitor] {monitor.run(theses, today, fins, evs, ords, names)}")  # stage 2: progress, resolution, restatements
     except Exception as e:  # noqa: BLE001
         print(f"[ledger] failed: {e}")
+
+    H.mark("forward ledger")
 
     # ---------- Claude queue (PLAN.md section 4) ----------
     queue, seen, spill = [], set(), []  # spill: items past the cap, kept for the live feed (backlog.json, narrativ/next.py)
@@ -942,6 +947,7 @@ def main(limit: int | None) -> None:
 
     # ---------- Decision view: Strong Buy .. Strong Sell, rule-built from levels + verified research ----------
     print(f"[run] decisions {pd.Series([d['d'] for d in dec.values()]).value_counts().to_dict()}")
+    H.mark("research queue")
     if not limit:
         try:
             from narrativ import packs
@@ -969,6 +975,8 @@ def main(limit: int | None) -> None:
         except Exception as e:  # noqa: BLE001
             print(f"[packs] failed: {e}")
 
+    H.mark("research packs")
+
     # ---------- Market mood (replaces RISK ON / CAUTION / RISK OFF) ----------
     try:
         md = mood.compute(px, bench_close, today)
@@ -987,7 +995,7 @@ def main(limit: int | None) -> None:
     breadth = float(sum(1 for t in tech.values() if (t.get("dist200_pct") or 0) > 0) / len(tech)) if tech else 0.0  # own prices
     regime = "RISK ON" if nifty_ok and breadth >= 0.5 else "CAUTION" if nifty_ok or breadth >= 0.4 else "RISK OFF"
 
-    H.mark("memory, ranking, mood, research queue and packs")
+    H.mark("market mood and FPI flows")
     # ---------- Outputs ----------
     OUT.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc).isoformat()
@@ -1305,6 +1313,13 @@ def main(limit: int | None) -> None:
         RULES.update(today, gate_n, held, funnel.get("decisions") or {}, cl)
     except Exception as e:  # noqa: BLE001
         print(f"[rules] failed: {e}")
+    try:  # JSON contract with the app (schemas/, scripts/check_contract.py): report only, a sample of stock pages
+        from scripts import check_contract as CC
+        for v in CC.violations(fin_sample=200):
+            if not v["known"]:
+                H.problems.append(CC.line(v)[:220])
+    except Exception as e:  # noqa: BLE001
+        print(f"[contract] check failed: {e}")
     H.write(today, details, {"universe": len(syms), "in_funnel": len(infunnel), "decisions": funnel.get("decisions")})
     try:  # the daily run's own failures go to the shared issue log (narrativ/issuelog.py): one row per failing step, a sighting a day
         import re as _re

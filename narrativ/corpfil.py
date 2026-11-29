@@ -274,7 +274,7 @@ def _insider(ns, st, today, symbols, deadline, filers: set | None = None, scope:
     s = st.setdefault("pit", {})
     calls, trig = 0, 0
     cut = (today - timedelta(days=2 * 365)).isoformat()
-    filers, scope = filers or set(), scope
+    filers = filers or set()
     order = [x for x in symbols if x in filers] + [x for x in symbols if x not in filers]
     for sym in order:
         if time.time() > deadline:

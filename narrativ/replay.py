@@ -330,7 +330,7 @@ def _stats(picks: list[tuple], k: str) -> dict:
         return {"n": 0}
     exc = [e for _, (r, e) in x]
     by_T = {}
-    for T, (r, e) in x:
+    for T, (_r, e) in x:
         by_T.setdefault(T, []).append(e)
     basket = [sum(v) / len(v) for v in by_T.values()]
     return {"n": len(x), "months": len(by_T), "win_pct": round(100 * sum(e > 0 for e in exc) / len(exc)),

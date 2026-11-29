@@ -88,24 +88,41 @@ class NSESession:
         self.calls = 0
         self._warm()
 
-    def _warm(self):
-        for u in (BASE + "/", BASE + "/companies-listing/corporate-integrated-filing"):
+    def _warm(self, base=None):
+        base = base or BASE
+        for u in (base + "/", base + "/companies-listing/corporate-integrated-filing"):
             try:
                 self.s.get(u, timeout=20)
             except Exception:  # noqa: BLE001
                 pass
 
     def get(self, url, params=None, as_json=True, tries=3):
+        """NSE serves the same API on www.nseindia.com and www.nseindia.in (the nse library moved to .in in v5.1.3; both
+        answered on 29 Nov 2026): when one host stays blocked or unreachable (401 / 403 / 429 / 5xx / network error on
+        every try), the other is tried (cookies are per host). A 404 or an empty answer is an answer, not a block."""
+        self._blocked = False
+        out = self._get(url, params, as_json, tries)
+        alt = _other_host(url)
+        if out is None and self._blocked and alt:
+            self._warm(_base_of(alt))
+            out = self._get(alt, params, as_json, 2)
+        return out
+
+    def _get(self, url, params, as_json, tries):
+        self._blocked = False
         for i in range(tries):
             try:
                 r = self.s.get(url, params=params, timeout=40)
                 self.calls += 1
                 if r.status_code in (401, 403):
-                    self._warm()
+                    self._warm(_base_of(url))
                     time.sleep(2 + 3 * i)
                     continue
                 if r.status_code == 429:
                     time.sleep(10 * (i + 1))
+                    continue
+                if r.status_code >= 500:
+                    time.sleep(2 + 3 * i)
                     continue
                 if not r.ok:
                     return None
@@ -114,7 +131,24 @@ class NSESession:
                 return r.text
             except Exception:  # noqa: BLE001
                 time.sleep(2 + 3 * i)
+        self._blocked = True  # every try was a block, a server error or a network error
         return None
+
+
+_HOSTS = ("://www.nseindia.com", "://www.nseindia.in")
+
+
+def _other_host(url: str) -> str | None:
+    """The same NSE API url on the other domain, or None for any other host."""
+    u = str(url or "")
+    for a, b in (_HOSTS, _HOSTS[::-1]):
+        if a + "/" in u:
+            return u.replace(a + "/", b + "/", 1)
+    return None
+
+
+def _base_of(url: str) -> str:
+    return "/".join(str(url).split("/")[:3])
 
 
 def same_doc(a, b) -> bool:
@@ -246,7 +280,7 @@ def audit_fields(txt: str) -> dict:
     """A3: the auditor's opinion declaration filed with annual results (integrated filing, from the Mar-2025 year)."""
     out = {}
     for tag, v in _AUD.findall(txt):
-        v = re.sub(r"\s+", " ", v.replace("&amp;", "&")).strip()
+        v = re.sub(r"\s+", " ", v.replace("&amp;", "&")).strip()  # noqa: PLW2901 unescape and collapse whitespace
         if not v:
             continue
         if tag.startswith("Declaration") and "audit_opinion" not in out:
@@ -294,7 +328,7 @@ def reread_leases(symbols: list[str], max_minutes: float = 50) -> int:
         d = json.loads(f.read_text())
         changed = False
         for qe, bases in sorted(d.get("quarters", {}).items(), reverse=True)[:6]:
-            for b, p in bases.items():
+            for _b, p in bases.items():
                 bs = p.get("bs") or {}
                 if not bs or (bs.get("lease_chk") or 0) >= LEASE_CHK or not p.get("url"):
                     continue

@@ -1,0 +1,99 @@
+"""JSON contract between the pipeline and the Android app (schemas/*.schema.json, scripts/check_contract.py).
+
+The app decodes with ignoreUnknownKeys / coerceInputValues, so a renamed or dropped key shows up there as a silent 0 or
+empty value, never as an error. These tests validate today's docs/data files against the schemas and check that the
+schemas do catch that class of break (a renamed key, a lakh/crore slip)."""
+import copy
+import json
+import warnings
+
+import pytest
+
+from scripts import check_contract as CC
+
+FIN_SAMPLE = 200  # all 1600 fin files take about 10 s; scripts/check_contract.py checks them all
+
+
+@pytest.fixture(scope="module")
+def vs():
+    return CC.validators()
+
+
+def _load(rel):
+    return json.loads((CC.DATA / rel).read_text())
+
+
+def test_schemas_are_valid_draft_2020_12(vs):
+    assert set(vs) == set(CC.CONTRACT.values())
+    for f in CC.SCHEMAS.glob("*.schema.json"):
+        assert f.name in vs, f"{f.name} is not in check_contract.CONTRACT"
+
+
+@pytest.mark.skipif(__import__("os").environ.get("CONTRACT_REPORT_ONLY") == "1",
+                    reason="daily run: contract problems go to health.json, they do not stop the publish")
+def test_today_data_meets_contract():
+    found = CC.violations(fin_sample=FIN_SAMPLE)
+    known = [v for v in found if v["known"]]
+    for v in known:
+        print(CC.line(v), "--", v["known"])
+    seen = {(v["file"], v["path"], v["keyword"]) for v in known}
+    for k in set(CC.KNOWN) - seen:
+        warnings.warn(f"check_contract.KNOWN entry no longer occurs, remove it: {k}", stacklevel=2)
+    new = [CC.line(v) for v in found if not v["known"]]
+    assert not new, "\n".join(new[:50])
+
+
+def _errors(vs, schema, doc):
+    return [(e.json_path, e.validator) for e in vs[schema].iter_errors(doc)]
+
+
+def test_renamed_pick_key_is_caught(vs):
+    p = _load("picks.json")
+    small = {**p, "picks": copy.deepcopy(p["picks"][:3])}
+    assert _errors(vs, "picks.schema.json", small) == []
+    small["picks"][0]["prio"] = small["picks"][0].pop("pr")  # the app would show priority 0.0
+    assert ("$.picks[0]", "required") in _errors(vs, "picks.schema.json", small)
+
+
+def test_old_version_is_caught(vs):
+    p = _load("picks.json")
+    assert ("$.v", "minimum") in _errors(vs, "picks.schema.json", {**p, "picks": p["picks"][:1], "v": 1})
+
+
+def test_lakh_crore_slip_is_caught(vs):
+    p = _load("picks.json")
+    big = max(p["picks"], key=lambda x: x["mc"])
+    assert ("$.picks[0].mc", "maximum") in _errors(vs, "picks.schema.json", {**p, "picks": [{**big, "mc": big["mc"] * 100}]})
+    fins = sorted(CC.DATA.glob("fin/*.json"))
+    d = json.loads(fins[0].read_text())
+    d["metrics"]["mcap_cr"]["v"] = 1e8  # 1,00,00,000 cr: a lakh figure published as crore
+    assert ("$.metrics.mcap_cr.v", "maximum") in _errors(vs, "fin.schema.json", d)
+
+
+def test_dropped_analyst_mean_is_caught(vs):
+    for f in sorted(CC.DATA.glob("fin/*.json")):
+        d = json.loads(f.read_text())
+        if d.get("analyst"):
+            break
+    else:
+        pytest.skip("no fin file has analyst data")
+    del d["analyst"]["mean"]  # Analyst.mean is a non-null Double: the app would show a 0.0 target
+    assert ("$.analyst", "required") in _errors(vs, "fin.schema.json", d)
+
+
+def test_non_primitive_health_source_is_caught(vs):
+    h = _load("health.json")
+    h["sources"] = {"x": {"stocks": 1, "list": [1]}}
+    assert ("$.sources.x.list", "type") in _errors(vs, "health.schema.json", h)
+
+
+def test_feed_requires_waiting_and_queue_items(vs):
+    f = _load("feed.json")
+    assert ("$", "required") in _errors(vs, "feed.schema.json", {k: v for k, v in f.items() if k != "waiting"})
+    assert ("$.items[0]", "required") in _errors(vs, "feed.schema.json", {**f, "items": [{"symbol": "X"}]})
+
+
+def test_script_reports_and_exits_zero(capsys):
+    assert CC.main(["--fin", "5"]) == 0
+    out = capsys.readouterr()
+    assert "violation(s)" in out.err

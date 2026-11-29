@@ -40,7 +40,7 @@ def data_date(rev: str = "HEAD") -> str | None:
 
 
 def build(rev: str = "HEAD") -> bytes:
-    have = [r for r in ROOTS if subprocess.run(["git", "cat-file", "-e", f"{rev}:{r}"], capture_output=True).returncode == 0]
+    have = [r for r in ROOTS if subprocess.run(["git", "cat-file", "-e", f"{rev}:{r}"], capture_output=True, check=False).returncode == 0]
     tar = subprocess.run(["git", "archive", "--format=tar", rev, *have], capture_output=True, check=True).stdout
     return gzip.compress(tar, compresslevel=6, mtime=0)
 

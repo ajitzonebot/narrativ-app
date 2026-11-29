@@ -61,7 +61,7 @@ def nse(ns, d: date) -> dict | None:
     ix = {h: i for i, h in enumerate(head)}
     best = {}
     for row in rows:
-        row = [c.strip() for c in row]
+        row = [c.strip() for c in row]  # noqa: PLW2901 strip cells in place
         if len(row) < len(head) or row[ix["SERIES"]] not in rank:
             continue
         sym, ser = row[ix["SYMBOL"]], row[ix["SERIES"]]
