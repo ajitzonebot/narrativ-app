@@ -1023,7 +1023,7 @@ fun DecisionDetailsSheet(st: AppState, sym: String, p: P?, det: Detail?, onDismi
                     T("Narrativ.ai's thesis" + (r.updated?.let { u -> " · ${skDay(u)}" } ?: ""), LABEL, C.dim, modifier = Modifier.padding(top = 10.dp))
                     T(it, 13.sp, lineHeight = 19.sp)
                 }
-                vl.takeIf { it.size > 1 }?.last()?.let { v -> T("Changed ${skDay(v.d)}: " + (v.from?.let { "$it → " } ?: "") + "${v.v} (${v.cause})", 11.sp, C.amber, modifier = Modifier.padding(top = 8.dp)) }
+                vl.takeIf { it.size > 1 }?.last()?.let { v -> T("Changed ${skDay(v.d)}: " + (v.from?.let { "$it → " } ?: "") + v.v + (v.cause?.let { " ($it)" } ?: ""), 11.sp, C.amber, modifier = Modifier.padding(top = 8.dp)) }
                 det?.stock?.events?.firstOrNull { it.sev == "red" && (skDate(it.date)?.let { d -> !d.isBefore(skToday().minusDays(45)) } ?: false) }?.let { e ->
                     T("${e.type} filed ${skDay(e.date)}: ${e.text.take(120)}", 12.sp, TierC.red, modifier = Modifier.padding(top = 8.dp))
                 }

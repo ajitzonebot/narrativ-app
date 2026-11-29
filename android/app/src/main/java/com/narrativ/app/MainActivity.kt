@@ -321,7 +321,8 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
     // the navigation stack survives rotation (saved as text); everything else reloads from the phone cache
     var savedStack by rememberSaveable { mutableStateOf("") }
     var routeDone by rememberSaveable { mutableStateOf(false) }
-    val st = remember { AppState(ctx, decodeStack(savedStack)) }
+    // the app context, not the Activity: AppRef keeps this state, and an Activity held there leaks after rotation (lint StaticFieldLeak)
+    val st = remember { AppState(ctx.applicationContext, decodeStack(savedStack)) }
     AppRef.st = st
     LaunchedEffect(st) { snapshotFlow { encodeStack(st.stack) }.collect { savedStack = it } }
     val scope = rememberCoroutineScope()

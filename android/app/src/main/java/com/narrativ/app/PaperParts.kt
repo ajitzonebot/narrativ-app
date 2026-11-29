@@ -319,11 +319,12 @@ fun RevenueProfitChart(rev: List<Double>, profit: List<Double?>, margin: List<Do
 fun CrossCard(ch: Chart, dataDate: String?) {
     val a = ch.sma50; val b = ch.sma200; val c = ch.c
     val n = minOf(a.size, b.size, c.size)
-    if (n < 30 || a.lastOrNull() == null || b.lastOrNull() == null) return
+    val aEnd = a.getOrNull(n - 1); val bEnd = b.getOrNull(n - 1)  // the bar used below, not each list's own last (lengths can differ)
+    if (n < 30 || aEnd == null || bEnd == null) return
     var k = -1
     for (i in 1 until n) { val x0 = a[i - 1]; val y0 = b[i - 1]; val x1 = a[i]; val y1 = b[i]
         if (x0 != null && y0 != null && x1 != null && y1 != null && (x1 - y1) * (x0 - y0) < 0) k = i }
-    val above = a[n - 1]!! > b[n - 1]!!
+    val above = aEnd > bEnd
     val golden = above
     val col = if (golden) TierC.darkGreen else TierC.red
     val d0 = runCatching { java.time.LocalDate.parse(ch.d0) }.getOrNull()
@@ -346,7 +347,8 @@ fun CrossCard(ch: Chart, dataDate: String?) {
             line(c, grey, 1.2.dp.toPx(), false)
             line(a, TierC.darkGreen, 2.dp.toPx(), false)
             line(b, ink, 2.dp.toPx(), true)
-            if (k >= 0) { val v = (a[k]!! + b[k]!!) / 2; drawCircle(col, 6.dp.toPx(), Offset(x(k), y(v)), style = Stroke(2.dp.toPx())) }
+            val ak = a.getOrNull(k); val bk = b.getOrNull(k)
+            if (k >= 0 && ak != null && bk != null) { val v = (ak + bk) / 2; drawCircle(col, 6.dp.toPx(), Offset(x(k), y(v)), style = Stroke(2.dp.toPx())) }
         }
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             T("━ 50-day", 11.sp, TierC.darkGreen); T("╌ 200-day", 11.sp, C.white); T("— price", 11.sp, C.dim)
