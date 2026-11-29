@@ -1247,7 +1247,8 @@ def main(limit: int | None) -> None:
                          # republish scores conviction with the same inputs as this run (C5 needs the selling streak)
                          "inst_down_q": ((ext(s) or {}).get("shp") or {}).get("inst_down_q")}}
         try:  # the app's Narrativ sheet (narrativ/story.py): plain-words story, model text only where it passed the checks
-            det["narrativ"] = ST.sheet(s, pick_of.get(s) or {}, Mx, det["stock"].get("summary"), theses, fwd_st, story_st)
+            det["narrativ"] = ST.sheet(s, pick_of.get(s) or {}, Mx, det["stock"].get("summary"), theses, fwd_st, story_st,
+                                      levels=e["L"], stock=det["stock"], scan=det["scan"], today=today)
         except Exception as e_:  # noqa: BLE001
             print(f"[story] {s}: {e_}")
         details[s] = FN.clean(det)

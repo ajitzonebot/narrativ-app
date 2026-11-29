@@ -236,13 +236,25 @@ import kotlinx.serialization.json.JsonPrimitive
                                   val metrics: List<List<String>> = emptyList(), val bullets: List<String> = emptyList(), val url: String? = null)
 /** A news headline matched by company name (last 30 days, newest first). time: ISO with offset. */
 @Serializable data class NewsItem(val title: String = "", val url: String? = null, val time: String? = null, val source: String? = null)
-/** Detail.narrativ: the one-screen story behind the "Narrativ" button on the stock page. Every field optional so older files parse. */
+/** Detail.narrativ: the one-screen story behind the "Story" button on the stock page. Every field optional so older files parse. */
 @Serializable data class NarrativGoing(val text: String = "", val tone: String = "good")
 @Serializable data class NarrativPlan(val text: String = "", val due: String? = null)
+/** A Next line with an optional verbatim quote and its source (Why it matters, Can we trust it). */
+@Serializable data class NarrativQuoted(val text: String = "", val quote: String? = null, val source: String? = null)
+/** Watch: the next check and its date; what breaks the story (Claude's kill switch) and when it is checked. */
+@Serializable data class NarrativWatch(val next: String? = null, val due: String? = null, val breaks: String? = null,
+                                       @SerialName("breaks_due") val breaksDue: String? = null)
+/** A red exchange filing of the last 90 days, in short plain words, with its date and the filing's link. */
+@Serializable data class NarrativRed(val text: String = "", val date: String? = null, val url: String? = null)
+/** NarrativSheet.next: the Story sheet's Next block (owner, 29 Nov 2026); every line built by the pipeline from checked data. */
+@Serializable data class NarrativNext(val changing: List<NarrativPlan> = emptyList(), val why: NarrativQuoted? = null,
+                                      val trust: NarrativQuoted? = null, val price: String? = null, @SerialName("price_tier") val priceTier: Int? = null,
+                                      val watch: NarrativWatch? = null,
+                                      @SerialName("watch_red") val watchRed: List<NarrativRed> = emptyList())
 @Serializable data class NarrativSheet(val what: String? = null, val money: String? = null, val going: NarrativGoing? = null,
                                        val plans: List<NarrativPlan> = emptyList(), val risks: List<String> = emptyList(),
                                        @SerialName("one_line") val oneLine: String? = null, val written: String? = null,
-                                       val plain: Boolean = false)
+                                       val plain: Boolean = false, val next: NarrativNext? = null)
 
 /** Detail.exit_hit: present only while the stock is cooling off after its exit level broke (feedback #92). */
 @Serializable data class ExitHit(val stop: Double? = null, val date: String? = null, @SerialName("reentry_after") val reentryAfter: String? = null,

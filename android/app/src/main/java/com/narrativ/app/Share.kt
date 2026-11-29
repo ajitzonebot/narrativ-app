@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Summarize
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,9 +37,10 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /*
- * feedback #316: the share button on the stock page, between the watch heart and feedback. Four options: the Summary as
- * text, the Narrativ story as text, the screen as an image, the screen as a PDF. Every line of the texts comes from the same
- * data the Summary and the Narrativ sheet show (picks.json P, fin/<SYM>.json Detail); nothing is written here.
+ * feedback #316: the share button on the stock page, between the watch heart and feedback. Four options (and, owner
+ * 29 Nov 2026, Export as CSV / JSON through the save dialog): the Summary as
+ * text, the story as text, the screen as an image, the screen as a PDF. Every line of the texts comes from the same
+ * data the Summary and the Story sheet show (picks.json P, fin/<SYM>.json Detail); nothing is written here.
  */
 
 const val SHARE_DISCLAIMER = "A decision aid, not advice."
@@ -98,25 +101,39 @@ fun shareSummaryText(sym: String, p: P?, det: Detail?, review: ReviewState, rank
     return lines.joinToString("\n")
 }
 
-/** The Narrativ story as text, in the sheet's order and with its limits (two plans, two risks); null when the stock has no story. */
+/**
+ * The story as text, in the Story sheet's order: the one line, Today (what they do, how it's going),
+ * Next (what's changing, why it matters, can we trust it, price, watch; files without `next` give the old plans and risks,
+ * two of each). A line without data is left out; null when the stock has no story.
+ */
 fun shareStoryText(sym: String, p: P?, n: NarrativSheet?): String? {
     if (n == null) return null
-    val parts = mutableListOf<String>()
-    fun part(heading: String, body: List<String>) { if (body.isNotEmpty()) parts.add((listOf(heading) + body).joinToString("\n")) }
-    part("What they do", listOfNotNull(n.what?.takeIf { it.isNotBlank() }))
-    part("How they make money", listOfNotNull(n.money?.takeIf { it.isNotBlank() }))
-    part("How it's going", listOfNotNull(n.going?.text?.takeIf { it.isNotBlank() }))
-    part("Plans to grow", n.plans.filter { it.text.isNotBlank() }.take(2).map { pl ->
-        val due = narrDue(pl.due)?.takeIf { d -> !pl.text.contains(d, ignoreCase = true) }
-        "• " + pl.text + (due?.let { " (by $it)" } ?: "")
-    })
-    part("What could go wrong", n.risks.filter { it.isNotBlank() }.take(2).map { "• $it" })
-    part("In one line", listOfNotNull(n.oneLine?.takeIf { it.isNotBlank() }))
-    if (parts.isEmpty()) return null
+    fun dated(text: String, due: String?) = text + (narrDueFor(text, due)?.let { " (by $it)" } ?: "")
+    val today = listOfNotNull(n.what, n.going?.text).filter { it.isNotBlank() }.map { "• $it" }
+    val nx = n.next
+    val next = if (nx != null) listOfNotNull(
+        nx.changing.filter { it.text.isNotBlank() }.take(4).takeIf { it.isNotEmpty() }
+            ?.let { ch -> "• What's changing: " + ch.joinToString(" / ") { dated(it.text, it.due) } },
+        nx.why?.text?.takeIf { it.isNotBlank() }?.let { "• Why it matters: $it" },
+        nx.trust?.text?.takeIf { it.isNotBlank() }?.let { "• Can we trust it: $it" },
+        nx.price?.takeIf { it.isNotBlank() }?.let { "• Price: $it" },
+        (nx.watchRed.filter { it.text.isNotBlank() }.take(2).map { r -> (r.date?.let { skDay(it, true) + ": " } ?: "") + r.text } +
+            listOfNotNull(nx.watch?.next?.takeIf { it.isNotBlank() }?.let { "Next check: " + dated(it, nx.watch.due) + "." },
+                nx.watch?.breaks?.takeIf { it.isNotBlank() }?.let { b ->
+                    val t = "The story breaks if: $b"
+                    t + (narrDueFor(t, nx.watch.breaksDue)?.let { " (checked by $it)" } ?: "") + "."
+                })).takeIf { it.isNotEmpty() }?.let { "• Watch: " + it.joinToString(" ") })
+    else listOfNotNull(
+        n.plans.filter { it.text.isNotBlank() }.take(2).takeIf { it.isNotEmpty() }?.let { pl -> "• Plans to grow: " + pl.joinToString(" / ") { dated(it.text, it.due) } },
+        n.risks.filter { it.isNotBlank() }.take(2).takeIf { it.isNotEmpty() }?.let { "• What could go wrong: " + it.joinToString(" / ") })
+    val one = n.oneLine?.takeIf { it.isNotBlank() }
+    if (one == null && today.isEmpty() && next.isEmpty()) return null
     val code = p?.c?.ifBlank { null } ?: sym.substringBeforeLast(".")
-    val head = "$code's Narrativ" + companyName(p?.n).takeIf { it.isNotBlank() && !it.equals(code, true) }?.let { " ($it)" }.orEmpty()
-    val foot = listOfNotNull(n.written?.let { "Written ${skDay(it, true)}" }, SHARE_DISCLAIMER)
-    return (listOf(head) + parts + foot.joinToString("\n")).joinToString("\n\n")
+    val head = "$code's story" + companyName(p?.n).takeIf { it.isNotBlank() && !it.equals(code, true) }?.let { " ($it)" }.orEmpty()
+    val parts = listOfNotNull(head, one, today.takeIf { it.isNotEmpty() }?.let { (listOf("Today") + it).joinToString("\n") },
+        next.takeIf { it.isNotEmpty() }?.let { (listOf("Next") + it).joinToString("\n") },
+        listOfNotNull(n.written?.let { "Written ${skDay(it, true)}" }, SHARE_DISCLAIMER).joinToString("\n"))
+    return parts.joinToString("\n\n").replace("—", "-")
 }
 
 // ---------------------------------------------------------------- Android: the share sheet, files, PDF
@@ -176,15 +193,117 @@ fun writePdf(ctx: Context, bmp: Bitmap, uri: Uri): Boolean = runCatching {
 fun shareFileName(code: String, dataDate: String?): String =
     "Narrativ $code" + (dataDate?.let { " " + skDay(it, true) } ?: "")
 
-/** The share options under the share button: the Summary, the story (only when the stock has one), image, PDF. */
+// ---------------------------------------------------------------- Export as CSV / JSON (owner, 29 Nov 2026)
+const val CSV_HEADER = "section,item,value,unit,formula,source,url,date"
+
+/** One CSV cell: quoted when it holds a comma, a quote or a line break (quotes doubled); a missing value is an empty cell. */
+fun csvCell(s: String?): String {
+    val t = s ?: return ""
+    return if (t.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + t.replace("\"", "\"\"") + "\"" else t
+}
+
+/** A number as plain text: 22.8, 15676.52, 20000000 (never "2.0E7"); null -> empty. */
+fun csvNum(v: Double?): String? = v?.takeIf { it.isFinite() }?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+
+private val MARK_WORD = mapOf(2 to "pass", 1 to "partly", 0 to "miss")
+
+/**
+ * The stock as CSV rows (header [CSV_HEADER]): price, move, decision, conviction and score; every metric (name, value, unit,
+ * formula, source, link); each level's name and score and each check; the quarterly table; the story's Today and Next lines.
+ * Every value is the app's own data; a missing value is an empty cell, never "null".
+ */
+fun shareCsv(sym: String, p: P?, det: Detail?, dataDate: String?): String {
+    val rows = mutableListOf<List<String?>>()
+    fun row(section: String, item: String, value: String?, unit: String? = null, formula: String? = null, source: String? = null,
+            url: String? = null, date: String? = null) { rows.add(listOf(section, item, value, unit, formula, source, url, date)) }
+    row("stock", "Symbol", sym, date = dataDate)
+    p?.n?.takeIf { it.isNotBlank() }?.let { row("stock", "Name", it) }
+    p?.let { pk ->
+        row("price", "Price", csvNum(pk.p), "₹", date = dataDate)
+        row("price", "Change today", csvNum(pk.d1), "%", date = dataDate)
+    }
+    val dd = det?.decision?.d ?: p?.dc
+    dd?.let { row("decision", "Decision", it, date = dataDate) }
+    (det?.conviction?.level ?: p?.cv)?.let { row("decision", "Conviction", it) }
+    det?.conviction?.score?.let { row("decision", "Conviction score", it.toString(), "/100") }
+    p?.let { row("decision", "Overall score", csvNum(it.pr), "/100") }
+    det?.metrics?.forEach { (k, el) ->
+        when {
+            k == "quarterly" -> Unit
+            el is kotlinx.serialization.json.JsonObject -> det.m(k)?.let { m ->
+                row("metric", (METRIC_NAMES[k] ?: k) + if (m.nm) " (not meaningful)" else "", csvNum(m.v), metricUnit(k, m).trim().ifEmpty { null },
+                    m.f.ifBlank { null }, m.src.ifBlank { null }, m.url)
+            }
+            el is kotlinx.serialization.json.JsonPrimitive -> el.takeUnless { it is kotlinx.serialization.json.JsonNull }?.let { row("metric", METRIC_NAMES[k] ?: k, it.content) }
+            k == "roce_fy" -> det.roceFy.forEach { (y, v) -> row("metric", "ROCE FY${y % 100}", csvNum(v), "%") }
+            else -> Unit
+        }
+    }
+    det?.levels?.forEach { (k, lv) ->
+        row("level", "$k: tier", lv.name.ifBlank { null })
+        lv.s?.let { row("level", "$k: score", it.toString(), "/100") }
+        lv.items.forEach { i ->
+            row("check ($k)", "${i.id} ${i.n}" + (MARK_WORD[i.m]?.let { " ($it)" } ?: ""), i.v ?: i.note, url = i.u)
+        }
+    }
+    det?.let { d ->
+        d.quarterly.zip(d.quarterNames).forEach { (r, q) ->
+            row("quarterly", "Revenue", csvNum(r.getOrNull(1)), "₹ cr", date = q)
+            row("quarterly", "Profit", csvNum(r.getOrNull(2)), "₹ cr", date = q)
+            row("quarterly", "EBITDA margin", csvNum(r.getOrNull(3)), "%", date = q)
+        }
+    }
+    det?.narrativ?.let { n ->
+        n.oneLine?.let { row("story", "In one line", it, date = n.written) }
+        n.what?.let { row("story", "Today: What they do", it) }
+        n.going?.text?.takeIf { it.isNotBlank() }?.let { row("story", "Today: How it's going", it) }
+        val nx = n.next
+        if (nx != null) {
+            nx.changing.forEach { row("story", "Next: What's changing", it.text, date = it.due) }
+            nx.why?.let { row("story", "Next: Why it matters", it.text, source = it.quote, url = it.source) }
+            nx.trust?.let { row("story", "Next: Can we trust it", it.text, source = it.quote, url = it.source) }
+            nx.price?.let { row("story", "Next: Price", it) }
+            nx.watch?.next?.let { row("story", "Next: Next check", it, date = nx.watch.due) }
+            nx.watch?.breaks?.let { row("story", "Next: The story breaks if", it, date = nx.watch.breaksDue) }
+        } else {
+            n.plans.forEach { row("story", "Next: Plans to grow", it.text, date = it.due) }
+            n.risks.forEach { row("story", "Next: What could go wrong", it) }
+        }
+    }
+    return (listOf(CSV_HEADER) + rows.map { r -> r.joinToString(",") { csvCell(it) } }).joinToString("\r\n") + "\r\n"
+}
+
+private val exportJson = kotlinx.serialization.json.Json(from = json) { prettyPrint = true; encodeDefaults = true }
+
+/** The stock's data as the app loaded it (the Detail, re-encoded, pretty-printed), with `symbol`, `exported` and `data_date` on top. */
+fun shareJson(sym: String, det: Detail, dataDate: String?, exported: String): String {
+    val body = exportJson.encodeToJsonElement(Detail.serializer(), det) as kotlinx.serialization.json.JsonObject
+    val top = linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
+        "symbol" to kotlinx.serialization.json.JsonPrimitive(sym), "exported" to kotlinx.serialization.json.JsonPrimitive(exported),
+        "data_date" to (dataDate?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull))
+    return exportJson.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), kotlinx.serialization.json.JsonObject(top + body))
+}
+
+/** File name for the exports: "CAPLIPOINT.NS_2026-11-27". */
+fun exportFileName(sym: String, dataDate: String?): String = sym + (dataDate?.let { "_$it" } ?: "")
+
+/** Writes [text] as UTF-8 to [uri] (the place the person chose in the save dialog). */
+fun writeText(ctx: Context, text: String, uri: Uri): Boolean = runCatching {
+    ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("no output stream")
+}.isSuccess
+
+/** The share options under the share button: the Summary, the story (only when the stock has one), image, PDF, CSV and JSON
+ * (only when the stock page's data has loaded). */
 @Composable
 fun ShareOptionsSheet(code: String, hasStory: Boolean, onSummary: () -> Unit, onStory: () -> Unit, onImage: () -> Unit, onPdf: () -> Unit,
-                      onDismiss: () -> Unit) {
+                      onCsv: (() -> Unit)?, onJson: (() -> Unit)?, onDismiss: () -> Unit) {
     BottomSheet(onDismiss, "Share $code", feedback = false) {
         ShareRow(Icons.Rounded.Summarize, "Share summary", "Decision, conviction, reasons and exit level as text", onSummary)
-        if (hasStory) ShareRow(Icons.Rounded.AutoStories, "Share the Narrativ story", "What they do, how they make money, plans and risks", onStory)
+        if (hasStory) ShareRow(Icons.Rounded.AutoStories, "Share the story", "Today and Next: what they do, how it's going, what's changing", onStory)
         ShareRow(Icons.Rounded.Image, "Share as image", "A picture of this screen", onImage)
         ShareRow(Icons.Rounded.PictureAsPdf, "Save as PDF", "This screen as a PDF file", onPdf)
+        onCsv?.let { ShareRow(Icons.Rounded.TableChart, "Export as CSV", "Every figure with its formula and source, for a spreadsheet", it) }
+        onJson?.let { ShareRow(Icons.Rounded.DataObject, "Export as JSON", "The stock's full data as the app loaded it", it) }
     }
 }
 

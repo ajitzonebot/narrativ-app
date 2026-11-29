@@ -12,6 +12,15 @@ Who writes what (split agreed with the owner):
 - In one line: the model's short label of what the company is ("A maker of motorcycles and scooters"), then code's phrase
   from today's stability / quality / valuation / momentum tiers (owner, 26 Nov 2026). The label is stored; the phrase is
   rebuilt every day, so the verdict never goes stale. Without a label, the phrase alone.
+Story = Today + Next (owner, 29 Nov 2026): the app's "Story" button shows the one line, then Today (what, going; `money` is kept for older versions but no longer shown),
+then Next (`next`, additive; every key optional, built by code from checked data only, left out when the data is missing):
+- changing: Claude's dated drivers still ahead, soonest first, at most 4 (reader plans only where Claude has none).
+- why: a company-wide sized target on record (revenue, profit, growth, margin, order book), verbatim, plus revenue growth now.
+- trust: the promise record: delivered X of Y that came due, else too early with the first due date; one quote + source.
+- price: the valuation level's tier name and multiple ("Deep value · P/E 22.8×"); price_tier: its tier number (app colour).
+- watch: the next check (must-go-right, next results, our next review) and the kill switch.
+- watch_red: red exchange filings of the last 90 days (newest first, at most 2), in short plain words.
+Older app versions keep reading plans / risks, which stay.
 Checks on model text: length caps (one screen), no number that is not in the facts, no banned jargon; a failed text is
 not stored. Store: data/story.json (committed, small). The daily run puts `narrativ` on each dossier.
 """
@@ -28,7 +37,7 @@ STORE = Path("data/story.json")
 # Order is the owner's pick after the side-by-side test (--compare); STORY_MODELS (comma list) overrides it for a run.
 MODELS = [m for m in os.environ.get("STORY_MODELS", "gemini-3.1-flash-lite,gemma-4-31b-it,gemma-4-26b-a4b-it,gemini-flash-lite-latest").split(",") if m]
 COMPARE = ["gemma-4-31b-it", "gemini-3.1-flash-lite"]  # the side-by-side test (owner, 26 Nov 2026)
-CAPS = {"what": 240, "money": 170, "plan": 80, "line": 120, "label": 60}
+CAPS = {"what": 240, "money": 170, "plan": 80, "line": 120, "label": 60, "red": 160}
 BANNED = re.compile(r"\b(AUM|capex|consolidated|EBITDA|PAT|YoY|QoQ|bps|basis points|guidance|guided|synerg\w*|leverag\w*|robust|"
                     r"diversified portfolio|value chain|end-to-end|solutions provider)\b", re.I)
 EXAMPLE = {"what": "A microfinance company. It lends small amounts to women in villages and small towns so they can run a shop, "
@@ -460,8 +469,203 @@ def pair_plans(plans: list[dict], plain: list, n: int = 2) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- the Next block (owner, 29 Nov 2026)
+# Every line is built here by code from checked data (Claude's verified research, the reader's quoted plans only where
+# Claude has none, the valuation level, the results calendar); a line whose data is missing is left out, never filled.
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+WHY_MEASURES = ["revenue", "ebitda", "pat", "growth", "margin", "order_book", "aum"]  # targets that size the business, in this order
+MONEY_UNITS = {"cr", "crore", "crores", "₹ cr", "rs cr", "inr cr"}
+RESOLVED = ("delivered", "beat", "partly", "missed", "delayed")  # promises that came due (verify.py's credibility set)
+
+
+def month(iso) -> str | None:
+    """'2027-03-31' -> 'Mar 2027'."""
+    try:
+        d = date.fromisoformat(str(iso)[:10])
+    except ValueError:
+        return None
+    return f"{MONTHS[d.month - 1]} {d.year}"
+
+
+def _ahead(iso, today: date) -> bool:
+    try:
+        return date.fromisoformat(str(iso)[:10]) >= today
+    except ValueError:
+        return False
+
+
+def _sentence(s) -> str:
+    s = str(s or "").strip()
+    return s if not s or s[-1] in ".!?…" else s + "."
+
+
+def changing_of(sym: str, theses: dict, forward: dict, plain: list, today: date) -> list[dict]:
+    """What's changing: Claude's dated drivers still ahead, soonest first, at most 4 (the reader's quoted plans only when
+    Claude has no drivers, as for plans_of); undated ones only when none is dated. The model's plain rewording when it has one."""
+    th = theses.get(sym) or {}
+    rows = [{"text": x.get("text"), "due": x.get("due")} for x in th.get("drivers") or [] if x.get("text")]
+    if not rows:
+        f = forward.get(sym) or {}
+        rows = [{"text": x.get("text"), "due": x.get("due")} for x in f.get("items") or []
+                if x.get("kind") in ("guidance", "capacity", "order", "demand", "product") and x.get("text")]
+    dated = sorted((x for x in rows if x["due"] and _ahead(x["due"], today)), key=lambda x: str(x["due"])[:10])
+    pick = dated or [x for x in rows if not x["due"]]
+    return pair_plans(pick[:4], plain, n=4)
+
+
+def why_of(sym: str, theses: dict, forward: dict, metrics: dict, today: date) -> dict | None:
+    """Why it matters: a company-wide target with a size (revenue, profit, growth, margin, order book) that management put on
+    record and is still ahead, in its verified words; beside it, revenue growth now (the figure "How it's going" uses).
+    None when there is no sized target. The reader's guidance only when Claude has no drivers for the stock."""
+    th = theses.get(sym) or {}
+    cands = []
+    for x in th.get("drivers") or []:
+        tg = x.get("target") or {}
+        if x.get("text") and tg.get("of") == "company" and tg.get("measure") in WHY_MEASURES and (not x.get("due") or _ahead(x["due"], today)):
+            cands.append((WHY_MEASURES.index(tg["measure"]), str(x.get("due") or "9999"), x.get("text"), x.get("quote"), x.get("source")))
+    for x in th.get("promises") or []:
+        tg = x.get("target") or {}
+        if x.get("promise") and x.get("status") in ("pending", "raised") and tg.get("of") == "company" and tg.get("measure") in WHY_MEASURES \
+                and (not x.get("due") or _ahead(x["due"], today)):
+            cands.append((WHY_MEASURES.index(tg["measure"]), str(x.get("due") or "9999"), x.get("promise"), x.get("quote"), x.get("source")))
+    if not cands and not th.get("drivers"):
+        f = forward.get(sym) or {}
+        for x in f.get("items") or []:
+            if x.get("kind") == "guidance" and x.get("text") and x.get("value") is not None and str(x.get("unit") or "").strip().lower() in MONEY_UNITS \
+                    and (not x.get("due") or _ahead(x["due"], today)):
+                cands.append((0, str(x.get("due") or "9999"), x.get("text"), x.get("quote"), f.get("url")))
+    if not cands:
+        return None
+    _, _, text, quote, src = sorted(cands, key=lambda c: (c[0], c[1]))[0]
+    r = metrics.get("rev_yoy_pct")
+    r = r.get("v") if isinstance(r, dict) and not r.get("nm") else None
+    out = {"text": _sentence(text) + (f" Revenue today: {'up' if r >= 0 else 'down'} {abs(r):.0f}% on the same quarter last year." if r is not None else "")}
+    if quote and src:
+        out |= {"quote": quote, "source": src}
+    return out
+
+
+def trust_of(sym: str, theses: dict, today: date) -> dict | None:
+    """Can we trust it: management's promise record (the promises the app's Promises card shows). Delivered X of Y once any
+    came due; else too early, with the first due date. One verbatim quote and its source."""
+    proms = [p for p in (theses.get(sym) or {}).get("promises") or [] if p.get("promise")]
+    if not proms:
+        return None
+    due = [p for p in proms if p.get("status") in RESOLVED]
+    n = len(proms)
+    if due:
+        kept = sum(p["status"] in ("delivered", "beat") for p in due)
+        extra = [f"{c} {w}" for c, w in ((sum(p["status"] == "partly" for p in due), "partly"), (sum(p["status"] == "delayed" for p in due), "late"),
+                                         (sum(p["status"] == "missed" for p in due), "missed")) if c]
+        rest = n - len(due)
+        text = (f"Delivered {kept} of {len(due)} promise{'s' if len(due) != 1 else ''} that came due" + (f" ({', '.join(extra)})" if extra else "")
+                + (f"; {rest} more {'are' if rest != 1 else 'is'} still open." if rest else "."))
+        last = max(due, key=lambda p: str(p.get("due") or ""))
+        upd = [u for u in last.get("updates") or [] if u.get("quote") and u.get("source")]
+        q = (upd[-1].get("quote"), upd[-1].get("source")) if upd else (last.get("quote"), last.get("source"))
+    else:
+        dues = sorted(str(p["due"])[:10] for p in proms if p.get("due") and month(p["due"]))
+        word = f"{n} promise{'s' if n != 1 else ''} on record"
+        if not dues:
+            text = f"Too early: {word}, none with a date yet."
+        elif _ahead(dues[0], today):
+            text = f"Too early: {word}, " + (f"the first due {month(dues[0])}." if n > 1 else f"due {month(dues[0])}.")
+        else:
+            text = f"Not checked yet: {word}; " + (f"the first was due {month(dues[0])}." if n > 1 else f"it was due {month(dues[0])}.")
+        first = min(proms, key=lambda p: str(p.get("due") or "9999"))
+        q = (first.get("quote"), first.get("source"))
+    out = {"text": text}
+    if q[0] and q[1]:
+        out |= {"quote": q[0], "source": q[1]}
+    return out
+
+
+def price_of(val: dict | None) -> str | None:
+    """Price (owner, 29 Nov 2026): the valuation level's tier name and the multiple it judged, as the app writes multiples:
+    "Deep value · P/E 22.8×". None when the level has no name, metric or value, or no tier (0, "Not enough data": a
+    grey label says nothing about the price, so the row is hidden)."""
+    val = val or {}
+    name, metric, v = val.get("name"), val.get("metric"), val.get("mval")
+    if not name or not metric or not isinstance(v, (int, float)) or val.get("t") not in (1, 2, 3, 4, 5):
+        return None
+    return f"{name} · {metric} {v:.1f}×"
+
+
+def watch_of(sym: str, theses: dict, stock: dict | None, scan: dict | None, today: date) -> dict | None:
+    """Watch: the next check still ahead (Claude's must-go-right with the filing it is checked in, else the next results
+    date, else our next review of the story; never the soonest change, which What's changing already lists) and what breaks the story (Claude's kill switch)."""
+    th = theses.get(sym) or {}
+    sc = th.get("scan") or th.get("scan_raw") or {}
+    out = {}
+    mg = sorted((x for x in sc.get("must_go_right") or [] if x.get("text") and x.get("due") and _ahead(x["due"], today)), key=lambda x: str(x["due"]))
+    nr = (stock or {}).get("next_results") or {}
+    if mg:
+        x = mg[0]
+        out = {"next": x["text"] + (f" ({x['check']})" if x.get("check") else ""), "due": str(x["due"])[:10]}
+    elif nr.get("date") and _ahead(nr["date"], today):
+        out = {"next": "Next results", "due": str(nr["date"])[:10]}
+    elif (sn := (scan or {}).get("next")) and _ahead(sn, today):
+        out = {"next": "Our next review of this story", "due": str(sn)[:10]}
+    ks = [x for x in sc.get("kill_switches") or [] if x.get("text")]
+    if ks:
+        out["breaks"] = ks[0]["text"]
+        if ks[0].get("due") and month(ks[0]["due"]):
+            out["breaks_due"] = str(ks[0]["due"])[:10]
+    return out or None
+
+
+RED_DAYS = 90
+_INFORMED = re.compile(r"^.*?\bhas\s+(?:informed|intimated)\s+the\s+Exchanges?\s+(?:about|regarding|that|of)\s+", re.I)
+_OAI = re.compile(r"US\s?FDA\s+Inspection\s+(?:at|of)\s+the\s+(?:facility|plant|site|unit)\s+of\s+(.+?)\s+as\s+OAI\b", re.I)
+
+
+def red_line(text: str) -> str:
+    """A red exchange filing in short plain words: a known pattern rewritten by code (US FDA OAI), otherwise the filing's
+    subject without "<Company> has informed the Exchange about"."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    m = _OAI.search(t)
+    if m:
+        fac = re.sub(r"\((?:the\s+)?Company'?s\s+Subsidiary\)", "(a subsidiary)", m.group(1).strip(), flags=re.I)
+        return f'US FDA rated the inspection of {fac} "Official Action Indicated", the worst of three ratings.'
+    t = _INFORMED.sub("", t)
+    if len(t) > CAPS["red"]:  # a long filing subject: its start, cut at a word, so the Watch row stays short
+        t = t[:CAPS["red"]].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
+    return _sentence(t[:1].upper() + t[1:]) if t else ""
+
+
+def watch_red(stock: dict | None, today: date) -> list[dict]:
+    """Red exchange filings of the last RED_DAYS days (stock.events, sev red), newest first, at most 2: text, date, url."""
+    out = []
+    for e in sorted(((stock or {}).get("events") or []), key=lambda e: str(e.get("date") or ""), reverse=True):
+        try:
+            d = date.fromisoformat(str(e.get("date"))[:10])
+        except ValueError:
+            continue
+        if e.get("sev") != "red" or not e.get("text") or not 0 <= (today - d).days <= RED_DAYS:
+            continue
+        t = red_line(e["text"])
+        if t and t not in [x["text"] for x in out]:
+            out.append({"text": t, "date": str(d), **({"url": e["url"]} if e.get("url") else {})})
+        if len(out) == 2:
+            break
+    return out
+
+
+def next_of(sym: str, theses: dict, forward: dict, metrics: dict, plain: list, levels: dict | None, stock: dict | None,
+            scan: dict | None, today: date) -> dict | None:
+    ch = changing_of(sym, theses, forward, plain, today)
+    out = {"changing": ch, "why": why_of(sym, theses, forward, metrics, today), "trust": trust_of(sym, theses, today),
+           "price": price_of((levels or {}).get("val")), "watch_red": watch_red(stock, today), "watch": watch_of(sym, theses, stock, scan, today)}
+    out = {k: v for k, v in out.items() if v}
+    t = ((levels or {}).get("val") or {}).get("t")
+    if out.get("price") and isinstance(t, int):
+        out["price_tier"] = t  # the valuation tier (1 best .. 5 worst, 0 not enough data): the app colours the tier name with it
+    return out or None
+
+
 # ---------------------------------------------------------------- the dossier field
-def sheet(sym: str, row: dict, metrics: dict, summary: str | None, theses: dict, forward: dict, st: dict | None = None) -> dict | None:
+def sheet(sym: str, row: dict, metrics: dict, summary: str | None, theses: dict, forward: dict, st: dict | None = None,
+          levels: dict | None = None, stock: dict | None = None, scan: dict | None = None, today: date | None = None) -> dict | None:
     st = st if st is not None else _load()
     w = (st.get("stocks") or {}).get(sym) or {}
     plans = plans_of(sym, theses, forward)
@@ -471,6 +675,9 @@ def sheet(sym: str, row: dict, metrics: dict, summary: str | None, theses: dict,
         what = re.split(r"(?<=[.!?])\s", summary.strip())[0][:CAPS["what"]]  # first sentence of the description until the model writes it
     out = {"what": what, "money": w.get("money"), "going": going(metrics, sym), "plans": pl, "risks": risks_of(sym, theses),
            "one_line": line_of(w.get("label"), one_line(row.get("t"))), "written": w.get("date"), "plain": bool(w)}
+    nx = next_of(sym, theses, forward, metrics, w.get("plans") or [], levels, stock, scan, today or date.today())
+    if nx:
+        out["next"] = nx
     return out if any(out[k] for k in ("what", "going", "one_line")) else None
 
 

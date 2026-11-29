@@ -16,13 +16,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +80,7 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
     val name = companyName(p?.n)
     val pager = rememberPagerState(initialPage = startTab.coerceIn(0, STOCK_TABS.lastIndex)) { STOCK_TABS.size }
     val scope = rememberCoroutineScope()
-    var narrativOpen by remember(sym) { mutableStateOf(false) }
+    var storyOpen by remember(sym) { mutableStateOf(false) }
     val tabs = STOCK_TABS.mapIndexed { i, t ->
         TabSpec(t, if (i in 1..LEVEL_SHORT.size && (p != null || det != null)) tierColor(det?.levels?.get(LEVELS[i - 1])?.t ?: p?.tier(i - 1) ?: 0) else null)
     }
@@ -96,6 +99,20 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
             st.toast = if (ok) "Saved as PDF" else "Could not save the PDF"
         }
     }
+    // owner, 29 Nov 2026: Export as CSV / JSON through the save dialog; the text is built when the option is tapped
+    var exportText by remember(sym) { mutableStateOf<String?>(null) }
+    fun saver(kind: String) = { uri: android.net.Uri? ->
+        val text = exportText
+        exportText = null
+        if (uri != null && text != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { writeText(ctx, text, uri) }
+            st.toast = if (ok) "Saved as $kind" else "Could not save the $kind"
+        }
+        Unit
+    }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv"), saver("CSV"))
+    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), saver("JSON"))
+    val exportName = exportFileName(sym, st.picks?.date)
     Column(Modifier.fillMaxSize().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
         .background(C.bg).pageBackground()) {
         TopBar(st, code, "Stock · $code · ${STOCK_TABS[pager.currentPage]}", subtitle = name.ifBlank { null },
@@ -113,7 +130,7 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
                     shareOpen = false
                     shareText(ctx, subject, shareSummaryText(sym, p, det, reviewState(st, sym), topTenRank(st, sym), st.picks?.date, Look.paper))
                 },
-                onStory = { shareOpen = false; story?.let { shareText(ctx, "$code's Narrativ", it) } },
+                onStory = { shareOpen = false; story?.let { shareText(ctx, "$code's story", it) } },
                 onImage = {
                     shareOpen = false
                     scope.launch {
@@ -132,11 +149,23 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
                         else { pdfShot = shot; runCatching { savePdf.launch("$fileName.pdf") }.onFailure { pdfShot = null; st.toast = "Could not save the PDF" } }
                     }
                 },
+                onCsv = {
+                    shareOpen = false
+                    exportText = shareCsv(sym, p, det, st.picks?.date)
+                    runCatching { saveCsv.launch("$exportName.csv") }.onFailure { exportText = null; st.toast = "Could not save the CSV" }
+                },
+                onJson = det?.let { d ->
+                    {
+                        shareOpen = false
+                        exportText = shareJson(sym, d, st.picks?.date, skToday().toString())
+                        runCatching { saveJson.launch("$exportName.json") }.onFailure { exportText = null; st.toast = "Could not save the JSON" }
+                    }
+                },
                 onDismiss = { shareOpen = false })
         }
         val narr = det?.narrativ
-        if (pager.currentPage == 0 && p != null) PriceBlock(p, if (narr != null) ({ narrativOpen = true }) else null)
-        if (narrativOpen && narr != null) NarrativStorySheet(code, narr) { narrativOpen = false }
+        if (pager.currentPage == 0 && p != null) PriceBlock(p, if (narr != null) ({ storyOpen = true }) else null)
+        if (storyOpen && narr != null) StorySheet(code, narr, onShare = { shareStoryText(sym, p, narr)?.let { shareText(ctx, "$code's story", it) } }) { storyOpen = false }
         TabStrip(tabs, pager.currentPage, { i -> scope.launch { pager.animateScrollToPage(i) } }, Modifier.padding(top = 8.dp, bottom = 6.dp))
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1) { page ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 110.dp),
@@ -166,9 +195,9 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
     }
 }
 
-/** Price, change today, industry and market cap (Summary tab only); the Narrativ pill on the right, under feedback and heart. */
+/** Price, change today, industry and market cap (Summary tab only); the Story pill on the right, under feedback and heart. */
 @Composable
-private fun PriceBlock(p: P, onNarrativ: (() -> Unit)? = null) {
+private fun PriceBlock(p: P, onStory: (() -> Unit)? = null) {
   Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f).padding(start = 16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -182,21 +211,21 @@ private fun PriceBlock(p: P, onNarrativ: (() -> Unit)? = null) {
         T(listOfNotNull(p.i, p.bt.takeIf { Look.paper }, p.mc?.let { "₹${fmt(it, 0)} cr" }).joinToString(" · "), 12.sp, C.dim, maxLines = 1,
             modifier = Modifier.rowMarquee())
     }
-    if (onNarrativ != null) {
+    if (onStory != null) {
         Spacer(Modifier.width(S.s))
-        NarrativButton(onNarrativ)
+        StoryButton(onStory)
     }
   }
 }
 
-/** Pill button that opens the Narrativ story sheet. */
+/** Pill button that opens the Story sheet (JSON field `narrativ`). */
 @Composable
-private fun NarrativButton(onClick: () -> Unit) {
+private fun StoryButton(onClick: () -> Unit) {
     Row(Modifier.height(34.dp).clip(CircleShape).background(C.teal.copy(alpha = 0.13f)).border(1.dp, C.teal, CircleShape)
         .clickable(onClick = onClick).padding(horizontal = S.m), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Rounded.AutoStories, null, tint = C.blue, modifier = Modifier.size(16.dp))
-        T("Narrativ", 13.sp, C.blue, FontWeight.SemiBold, maxLines = 1)
+        T("Story", 13.sp, C.blue, FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -210,44 +239,170 @@ internal fun narrDue(due: String?): String? {
     return "${NARR_MONTHS[m - 1]} $y"
 }
 
-/** The one-screen Narrativ sheet: compact rows split by thin lines, each a small heading with an icon and a short body. */
+/** The date a dated line adds, "Mar 2027", or null when there is none or the text already says it (sheet and share text). */
+internal fun narrDueFor(text: String, due: String?): String? = narrDue(due)?.takeIf { d -> !text.contains(d, ignoreCase = true) }
+
+/**
+ * The Story sheet (owner, 29 Nov 2026): the one line on top, then TODAY (what they do, how it's going)
+ * and NEXT (what's changing, why it matters, can we trust it, price, watch). Rows without data are hidden, and NEXT with
+ * them. Files without `next` (older data) show the old Plans to grow / What could go wrong rows under NEXT instead.
+ */
 @Composable
-private fun NarrativStorySheet(code: String, n: NarrativSheet, onDismiss: () -> Unit) {
+private fun StorySheet(code: String, n: NarrativSheet, onShare: () -> Unit, onDismiss: () -> Unit) {
     val name = code.removeSuffix(".NS").removeSuffix(".BO")
-    BottomSheet(onDismiss, "$name's Narrativ") {
-        var first = true
-        n.what?.takeIf { it.isNotBlank() }?.let { t -> NarrSep(first); first = false; NarrRow(Icons.Rounded.Storefront, "What they do", C.dim) { NarrBody(t) } }
-        n.money?.takeIf { it.isNotBlank() }?.let { t -> NarrSep(first); first = false; NarrRow(Icons.Rounded.CurrencyRupee, "How they make money", C.dim) { NarrBody(t) } }
-        n.going?.takeIf { it.text.isNotBlank() }?.let { g ->
-            val bad = g.tone == "bad"
-            NarrSep(first); first = false
-            NarrRow(if (bad) Icons.AutoMirrored.Rounded.TrendingDown else Icons.AutoMirrored.Rounded.TrendingUp, "How it's going",
-                if (bad) TierC.lightRed else TierC.lightGreen) { NarrBody(g.text) }
+    // owner, 29 Nov 2026: share the story from the sheet itself (the same text as "Share the story" in the share menu)
+    BottomSheet(onDismiss, "$name's story", titleExtra = {
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onShare), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Share, "Share the story", tint = C.blue, modifier = Modifier.size(22.dp))
         }
-        val plans = n.plans.filter { it.text.isNotBlank() }.take(2)
-        if (plans.isNotEmpty()) {
-            NarrSep(first); first = false
-            NarrRow(Icons.Rounded.RocketLaunch, "Plans to grow", TierC.lightGreen) {
-                plans.forEach { pl ->
-                    val due = narrDue(pl.due)?.takeIf { d -> !pl.text.contains(d, ignoreCase = true) }
-                    if (due == null) NarrBody(pl.text)
-                    else Text(buildAnnotatedString {
-                        append(pl.text)
-                        withStyle(SpanStyle(color = C.dim)) { append(" (by $due)") }
-                    }, color = C.white, fontSize = 14.sp, lineHeight = 20.sp)
-                }
+    }) {
+        n.oneLine?.takeIf { it.isNotBlank() }?.let { t ->
+            T(t, 15.sp, C.white, FontWeight.SemiBold, lineHeight = 21.sp, modifier = Modifier.padding(bottom = S.s))
+        }
+        StoryToday(n)
+        val nx = n.next
+        if (nx != null) StoryNext(nx) else StoryNextOld(n)
+    }
+}
+
+/** TODAY: what they do, how it's going. */
+@Composable
+private fun StoryToday(n: NarrativSheet) {
+    // owner, 29 Nov 2026: "How they make money" is no longer shown (the `money` field stays in the data for older versions)
+    val what = n.what?.takeIf { it.isNotBlank() }
+    val going = n.going?.takeIf { it.text.isNotBlank() }
+    if (what == null && going == null) return
+    NarrHeader("TODAY")
+    var first = true
+    what?.let { t -> NarrSep(first); first = false; NarrRow(Icons.Rounded.Storefront, "What they do", C.dim) { NarrBody(t) } }
+    going?.let { g ->
+        val bad = g.tone == "bad"
+        NarrSep(first)
+        NarrRow(if (bad) Icons.AutoMirrored.Rounded.TrendingDown else Icons.AutoMirrored.Rounded.TrendingUp, "How it's going",
+            if (bad) TierC.lightRed else TierC.lightGreen) { NarrBody(g.text) }
+    }
+}
+
+/** NEXT from the pipeline's `next` block. */
+@Composable
+private fun StoryNext(nx: NarrativNext) {
+    val ctx = LocalContext.current
+    val changing = nx.changing.filter { it.text.isNotBlank() }.take(4)
+    val why = nx.why?.takeIf { it.text.isNotBlank() }
+    val trust = nx.trust?.takeIf { it.text.isNotBlank() }
+    val price = nx.price?.takeIf { it.isNotBlank() }
+    val watch = nx.watch?.takeIf { !it.next.isNullOrBlank() || !it.breaks.isNullOrBlank() }
+    val red = nx.watchRed.filter { it.text.isNotBlank() }.take(2)
+    if (changing.isEmpty() && why == null && trust == null && price == null && watch == null && red.isEmpty()) return
+    NarrHeader("NEXT")
+    var first = true
+    if (changing.isNotEmpty()) {
+        NarrSep(first); first = false
+        NarrRow(Icons.Rounded.RocketLaunch, "What's changing", TierC.lightGreen) { changing.forEach { NarrDated(it.text, it.due) } }
+    }
+    why?.let { w ->
+        NarrSep(first); first = false
+        NarrRow(Icons.Rounded.Lightbulb, "Why it matters", TierC.yellow) { NarrBody(w.text); NarrQuote(ctx, w) }
+    }
+    trust?.let { t ->
+        NarrSep(first); first = false
+        NarrRow(Icons.Rounded.VerifiedUser, "Can we trust it", C.dim) { NarrBody(t.text); NarrQuote(ctx, t) }
+    }
+    price?.let { pr ->
+        NarrSep(first); first = false
+        val col = nx.priceTier?.let { tierColor(it) } ?: C.dim
+        NarrRow(Icons.Rounded.Sell, "Price", col) { NarrPrice(pr, nx.priceTier) }
+    }
+    if (watch != null || red.isNotEmpty()) {
+        NarrSep(first)
+        NarrRow(Icons.Rounded.Visibility, "Watch", if (red.isNotEmpty()) TierC.lightRed else C.dim) {
+            red.forEach { r -> NarrRed(ctx, r) }
+            watch?.next?.takeIf { it.isNotBlank() }?.let { NarrDated("Next check: $it", watch.due) }
+            watch?.breaks?.takeIf { it.isNotBlank() }?.let { b ->
+                val t = "The story breaks if: $b"
+                Text(buildAnnotatedString {
+                    append(t)
+                    narrDueFor(t, watch.breaksDue)?.let { withStyle(SpanStyle(color = C.dim)) { append(" (checked by $it)") } }
+                }, color = TierC.lightRed, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
-        val risks = n.risks.filter { it.isNotBlank() }.take(2)
-        if (risks.isNotEmpty()) {
-            NarrSep(first); first = false
-            NarrRow(Icons.Rounded.WarningAmber, "What could go wrong", TierC.lightRed) { risks.forEach { NarrBody(it) } }
-        }
-        n.oneLine?.takeIf { it.isNotBlank() }?.let { t ->
-            NarrSep(first); first = false
-            NarrRow(Icons.Rounded.Lightbulb, "In one line", TierC.yellow) { T(t, 15.sp, C.white, FontWeight.SemiBold, lineHeight = 20.sp) }
-        }
     }
+}
+
+/** NEXT for files without `next`: the old Plans to grow / What could go wrong rows, so nothing is lost. */
+@Composable
+private fun StoryNextOld(n: NarrativSheet) {
+    val plans = n.plans.filter { it.text.isNotBlank() }.take(2)
+    val risks = n.risks.filter { it.isNotBlank() }.take(2)
+    if (plans.isEmpty() && risks.isEmpty()) return
+    NarrHeader("NEXT")
+    if (plans.isNotEmpty()) NarrRow(Icons.Rounded.RocketLaunch, "Plans to grow", TierC.lightGreen) { plans.forEach { NarrDated(it.text, it.due) } }
+    if (risks.isNotEmpty()) {
+        NarrSep(plans.isEmpty())
+        NarrRow(Icons.Rounded.WarningAmber, "What could go wrong", TierC.lightRed) { risks.forEach { NarrBody(it) } }
+    }
+}
+
+/** A red exchange filing at the top of Watch: its date and plain text in red, the whole line opening the filing. */
+@Composable
+private fun NarrRed(ctx: android.content.Context, r: NarrativRed) =
+    NarrLink(ctx, (r.date?.let { skDay(it, true) + ": " } ?: "") + r.text, r.url, TierC.lightRed, 14.sp, 20.sp)
+
+/**
+ * A line that opens [url] when tapped anywhere on it (owner, 29 Nov 2026): ripple on the whole line, at least 48dp tall,
+ * and a small ↗ in the accent colour at its end as the only marker. Without a link it is plain text.
+ */
+@Composable
+private fun NarrLink(ctx: android.content.Context, text: String, url: String?, color: Color, size: TextUnit, lineHeight: TextUnit) {
+    val link = url?.takeIf { it.startsWith("http") }
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (link != null) Modifier.clip(rr(6.dp)).clickable { openUrl(ctx, link) } else Modifier),
+        contentAlignment = Alignment.CenterStart) {
+        Text(buildAnnotatedString {
+            append(text)
+            if (link != null) withStyle(SpanStyle(color = C.blue, fontWeight = FontWeight.SemiBold)) { append(" ↗") }
+        }, color = color, fontSize = size, lineHeight = lineHeight, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+/**
+ * Price: the valuation tier's name in bold in the valuation level's colour, on a light tint of it (a chip), then the
+ * multiple in normal ink: "[Deep value] · P/E 22.8×". Without a tier number the line is plain text.
+ */
+@Composable
+private fun NarrPrice(text: String, tier: Int?) {
+    val name = text.substringBefore(" · ")
+    val rest = text.substringAfter(" · ", "")
+    if (tier == null || rest.isEmpty()) { NarrBody(text); return }
+    val col = tierColor(tier)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        T(name, 14.sp, col, FontWeight.Bold, Modifier.clip(rr(6.dp)).background(col.copy(alpha = 0.15f)).padding(horizontal = 6.dp, vertical = 1.dp),
+            maxLines = 1)
+        T(" · $rest", 14.sp, C.white, maxLines = 1)
+    }
+}
+
+/** Small section header (TODAY / NEXT). */
+@Composable
+private fun NarrHeader(text: String) =
+    T(text, 11.sp, C.dim, FontWeight.Bold, modifier = Modifier.padding(top = S.s, bottom = 2.dp), maxLines = 1)
+
+/** A line with its date in grey: "<text> (by Mar 2027)". */
+@Composable
+private fun NarrDated(text: String, due: String?) {
+    val d = narrDueFor(text, due)
+    if (d == null) NarrBody(text)
+    else Text(buildAnnotatedString {
+        append(text)
+        withStyle(SpanStyle(color = C.dim)) { append(" (by $d)") }
+    }, color = C.white, fontSize = 14.sp, lineHeight = 20.sp)
+}
+
+/** The verbatim quote under a Next line, the whole line opening its source, when it has both. */
+@Composable
+private fun NarrQuote(ctx: android.content.Context, q: NarrativQuoted) {
+    val quote = q.quote?.takeIf { it.isNotBlank() } ?: return
+    val src = q.source?.takeIf { it.isNotBlank() } ?: return
+    NarrLink(ctx, "“" + (if (quote.length > 140) quote.take(140) + "…" else quote) + "”", src, C.dim, 12.sp, 16.sp)
 }
 
 @Composable
