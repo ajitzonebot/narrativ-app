@@ -1,8 +1,15 @@
 name: tests
 
-# Lint (ruff: undefined names, unused imports), unit tests (pytest; HTTP replayed from tests/cassettes with vcrpy, no network) and a type check
-# against a baseline (basedpyright; not in daily.yml: a type error never stops the daily data run).
+# Every check, then a quality report in plain words (scripts/quality_report.py): ruff and dead code, pytest (HTTP replayed
+# from tests/cassettes, no network), a type check against a baseline (basedpyright), the data contract with the app, the
+# golden-set reading accuracy, library holes (pip-audit), secrets (gitleaks) and stale public workflows. The report goes
+# to the run page and to one GitHub issue labelled "quality" (owner notified when the colour changes or an area gets worse).
+# Runs after every mirror (that is, after every merge, and nightly) in the public repo, where push events never happen
+# (29 Nov 2026: this workflow had only been run by hand since 25 Nov). Not in daily.yml: these checks never stop the data run.
 on:
+  workflow_run:
+    workflows: ["mirror"]
+    types: [completed]
   push:
     paths: ["**.py", "tests/**", "schemas/**", "requirements*.txt", ".github/workflows/tests.yml", "ruff.toml", "pyrightconfig.json", ".basedpyright/**", ".gitleaks.toml"]
   pull_request:
@@ -11,34 +18,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tests
+  cancel-in-progress: true
+
 jobs:
   test:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50   # the report lists the commits since the last check
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt -r requirements-dev.txt
-      - run: ruff check .
-      - run: pytest -q
-      - name: Type check (basedpyright, MIT; only errors not in .basedpyright/baseline.json fail)
-        run: pip install basedpyright && basedpyright
-      - name: Dependency vulnerabilities (pip-audit, PyPA)
-        run: pip install pip-audit && pip-audit -r requirements.txt -r requirements-dev.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt basedpyright pip-audit
       # The release binary, not gitleaks/gitleaks-action: the action scans the pushed commit range and needs a full-history
       # checkout (fetch-depth: 0), which is GBs of data commits here. This scans the checked-out tree; history: run
       # "gitleaks git . --redact" locally. Allowlist for proven false positives: .gitleaks.toml. --redact: no secret in logs.
-      - name: Secret scan (gitleaks 8.30.0, MIT)
+      - name: Secret scanner (gitleaks 8.30.0, MIT)
         run: |
           v=8.30.0
           curl -sSfL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
           echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
-          /tmp/gitleaks dir . --redact --no-banner --exit-code 1
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - run: node --test worker/scheduler.test.mjs   # the Worker's job table and watchdog
+      - name: Quality report (every check; red fails the run)
+        if: success() || failure()   # not after a cancel (a newer run replaces this one)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_REPO: ajitzonebot/Narrativ
+          GITLEAKS: /tmp/gitleaks
+        run: python scripts/quality_report.py --issue

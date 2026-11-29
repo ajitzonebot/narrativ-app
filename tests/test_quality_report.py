@@ -1,0 +1,59 @@
+"""scripts/quality_report.py: colours, comparison with the previous report, and the issue body round trip."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import quality_report as Q  # noqa: E402
+
+
+def test_overall_is_the_worst_area_and_worse_is_detected():
+    a = [Q.area("Tests", "green", "ok"), Q.area("Data", "amber", "watch")]
+    assert Q.overall(a) == "amber" and Q.overall([]) == "grey"
+    prev = {"areas": [{"name": "Tests", "colour": "green"}, {"name": "Data", "colour": "green"}]}
+    assert Q.worse(prev, a) == ["Data"]
+    assert Q.worse({}, a) == []
+
+
+def test_previous_state_rides_in_the_issue_body():
+    a = [Q.area("Tests", "red", "2 fail", details=["FAILED tests/x.py::t"])]
+    md = Q.markdown(a, "abc123", {}, ["abc123 a change"])
+    assert "🔴" in md and "Something is broken" in md and "FAILED tests/x.py::t" in md and "a change" in md
+    body = md + '\n\n<!-- quality: {"head": "abc123", "overall": "red", "areas": []} -->'
+    assert Q.prev_of(body) == {"head": "abc123", "overall": "red", "areas": []}
+    assert Q.prev_of("no marker") == {}
+
+
+def test_first_json_ignores_a_trailing_status_line():
+    assert Q.first_json('noise {"a": 1}\nNo known vulnerabilities found') == {"a": 1}
+
+
+def test_a_failed_issue_lookup_never_opens_a_duplicate(monkeypatch):
+    calls = []
+
+    class R:
+        status_code, ok = 502, False
+
+        def json(self):
+            return []
+
+    class S:
+        def get(self, *a, **k):
+            return R()
+
+        def post(self, *a, **k):
+            calls.append("post")
+            return R()
+    import requests
+    monkeypatch.setattr(requests, "Session", S)
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("ISSUE_REPO", "o/r")
+    assert "lookup failed" in Q.sync_issue("md", {}, {}, [])
+    assert calls == []
+
+
+def test_tests_that_could_not_run_are_red_not_one_failure(monkeypatch):
+    monkeypatch.setattr(Q, "sh", lambda *a, **k: (2, "ImportError while loading conftest"))
+    a = Q.tests()
+    assert a["colour"] == "red" and "could not run" in a["line"]
+    monkeypatch.setattr(Q, "sh", lambda *a, **k: (127, "ruff: not found"))
+    assert Q.slips()["colour"] == "grey"
