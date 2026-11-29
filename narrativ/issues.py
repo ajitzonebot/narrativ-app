@@ -61,7 +61,7 @@ def log_scale(reg: dict, scale: dict, today) -> None:
             reg[i] = r
     for i, r in reg.items():
         if r.get("kind") in ("scale", "owners") and r.get("symbol") in scale and i not in seen and r.get("status") in ("open", "corrected"):
-            r.update({"status": "fixed", "fixed_on": str(today)})
+            r.update({"status": "fixed", "fixed_on": str(today), "corrected_on": r.get("corrected_on") or str(today)})  # the app reads corrected_on
 
 
 def update(theses: dict, mx: dict, val, today, corrected: dict | None = None, scale: dict | None = None) -> dict:
@@ -102,7 +102,7 @@ def update(theses: dict, mx: dict, val, today, corrected: dict | None = None, sc
             if fv is None:
                 continue
         if cur is not None and (abs(cur - fv) <= 0.05 * max(abs(fv), 1e-9)):
-            r.update({"status": "fixed", "fixed_on": str(today), "now": cur})
+            r.update({"status": "fixed", "fixed_on": str(today), "corrected_on": r.get("corrected_on") or str(today), "now": cur})
         elif cur is not None:
             r["now"] = cur
     opn = [r for r in reg.values() if r.get("status") == "open"]

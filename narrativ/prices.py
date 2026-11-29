@@ -28,6 +28,7 @@ def download(symbols: list[str], period: str = "2y", chunk: int = 80, min_rows: 
             try:
                 df = data[s] if isinstance(data.columns, pd.MultiIndex) else data
                 df = df.dropna(subset=["Close"])
+                df = df.iloc[prelisting_cut(df):]  # Yahoo's untraded padding before a symbol's first day on the exchange
                 if len(df) >= min_rows:  # recent listings kept (16 Nov: 82 stocks under 61 days had no price at all); technicals still need 210
                     out[s] = df[["Open", "High", "Low", "Close", "Volume"]].copy()
             except KeyError:
@@ -61,8 +62,10 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
 
     Each run re-reads the last WINDOW_DAYS of NSE / BSE / index files (cached; normally only today's are downloaded)
     and writes one bar per stock per day. Before writing a day, the stored previous close is compared with the
-    exchange's PREV_CLOSE, which NSE and BSE adjust for splits, bonus and rights: a gap beyond TOL re-bases the stored
-    history by that ratio (prices x ratio, volume / ratio). Nothing is re-downloaded for corporate actions.
+    exchange's PREV_CLOSE, which NSE adjusts for splits, bonus and rights: a gap beyond TOL re-bases the stored
+    history by that ratio (prices x ratio, volume / ratio). Nothing is re-downloaded for corporate actions. BSE's file does not
+    adjust it (A1L, bonus 3:1 ex 31 Dec 2025: PrvsClsgPric 1932.90, close 507.40; VGL, Rs 5 -> Rs 2 ex 27 Nov 2026: 52.62 -> 21.12)
+    and NSE's does not for a demerger (VEDL 30 Apr 2026: 773.60 -> 271.55): .BO splits and bonus issues come from repair_splits().
     Yahoo is used only for symbols with no stored history (new to the universe) or a gap longer than the window;
     symbols Yahoo has nothing for are retried weekly. Ordinary dividends are not adjusted (as on the exchanges)."""
     from .bhav import bse as bse_day, index as idx_day, nse as nse_day
@@ -186,6 +189,11 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
                 seeded.append(sym)
             else:
                 miss[sym] = today.isoformat()
+    prelisted = cut_prelisting(store)  # Yahoo's untraded padding before a symbol's first day on the exchange (29 Nov 2026)
+    LAST_SPLITS["prelisting"] = prelisted
+    if prelisted:
+        print(f"[prices] Yahoo's untraded bars before the first day on the exchange dropped: "
+              f"{', '.join(f'{a} (from {b})' for a, b in prelisted[:20])}")
     try:  # splits and bonus issues the previous-close check missed (feedback #281): from NSE's and BSE's corporate actions lists
         from . import corpfil as _cf
         st_cf = _cf._load()
@@ -262,49 +270,68 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
                 skip("outside the price history")
                 continue
             c0, c1 = float(before["Close"].iloc[-1]), float(after["Close"].iloc[0])
-            if c1 <= 0 or abs((c0 / c1) / k - 1) > SPLIT_TOL:
-                t = _seam(df, t, k, sym)
-                if t is None:
-                    skip("already adjusted")
-                    continue
+            hit = (t, k) if c1 > 0 and abs((c0 / c1) / k - 1) <= SPLIT_TOL else _seam(df, t, k, sym)
+            if hit is None:
+                skip("already adjusted")
+                continue
             df = df.astype("float64")
-            m = df.index < t
-            df.loc[m, cols4] = df.loc[m, cols4] / k
-            df.loc[m, "Volume"] = df.loc[m, "Volume"] * k
+            for _ in range(8):  # Yahoo's year-chunk seams come in series (SILVERTUC.NS: 2023, 2024 and 2026); see _seam
+                d, r = hit
+                m = df.index < d
+                df.loc[m, cols4] = df.loc[m, cols4] / r
+                df.loc[m, "Volume"] = df.loc[m, "Volume"] * r
+                hit = _seam(df, t, k, sym, before=d)
+                if hit is None:
+                    break
             store[sym] = df
             applied.add(key)
             out.append([sym, ex, round(k, 4)])
     return out
 
 
-def _seam(df: pd.DataFrame, ex: pd.Timestamp, k: float, sym: str = "") -> pd.Timestamp | None:
+def _seam(df: pd.DataFrame, ex, k: float, sym: str = "", before=None) -> tuple | None:
     """The unadjusted jump can sit before the ex-date, where the exchange-file window of the run that saw the action began: the
     bars in that window were re-based, the older history was not. BANSALWIRE.NS (29 Nov 2026; NSE ex-date 16 Oct 2026, Rs 5 to
     Re 1): the stored closes fell 323.05 -> 65.14 on 5 -> 6 Oct and 63.12 -> 61.65 on the ex-date, so the check on the ex-date
     passed it as adjusted (eod2_data's adjusted closes match the stored ones from 6 Oct). Looks for the jump on bars from
-    WINDOW_DAYS before the ex-date to it, newest first; returns the first bar after the jump.
+    WINDOW_DAYS before the ex-date to it, newest first (only bars before `before` when given); returns (first bar after the
+    jump, ratio to divide the bars before it by): k for a fall, 1/k for a rise of the same size.
+    Yahoo seeds also adjust a split only within calendar-year chunks of their history (29 Nov 2026, each level in eod2_data):
+    TRENT.NS bonus 1:2 ex 4 Jun 2026 fell x1.49 on 31 Dec 2025 -> 1 Jan 2026, CGCL.NS (x4, ex 5 Mar 2024) and GPIL.NS (x5, ex
+    4 Oct 2024) on 29 Dec 2023 -> 1 Jan 2024, REDTAPE.NS (x4), SHARDAMOTR.NS (x2) and SIGMA.NS (x10, all ex 2025) on 31 Dec
+    2024 -> 1 Jan 2025; SILVERTUC.NS (x10, ex 6 Mar 2026) has its 2023 chunk adjusted and 2022, 2024-25 not (x9.8 on 2 Jan 2023,
+    x0.099 on 1 Jan 2024, x9.9 on 1 Jan 2026); A1L.BO (split 10:1 ex 8 Jan 2026) has 1-6 Jan 2026 unadjusted between a rise of
+    x0.105 on 1 Jan and a fall of x10.5 on 7 Jan (BSE file: 434.05 on 7 Jan, 41.25 on 8 Jan). So a matching move outside SEAM_BAND
+    on the first bar of a calendar year is taken at any distance, as is a rise of 1/k, which repair_splits() meets after taking
+    the fall above it (the bars between were the unadjusted ones). Called again below each repaired jump until none is left.
     Further back a matching one-day move is NOT repaired by itself: a real crash of 25-40% in five years matches a bonus 1:2 as
     well as an unadjusted seam does. Such a move outside SEAM_BAND is listed in SPLIT_CANDIDATES (health report) to be checked
-    (e.g. scripts/split_crosscheck.py against eod2_data); only a move listed in VERIFIED_SEAMS for that stock is repaired."""
-    c = df["Close"]
+    (e.g. scripts/split_crosscheck.py against eod2_data), and nothing older is repaired for that action (it would leave the
+    listed move in place at a new level); only a move listed in VERIFIED_SEAMS for that stock is repaired."""
+    c, ix = df["Close"], pd.DatetimeIndex(df.index)
     lo = ex - pd.Timedelta(days=WINDOW_DAYS + 1)
-    ok = {pd.Timestamp(d) for d, r in VERIFIED_SEAMS.get(sym, []) if abs(r / k - 1) <= SPLIT_TOL}
+    targets = [k, 1 / k]
     for i in range(len(c) - 1, 0, -1):
-        d = c.index[i]
-        if d > ex or c.iloc[i] <= 0:
+        d = ix[i]
+        if d > ex or (before is not None and d >= before) or c.iloc[i] <= 0:
             continue
         r = float(c.iloc[i - 1]) / float(c.iloc[i])
-        if abs(r / k - 1) > SPLIT_TOL:
+        x = next((x for x in targets if abs(r / x - 1) <= SPLIT_TOL), None)
+        if x is None:
             continue
-        if d >= lo or d in ok:
-            return d
-        if not SEAM_BAND[0] <= r <= SEAM_BAND[1]:
+        wide = not SEAM_BAND[0] <= r <= SEAM_BAND[1]
+        ok = any(pd.Timestamp(v) == d and abs(q / x - 1) <= SPLIT_TOL for v, q in VERIFIED_SEAMS.get(sym, []))
+        if d >= lo or ok or (wide and ix[i - 1].year != d.year):
+            return d, x
+        if wide:
             SPLIT_CANDIDATES.append(f"{sym} {d.date()} x{round(r, 2)} (ex {ex.date()})")
+            return None
     return None
 
 
 # One-day falls before the exchange window, checked by hand against eod2_data's adjusted closes and the exchange's corporate
 # actions (29 Nov 2026): {symbol: [(first bar after the fall, ratio)]}. Applied only while the fall is still in the history.
+# Both below are also Yahoo year-chunk seams, which _seam() now takes by itself; kept as the record of the check.
 VERIFIED_SEAMS = {
     "TRENT.NS": [("2026-01-01", 1.5)],       # bonus 1:2, NSE ex 4 Jun 2026; stored 4272.69 -> 2860.71 on 31 Dec -> 1 Jan, eod2 level
     "SILVERTUC.NS": [("2026-01-01", 10.0)],  # bonus 1:1 + Rs 10 to Rs 2 split, NSE ex 6 Mar 2026; 1094.73 -> 110.30, eod2 level
@@ -332,6 +359,47 @@ def cut_relisted(store: dict, relists: dict) -> list:
             df = df[df.index >= traded.index[0]]
             store[sym] = df
             out.append([sym, ex, traded.index[0].date().isoformat()])
+    return out
+
+
+LISTING_GAP_DAYS = 60  # calendar days with no Yahoo row at all: the symbol was not trading on that exchange
+
+
+def prelisting_cut(df: pd.DataFrame) -> int:
+    """Position of the first bar to keep: Yahoo pads a symbol's .NS series before its first day on NSE with untraded bars
+    (volume 0, open = high = low = close) at some old price. 29 Nov 2026, BSE-listed companies that started trading on NSE
+    (eod2_data's series begins on that day): RAJPALAYAM.NS 314.26 x3 then 794.01 on 20 Apr 2026, also BATLIBOI, SICAGEN (20 Apr),
+    SAYAJIHOTL (22 Apr), KSE 640.04 -> 187.06, LANCER 149.70 -> 11.07, VTMLTD (17 Aug), LAKSHMIMIL 2401.98 -> 7991.46 (18 Aug);
+    EVONILE, GOODYEAR, GRAUWEIL, KOVAI, ARIHANT (20 Apr) keep rows of 2021-23 before a gap of 2-4 years with no row, padded the
+    same way. The padding is dropped (with all bars before it) when it starts the series (no trade, no price), or when it spans a
+    gap of more than LISTING_GAP_DAYS with no row and the first traded close is outside SEAM_BAND of it: FORCEMOT.NS has the
+    same padding and a 63-day gap from 26 Oct 2023 (a hole in Yahoo's data, not a listing) but resumes within the band, and keeps
+    its history. A bar of the padding kind inside a traded history (a suspension, a quiet day) stays."""
+    if df is None or len(df) < 2 or "Volume" not in df:
+        return 0
+    v = df["Volume"].fillna(0).to_numpy(dtype="float64")
+    c = df["Close"].to_numpy(dtype="float64")
+    flat = (v <= 0) & (abs(df["Open"].to_numpy(dtype="float64") - c) <= 1e-6 * abs(c)) \
+        & (abs(df["High"].to_numpy(dtype="float64") - c) <= 1e-6 * abs(c)) & (abs(df["Low"].to_numpy(dtype="float64") - c) <= 1e-6 * abs(c))
+    days = pd.Series(df.index).diff().dt.days.fillna(0).to_numpy()  # days[i]: calendar days from row i-1 to row i
+    keep, prev = 0, -1
+    for i in [int(x) for x in (v > 0).nonzero()[0]]:
+        if i - prev > 1 and flat[prev + 1:i].all() and (prev < 0 or (days[prev + 1:i + 1].max() > LISTING_GAP_DAYS and c[i] > 0
+                                                                       and not SEAM_BAND[0] <= c[i - 1] / c[i] <= SEAM_BAND[1])):
+            keep = i
+        prev = i
+    return keep
+
+
+def cut_prelisting(store: dict, syms=None) -> list:
+    """prelisting_cut() applied to the stored histories (the Yahoo seeds already kept). Returns [[symbol, first kept date]]."""
+    out = []
+    for sym in list(syms if syms is not None else store):
+        df = store.get(sym)
+        if df is None or not (i := prelisting_cut(df)):
+            continue
+        store[sym] = df.iloc[i:]
+        out.append([sym, df.index[i].date().isoformat()])
     return out
 
 

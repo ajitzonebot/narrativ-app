@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 SCORES = ROOT / "data/replay/scores.csv.gz"
 OUT_JSON = ROOT / "data/replay/factor_report.json"
 OUT_MD = ROOT / "data/replay/factor_report.md"
@@ -48,8 +49,9 @@ def log(*a):
 
 
 # ---- build ------------------------------------------------------------------------------------------------------------
-def build(ohlc: Path, first: str, workers: int) -> None:
-    sys.path.insert(0, str(ROOT))
+def replay_months(ohlc: Path, first: str, workers: int | None) -> list[dict]:
+    """narrativ/replay.py `_score` at every month end from `first` to the last month that is over, on the Yahoo OHLC cache
+    (also used by scripts/portfolio_sim.py)."""
     from multiprocessing import Pool
 
     from narrativ import config
@@ -78,6 +80,14 @@ def build(ohlc: Path, first: str, workers: int) -> None:
     t0 = time.time()
     with Pool(workers) as pool:
         res = pool.map(RP._score, dates)
+    log(f"[build] replayed in {(time.time() - t0) / 60:.1f} min")
+    return res
+
+
+def build(ohlc: Path, first: str, workers: int | None) -> None:
+    from narrativ import replay as RP
+    t0 = time.time()
+    res = replay_months(ohlc, first, workers)
     df = pd.DataFrame(RP.scores_table(res))
     SCORES.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(SCORES, index=False)

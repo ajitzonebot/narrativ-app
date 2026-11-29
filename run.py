@@ -252,6 +252,7 @@ def main(limit: int | None) -> None:
              skipped=", ".join(f"{k} {v}" for k, v in (prices.LAST_SPLITS.get("skipped") or {}).items()) or None,
              to_check=", ".join((prices.LAST_SPLITS.get("candidates") or [])[:10]) or None,
              relisted=", ".join(f"{a} from {c}" for a, _b, c in (prices.LAST_SPLITS.get("relisted") or [])[:10]) or None,
+             prelisting=", ".join(f"{a} from {b}" for a, b in (prices.LAST_SPLITS.get("prelisting") or [])[:10]) or None,
              error=prices.LAST_SPLITS.get("error"))  # scalars only: the app reads each source as {key: JsonPrimitive}
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)

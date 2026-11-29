@@ -50,6 +50,26 @@ class DecodeTest {
         if (f.exists()) json.decodeFromString<RotationFile>(f.readText())
     }
 
+    /** Every other file the app reads decodes with its model (Repo swallows a decode error: the screen would just be empty). */
+    @Test fun otherFiles() {
+        fun txt(path: String) = File(docs, path).takeIf { it.exists() }?.readText()
+        txt("data_issues.json")?.let { json.decodeFromString<IssuesFile>(it); json.decodeFromString<IssuesU>(it) }
+        txt("schedule.json")?.let { assertTrue("schedule jobs", json.decodeFromString<Schedule>(it).jobs.isNotEmpty()) }
+        txt("runs.json")?.let { assertTrue("runs", json.decodeFromString<List<RunRec>>(it).isNotEmpty()) }
+        txt("replay.json")?.let { assertTrue("replay current rules", "current rules" in json.decodeFromString<ReplayFile>(it).variants) }
+        txt("ipo_today.json")?.let { json.decodeFromString<IpoToday>(it) }
+        txt("research.json")?.let { assertTrue("research", json.decodeFromString<Map<String, Research>>(it).isNotEmpty()) }
+        txt("memory.json")?.let { assertTrue("memory", json.decodeFromString<MemoryFile>(it).stocks.isNotEmpty()) }
+        txt("holidays.json")?.let { assertTrue("holidays", json.decodeFromString<Holidays>(it).tradingHolidays.isNotEmpty()) }
+        txt("extra_prices.json")?.let { assertTrue("Nifty 50", json.decodeFromString<ExtraPrices>(it).prices["NIFTY 50"]?.firstOrNull() != null) }
+        txt("industry_reasons.json")?.let { json.decodeFromString<IndReasonsFile>(it) }
+        txt("industry_packs.json")?.let { json.decodeFromString<IndPacksFile>(it) }
+        var n = 0
+        File(docs, "charts").listFiles()?.filter { it.extension == "json" }?.forEach { assertTrue(it.name, json.decodeFromString<Chart>(it.readText()).c.isNotEmpty()); n++ }
+        File(docs, "stocks").listFiles()?.filter { it.extension == "json" }?.forEach { assertTrue(it.name, json.decodeFromString<StockHistory>(it.readText()).symbol.isNotEmpty()); n++ }
+        println("charts and stocks decoded $n")
+    }
+
     /**
      * Silent defaults (see scripts/check_contract.py): a non-nullable field with a default decodes as that
      * default (0, "", false, empty) when its key is missing or null, so a key the pipeline renames or drops is not an error.
@@ -66,8 +86,23 @@ class DecodeTest {
         scan("queue.json", serializer<QueueFile>().descriptor)
         scan("feed.json", serializer<QueueFile>().descriptor)
         File(docs, "fin").listFiles()?.filter { it.extension == "json" }?.forEach { p.walk(serializer<Detail>().descriptor, json.parseToJsonElement(it.readText())) }
+        // the rest of the files the app reads (schemas/*.schema.json covers each of them)
+        scan("data_issues.json", serializer<IssuesFile>().descriptor)
+        scan("schedule.json", serializer<Schedule>().descriptor)
+        scan("runs.json", serializer<List<RunRec>>().descriptor)
+        scan("replay.json", serializer<ReplayFile>().descriptor)
+        scan("ipo_today.json", serializer<IpoToday>().descriptor)
+        scan("research.json", serializer<Map<String, Research>>().descriptor)
+        scan("rotation.json", serializer<RotationFile>().descriptor)
+        scan("memory.json", serializer<MemoryFile>().descriptor)
+        scan("holidays.json", serializer<Holidays>().descriptor)
+        scan("extra_prices.json", serializer<ExtraPrices>().descriptor)
+        scan("industry_reasons.json", serializer<IndReasonsFile>().descriptor)
+        scan("industry_packs.json", serializer<IndPacksFile>().descriptor)
+        for (dir in listOf("charts" to serializer<Chart>().descriptor, "stocks" to serializer<StockHistory>().descriptor))
+            File(docs, dir.first).listFiles()?.filter { it.extension == "json" }?.forEach { p.walk(dir.second, json.parseToJsonElement(it.readText())) }
         if (p.seen.isEmpty()) return
-        val silent = p.silent() - SOMETIMES_ABSENT
+        val silent = p.silent() - SOMETIMES_ABSENT - NOT_IN_FILES
         println("silent-default fields carried by no object today: ${p.silent().sorted()}")
         assertTrue("fields that would always decode as their default (renamed or dropped by the pipeline?): $silent", silent.isEmpty())
     }
@@ -75,6 +110,10 @@ class DecodeTest {
     private companion object {
         /** narrativ/requeue.py: requested only on an owner-requested review; overdue / targets only on items with such entries. */
         val SOMETIMES_ABSENT = setOf("QItem.requested", "QItem.overdue", "QItem.targets")
+        /** Declared by a model but in no file by design, and shown by no screen from the file: IpoOpen.key_risk / missing / rating
+         *  (IPO rules v1, not written since rules v2 of 2026-11-23); IpoOpen.upcoming (the app sets it on IPOs that are not open
+         *  yet, HomeScreen / DiscoveryScreens); Chart.ohlc (narrativ/ writes no ohlc). */
+        val NOT_IN_FILES = setOf("IpoOpen.key_risk", "IpoOpen.missing", "IpoOpen.rating", "IpoOpen.upcoming", "Chart.ohlc")
     }
 }
 

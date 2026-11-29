@@ -1,0 +1,58 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Golden set for forward-statement extraction (scripts/eval_extraction.py)",
+ "type": "object",
+ "required": ["built", "how", "limits", "documents"],
+ "properties": {
+  "built": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+  "how": {"type": "string", "minLength": 1},
+  "limits": {"type": "string", "minLength": 1},
+  "skipped": {"type": "object", "additionalProperties": {"type": "integer"}},
+  "documents": {
+   "type": "array",
+   "minItems": 30,
+   "maxItems": 50,
+   "items": {
+    "type": "object",
+    "required": ["url", "symbol", "kind", "date", "text", "items"],
+    "properties": {
+     "url": {"type": "string", "pattern": "^https?://"},
+     "symbol": {"type": "string", "pattern": "\\.(NS|BO)$"},
+     "kind": {"enum": ["transcript", "presentation"]},
+     "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+     "text": {
+      "type": "object",
+      "required": ["file", "sha256", "chars", "via"],
+      "properties": {
+       "file": {"type": "string", "pattern": "^[0-9a-f]{40}\\.txt\\.gz$"},
+       "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+       "chars": {"type": "integer", "minimum": 500},
+       "via": {"enum": ["pypdf", "docling", "pypdf+docling"]}
+      }
+     },
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+       "type": "object",
+       "required": ["type", "kind", "quote", "due"],
+       "properties": {
+        "type": {"enum": ["driver", "promise"]},
+        "kind": {"type": "string", "minLength": 1},
+        "quote": {"type": "string", "minLength": 12},
+        "due": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "due_basis": {"type": ["string", "null"]},
+        "text": {"type": ["string", "null"]},
+        "said_on": {"type": ["string", "null"]},
+        "value": {"type": ["number", "null"]},
+        "unit": {"type": ["string", "null"]},
+        "target": {"type": "object"},
+        "id": {"type": "string"}
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

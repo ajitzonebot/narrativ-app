@@ -1,0 +1,16 @@
+{
+ "date": "2026-11-29",
+ "tolerance_points": 5,
+ "sources": {
+  "reader:lite": {
+   "recall_pct": 81.8,
+   "docs_scored": 44,
+   "items": 165
+  },
+  "reader:best": {
+   "recall_pct": 83.0,
+   "docs_scored": 44,
+   "items": 165
+  }
+ }
+}

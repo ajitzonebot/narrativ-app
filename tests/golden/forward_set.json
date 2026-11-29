@@ -1,0 +1,3002 @@
+{
+ "built": "2026-11-29",
+ "how": "Documents (transcripts, presentations) on which Claude's research has 2+ drivers or promises that narrativ/verify.py passed with a quote, a source url and a due date the quote states (docs/data/research.json, due_verified). One document per stock; documents a langextract run read first, then documents the reader's Flash-Lite lane read: up to 10 presentations, then transcripts, most items first (ties in sha1(url) order). Each item's quote was re-checked with verify.quoted_in on the committed text. Built by scripts/eval_extraction.py --build.",
+ "limits": "Claude's items are a reference, not a complete list of the document's forward statements: recall is measured on them; a row that matches none is unscored unless clearly wrong (quote not in the document, a question mark, a due date before the document's date). Claude's runs see the reader's rows in the packs, so items the reader found are over-represented: on the 29 Nov 2026 set, Flash-Lite found 112 of 124 items (90%) on the 34 documents it read on or before the stock's last thesis update, 23 of 41 (56%) on the 10 it read after. Only due dates the quote states are in the set (verify.due_support), so items dated from context are not tested. Texts are pypdf / pdfplumber (+ docling) as the verifier reads them; a reader that read another text may have a verbatim quote that fails here.",
+ "skipped": {},
+ "documents": [
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/Gipcl7868_27112026171841_SE_PresentationSept_2026_27112026_signed.pdf",
+   "symbol": "GIPCL.NS",
+   "kind": "presentation",
+   "date": "2026-11-27",
+   "text": {
+    "file": "2b7ff9d73642ba12feec7fb40184168f40a61013.txt.gz",
+    "sha256": "687adacbbe02325b08d183f2e451a25bb18a38de8353d25864515d8c021eb4d5",
+    "chars": 18073,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "This 500MW Solar Power Plant is partly ready for commissioning and awaiting readiness of CTUIL for charging and power evacuation. Full commissioning is expected by November, 2026.",
+     "due": "2026-11-30",
+     "due_basis": "november, 2026",
+     "text": "500 MW solar plant to be fully commissioned by November 2026, awaiting grid readiness",
+     "said_on": "2026-11-27",
+     "value": 500,
+     "unit": "MW",
+     "target": {
+      "measure": "capacity",
+      "of": "part: solar plant",
+      "low": 500,
+      "high": 500,
+      "unit": "MW"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The Company is progressing with the development of the RE Park in a phased and systematic manner, and the entire RE Park capacity is expected to be fully developed and operational by December, 2026.",
+     "due": "2026-12-31",
+     "due_basis": "december, 2026",
+     "text": "Entire RE Park capacity expected to be fully developed and operational by December 2026",
+     "said_on": "2026-11-27"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ALLCARGOTERMINALS_11112026142925_SEUpload.pdf",
+   "symbol": "ATL.NS",
+   "kind": "transcript",
+   "date": "2026-11-11",
+   "text": {
+    "file": "606bf3756953d1a6d77c877de9c608e0beacedf1.txt.gz",
+    "sha256": "71c6a1f93d48608808545f1119420f8bfd6243ab43eb04eddffbfd739652e029",
+    "chars": 21321,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The construction should begin sometime in the first quarter of the next financial year. And about 9 months' time, we should take to build the facility up and running.",
+     "due": "2028-03-31",
+     "due_basis": "next financial year",
+     "text": "New Chennai facility: construction to begin in the first quarter of next financial year, about 9 months to build",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "Roughly INR500 per TEU is a margin impact, which is there for the transshipment business. We expect this to continue for some time in the short run, maybe up to the next quarter.",
+     "due": "2027-03-31",
+     "due_basis": "next quarter",
+     "text": "Transshipment adds roughly ₹500 per TEU to margin, expected to last maybe up to the next quarter and then taper",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "promise",
+     "kind": "factory",
+     "quote": "So the full-fledged ICD operations, we should look at in the fourth quarter of the coming financial year.",
+     "due": "2028-03-31",
+     "due_basis": "coming financial year",
+     "text": "Full-fledged Farukhnagar ICD operations in the fourth quarter of next financial year",
+     "said_on": "2026-11-05",
+     "id": "atl-farukhnagar-icd-full-ops"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/AUTOAXLES_17112026155524_CallTranscription_Q2_17112026.pdf",
+   "symbol": "AUTOAXLES.NS",
+   "kind": "transcript",
+   "date": "2026-11-17",
+   "text": {
+    "file": "2048b18f5d2797d359e3b0247ee93b9682f056f3.txt.gz",
+    "sha256": "c5c7a1e42692b46d509b2bd2817477765339abaa35baacbd52d2230da9fc99e6",
+    "chars": 41892,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "The second product which we launched for the heavy-duty segment, the tandem axle, which will get into production, and we will get into a ramp-up by Q4 of this year.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Tandem axle for heavy-duty trucks to enter production and ramp up in Q4",
+     "said_on": "2026-11-13"
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "there are a lot of headwinds that are happening in the market with respect to the conversion cost increases on account of fuel as well as some of the raw materials that are coming from the other global markets.",
+     "due": "2027-03-31",
+     "due_basis": "in the market",
+     "text": "Cost headwinds from fuel and imported raw materials are being watched",
+     "said_on": "2026-11-13"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SELAN_02112026111922_SE_Letter.pdf",
+   "symbol": "ANTELOPUS.NS",
+   "kind": "transcript",
+   "date": "2026-11-02",
+   "text": {
+    "file": "ee572614a353a11973cb9034468cb5c8d9190552.txt.gz",
+    "sha256": "a9d804a5f75cd84fbc90d3aa13d0f524bbc152a6d688209c4553c6a263363226",
+    "chars": 61583,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "So, hopefully, Karjisan, we will be able to finish all the seven wells that we had planned to drill in Karjisan in this fiscal itself and that should give us a reasonably substantial boost in our production as we go through the remaining part of the year and end of the next year.",
+     "due": "2027-03-31",
+     "due_basis": "this fiscal",
+     "text": "Plan to finish all seven Karjisan wells this fiscal for a production boost",
+     "said_on": "2026-10-26"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "So, therefore, we remain confident and on track for 2,500 barrels of oil equivalent exit this year and we are building towards 5,000 barrels business hopefully by FY29, with fiscal discipline remaining our key focus area as well.",
+     "due": "2029-03-31",
+     "due_basis": "fy29",
+     "text": "Building towards a 5,000 barrels business by FY29",
+     "said_on": "2026-10-26",
+     "value": 5000,
+     "unit": "boepd",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 5000,
+      "high": 5000,
+      "unit": "barrels of oil equivalent",
+      "fy": "FY29"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.com/corporate/HSIL_04022026111053_SE_Transcript.pdf",
+   "symbol": "AGI.NS",
+   "kind": "transcript",
+   "date": "2026-01-29",
+   "text": {
+    "file": "bd7a5d1921215279dc06a8e5d4457e961df2dc0e.txt.gz",
+    "sha256": "d31bcf3fedd52d87fa656844eee54d36a83a2e74732ae11aee0abb130235d73f",
+    "chars": 48129,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "Although we have given guidance for FY25-26 of 8% to 10% growth, Mr. Khosla spoke about it that in terms of volumes, we have inconsistent there.",
+     "due": "2026-03-31",
+     "due_basis": "fy25-26",
+     "text": "FY26 revenue growth guidance of 8% to 10%, already being hedged towards volume on the call",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 8,
+      "high": 10,
+      "unit": "%",
+      "fy": "FY26"
+     },
+     "id": "fy26-revenue-growth"
+    },
+    {
+     "type": "promise",
+     "kind": "factory",
+     "quote": "In specialty glass, the capacity expansion to 200 tons per day is progressing as planned and remain on track for completion by March 2026.",
+     "due": "2026-03-31",
+     "due_basis": "march 2026",
+     "text": "Specialty glass capacity expansion to 200 tons per day completed by March 2026",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "capacity",
+      "of": "part: specialty glass",
+      "low": 200,
+      "high": 200,
+      "unit": "tons per day",
+      "fy": "FY26"
+     },
+     "id": "specialty-glass-200tpd"
+    },
+    {
+     "type": "promise",
+     "kind": "factory",
+     "quote": "Scheduled for commissioning in March 2027, the 500 tons per day facility is expected to increase our glass container capacity by approximately 25% and significantly strengthen our footprints across key consumption markets, particularly in north of India.",
+     "due": "2027-03-31",
+     "due_basis": "march 2027",
+     "text": "500 TPD greenfield container glass plant in Madhya Pradesh commissioned in March 2027, adding about 25% capacity",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "capacity",
+      "of": "part: Madhya Pradesh container glass plant",
+      "low": 500,
+      "high": 500,
+      "unit": "tons per day",
+      "fy": "FY27",
+      "adds": true
+     },
+     "id": "gwalior-500tpd"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "Overall, for FY27, we expect to maintain a growth of around 8% to 9%. And this is purely on volume-based right now.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 growth of around 8% to 9%, on a volume basis",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "volume",
+      "low": 8,
+      "high": 9,
+      "unit": "%",
+      "fy": "FY27"
+     },
+     "id": "fy27-volume-growth"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "And we expect around 15% to 17% growth happening in FY27-28 which is purely coming from the incremental capacity from the new plant.",
+     "due": "2028-03-31",
+     "due_basis": "fy27-28",
+     "text": "Around 15% to 17% growth in FY27-28 from the new plant's incremental capacity",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "volume",
+      "low": 15,
+      "high": 17,
+      "unit": "%",
+      "fy": "FY28"
+     },
+     "id": "fy28-growth-15-17"
+    },
+    {
+     "type": "promise",
+     "kind": "other",
+     "quote": "I think the major chunk of spend will come next year and we feel that somewhere around Rs.1,100 crores to Rs.1,200 crores spend should happen next year and remaining in FY28, which will be more on the CAN side.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Capex of about Rs.1,100 to Rs.1,200 crore next year, the rest in FY28 mostly on cans",
+     "said_on": "2026-01-29",
+     "target": {
+      "measure": "capex",
+      "of": "company",
+      "low": 1100,
+      "high": 1200,
+      "unit": "cr"
+     },
+     "id": "capex-1100-1200"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/GRSE_11082026161819_Transcript_Investors_Analyst_Conference_Call_Q1_GRSE.pdf",
+   "symbol": "GRSE.NS",
+   "kind": "presentation",
+   "date": "2026-08-11",
+   "text": {
+    "file": "02f176dd4560ace717bce810a2992ef8db34e698.txt.gz",
+    "sha256": "f91d0b8fb4e9957f4a290046bb3ede9db275fd8f277aca3104da8e25c031dcbe",
+    "chars": 46962,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "With ongoing modernization within our geographical premises, we expect this to be increased to concurrent construction of 32 platforms by the end of the calendar year",
+     "due": "2026-12-31",
+     "due_basis": "end of the calendar year",
+     "text": "Concurrent build capacity to rise to 32 platforms by end of the calendar year",
+     "said_on": "2026-08-06",
+     "value": 32,
+     "unit": "units",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 32,
+      "high": 32,
+      "unit": "platforms"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "So, in a nutshell, about ₹80,000 c rore worth RFPs are currently live. Nearly ₹70,000 crore RFPs are expected from two of these projects, the NCMB and the LPD in the current calendar year.",
+     "due": "2026-12-31",
+     "due_basis": "current calendar year",
+     "text": "About ₹80,000 crore of naval RFPs live and nearly ₹70,000 crore more expected in the calendar year",
+     "said_on": "2026-08-06"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "So, the current quarter’s performance will be able to replicate in the coming quarters too.",
+     "due": "2026-09-30",
+     "due_basis": "current quarter",
+     "text": "Management expects the current quarter's performance to be replicated in coming quarters",
+     "said_on": "2026-08-06"
+    },
+    {
+     "type": "promise",
+     "kind": "order",
+     "quote": "we are confident that the contract will be signed this quarter. We do not see any red flags with respect to the contract conclusion.",
+     "due": "2026-09-30",
+     "due_basis": "this quarter",
+     "text": "Next Generation Corvette contract to be signed this quarter",
+     "said_on": "2026-08-06",
+     "id": "grse-ngc-contract"
+    },
+    {
+     "type": "promise",
+     "kind": "product",
+     "quote": "By November, we should be able to deliver this ship.",
+     "due": "2026-11-30",
+     "due_basis": "by november",
+     "text": "Deliver the last advanced stealth frigate (P-Alpha project) by November",
+     "said_on": "2026-08-06",
+     "id": "grse-p17a-last-ship"
+    },
+    {
+     "type": "promise",
+     "kind": "product",
+     "quote": "As I said, all four ships will be delivered during the current financial year.",
+     "due": "2027-03-31",
+     "due_basis": "current financial year",
+     "text": "Deliver the remaining four anti-submarine shallow water craft in the current financial year",
+     "said_on": "2026-08-06",
+     "id": "grse-asw-swc-four-ships"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "The first revenue recognition will commence next year, that is the Financial Year 2028.",
+     "due": "2028-03-31",
+     "due_basis": "financial year 2028",
+     "text": "NGC revenue recognition to start in FY2028",
+     "said_on": "2026-08-06",
+     "id": "grse-ngc-revenue-fy28"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ASIANENE_30102026163357_AESL_SE_InvestorPresentation_30102026_Signed.pdf",
+   "symbol": "ASIANENE.NS",
+   "kind": "presentation",
+   "date": "2026-10-30",
+   "text": {
+    "file": "918b512a59b874faf1c4cd7ce169d51c6489bd1f.txt.gz",
+    "sha256": "0d1d213517d86415bc76a0323832f36267a7d45b596d459f34c54e6f1af165e1",
+    "chars": 23542,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "guidance",
+     "quote": "Targeting ~INR 3,000 crore revenue and ~INR 700 crore EBITDA by FY29/30",
+     "due": "2030-03-31",
+     "due_basis": "fy29/30",
+     "text": "Targeting about INR 3,000 crore revenue and INR 700 crore EBITDA by FY29/30",
+     "said_on": "2026-10-30",
+     "value": 3000,
+     "unit": "cr",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 3000,
+      "high": 3000,
+      "unit": "cr",
+      "fy": "FY30"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Oil & Gas production to increase 5x in 4 years ~2,000 BOE Current ~10,000 BOE FY29/30",
+     "due": "2030-03-31",
+     "due_basis": "fy29/30",
+     "text": "Oil and gas production to rise 5x in 4 years, from about 2,000 BOE to about 10,000 BOE by FY29/30",
+     "said_on": "2026-10-30",
+     "value": 10000,
+     "unit": "BOE/day",
+     "target": {
+      "measure": "capacity",
+      "of": "part: oil & gas production",
+      "low": 10000,
+      "high": 10000,
+      "unit": "BOE",
+      "fy": "FY30",
+      "now": 2000
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Execution of other projects is gaining momentum; stronger H2 delivery expected",
+     "due": "2027-03-31",
+     "due_basis": "h2",
+     "text": "Mineral project execution gaining momentum; stronger second-half delivery expected",
+     "said_on": "2026-10-30"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "~US$50–60 Mn yearly revenue at a ~8% EBITDA margin, with potential to scale to ~US$100 Mn by FY30",
+     "due": "2030-03-31",
+     "due_basis": "fy30",
+     "text": "Kuiper international services could scale to about US$100 Mn revenue by FY30",
+     "said_on": "2026-10-30",
+     "target": {
+      "measure": "revenue",
+      "of": "part: Kuiper international services",
+      "low": 100,
+      "high": 100,
+      "unit": "USD million",
+      "fy": "FY30"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "we remain on track with the guidance provided for FY27.",
+     "due": "2027-05-31",
+     "due_basis": "fy27",
+     "text": "On track to meet the FY27 guidance",
+     "said_on": "2026-10-30",
+     "id": "asianene-fy27-guidance-on-track"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/CAPLINPOINT_12112026130916_Q2-SD.pdf",
+   "symbol": "CAPLIPOINT.NS",
+   "kind": "presentation",
+   "date": "2026-11-12",
+   "text": {
+    "file": "ddc6e4d01f7e738de85ac5c4fa0e867e1553f011.txt.gz",
+    "sha256": "15793b4347f543bcdc482ad16e3a11e708a384ddb5bcad7b1b75bf90602eb14b",
+    "chars": 319002,
+    "via": "pypdf+docling"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "First DMFs expected to be filed from this unit within FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Vizag API unit has its commercial licence; first DMFs expected within FY27",
+     "said_on": "2026-11-12"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Oncology API unit in Thervoy, TN, will be completed by CY27, with first DMFs filed from this plant in the following year.",
+     "due": "2027-12-31",
+     "due_basis": "cy27",
+     "text": "Thervoy oncology API unit to be completed by CY27",
+     "said_on": "2026-11-12"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Company has launched 40 products in the US till date, with plans to launch 10 more products in FY28.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Plans to launch 10 more US products in FY28",
+     "said_on": "2026-11-12",
+     "target": {
+      "measure": "other",
+      "of": "part: US product launches",
+      "low": 10,
+      "high": 10,
+      "unit": "products",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Company has another 12 Pre-Filled Syringe products under active development, which will be filed in FY28.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "12 more pre-filled syringe products under development, to be filed in FY28",
+     "said_on": "2026-11-12",
+     "target": {
+      "measure": "other",
+      "of": "part: pre-filled syringe filings",
+      "low": 12,
+      "high": 12,
+      "unit": "products",
+      "fy": "FY28"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "To cater to the growing capacity needs at CSL, company’s COL-II facility construction will be completed by Aug ’27 to house 5 Injectable, Ophthalmic and BFS lines.",
+     "due": "2027-08-31",
+     "due_basis": "aug '27",
+     "text": "COL-II sterile facility construction to complete by Aug '27, housing 5 injectable, ophthalmic and BFS lines",
+     "said_on": "2026-11-12",
+     "value": 5,
+     "unit": "lines",
+     "target": {
+      "measure": "capacity",
+      "of": "part: COL-II facility",
+      "low": 5,
+      "high": 5,
+      "unit": "lines",
+      "fy": "FY28"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/MMP_03112026103809_MMPILInvestorPPT30092026.pdf",
+   "symbol": "MMP.NS",
+   "kind": "presentation",
+   "date": "2026-11-03",
+   "text": {
+    "file": "024ecfebfe61678bc1a41ab391e54a4432e0e871.txt.gz",
+    "sha256": "48963c7c770937c4a73d6ae12ec17cae6b8a37271b8a08819c5e58677b34f706",
+    "chars": 35115,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "H2FY27 revenue expected to grow 40–50% over H1FY27.",
+     "due": "2027-03-31",
+     "due_basis": "h2fy27",
+     "text": "Second-half revenue expected to grow over the first half",
+     "said_on": "2026-11-03",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 40,
+      "high": 50,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "18,000 MTPA Aluminium Wire Rod facility targeting commercial production in Q4FY27.",
+     "due": "2027-03-31",
+     "due_basis": "q4fy27",
+     "text": "Aluminium wire rod facility targeting commercial production in the fourth quarter",
+     "said_on": "2026-11-03",
+     "value": 18000,
+     "unit": "MTPA",
+     "target": {
+      "measure": "capacity",
+      "of": "part: aluminium wire rod",
+      "low": 18000,
+      "high": 18000,
+      "unit": "MTPA",
+      "fy": "FY27",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "6,000 MTPA LTPC expansion progressing; trials targeted for Q4FY28.",
+     "due": "2028-03-31",
+     "due_basis": "q4fy28",
+     "text": "LTPC expansion trials targeted for the fourth quarter of FY28",
+     "said_on": "2026-11-03",
+     "value": 6000,
+     "unit": "MTPA",
+     "target": {
+      "measure": "capacity",
+      "of": "part: LTPC expansion",
+      "low": 6000,
+      "high": 6000,
+      "unit": "MTPA",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "LT Cable commercial sales expected to gain momentum from Q4FY27, subject to necessary utility approvals.",
+     "due": "2027-03-31",
+     "due_basis": "q4fy27",
+     "text": "LT cable commercial sales expected to gain momentum from the fourth quarter, subject to utility approvals",
+     "said_on": "2026-11-03"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/BAJFINANCE_19102026172612_SEIntimation_InvestorPPT_19102026.pdf",
+   "symbol": "BAJFINANCE.NS",
+   "kind": "presentation",
+   "date": "2026-10-19",
+   "text": {
+    "file": "34971768c0cfb5eeeab3a16b8e4c8341644c76e5.txt.gz",
+    "sha256": "88839f572ee94c5515fe800181701c73baea1ee8362e9f3d92dccb12003fc368",
+    "chars": 71296,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "The Company expects to disburse 60-62 MM new loans in FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "60-62 MM new loans expected to be disbursed in FY27",
+     "said_on": "2026-10-19",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 60,
+      "high": 62,
+      "unit": "MM new loans",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "The Company expects to add 18-20 MM new customers to its franchise in FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "18-20 MM new customers expected to be added in FY27",
+     "said_on": "2026-10-19",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 18,
+      "high": 20,
+      "unit": "MM new customers",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The Company expects to close FY27 with 2,700-2,800 Gold Loan branches and 520-550 MFI branches.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 to close with 2,700-2,800 Gold Loan branches and 520-550 MFI branches",
+     "said_on": "2026-10-19",
+     "target": {
+      "measure": "capacity",
+      "of": "part: gold loan branches",
+      "low": 2700,
+      "high": 2800,
+      "unit": "branches",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "The Company expects 25-40 bps improvement in Opex to NTI in FY27",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "25-40 bps improvement in Opex to NTI expected in FY27",
+     "said_on": "2026-10-19"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SAMBHAV2024_29102026192048_IR.pdf",
+   "symbol": "SAMBHV.NS",
+   "kind": "presentation",
+   "date": "2026-10-29",
+   "text": {
+    "file": "42379cab12f93962c3f24e398d432842e403e633.txt.gz",
+    "sha256": "7f80ead2c6e67a7402ab4ce510569a5b35540b300db854088036af11b3141332",
+    "chars": 34149,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Phase-I includes 0.36 MMTPA Stainless-steel Coils production capacity with estimated CAPEX of INR 8,100 Million, targeted for commissioning by Q4FY27",
+     "due": "2027-03-31",
+     "due_basis": "q4fy27",
+     "text": "0.36 MMTPA stainless steel coil capacity targeted for commissioning by Q4FY27",
+     "said_on": "2026-10-29",
+     "target": {
+      "measure": "capacity",
+      "of": "part: stainless steel coils, Kesda",
+      "low": 0.36,
+      "high": 0.36,
+      "unit": "MMTPA",
+      "fy": "FY27",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Undertaken brownfield expansion of Structural Pipes & Tubes through DFT route, adding 1,50,000 MTPA capacity with an estimated CAPEX of INR 500 Million, targeted for commissioning by Q2FY28",
+     "due": "2027-09-30",
+     "due_basis": "q2fy28",
+     "text": "Brownfield pipe expansion adding 1,50,000 MTPA targeted for commissioning by Q2FY28",
+     "said_on": "2026-10-29",
+     "target": {
+      "measure": "capacity",
+      "of": "part: structural pipes, Sarora",
+      "low": 150000,
+      "high": 150000,
+      "unit": "MTPA",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Undertaking Greenfield Expansion, propose to add 0.05 MMTPA fully backward integrated production capacity of Stainless-Steel Seamless Pipes & Tubes in phased manner by 2030; adding initial 14,400 MTPA capacity in Phase I, targeted for commissioning by Q4FY28",
+     "due": "2028-03-31",
+     "due_basis": "q4fy28",
+     "text": "Seamless stainless steel pipe capacity of 14,400 MTPA targeted for commissioning by Q4FY28",
+     "said_on": "2026-10-29"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/NELCAST_02112026175626_IntInvPresent02112026Upload.pdf",
+   "symbol": "NELCAST.NS",
+   "kind": "presentation",
+   "date": "2026-11-02",
+   "text": {
+    "file": "bcdda50a12f132319ffa3eddff0ea77dc399ff99.txt.gz",
+    "sha256": "6ebb9bc03e43283c96785d950b89ab18cfd36228f91887e27dd00fac5cdb1c92",
+    "chars": 19679,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Expect tractor demand to slow down which is off set by strong commercial vehicle demand and healthy exports, alongside a progressive contribution from new products will support the growth for H2FY27.",
+     "due": "2027-03-31",
+     "due_basis": "h2fy27",
+     "text": "Strong commercial vehicle demand and healthy exports with new products supporting growth in H2FY27",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "New products should contribute progressively, with a larger impact in Q4.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "New products should contribute progressively, with a larger impact in Q4",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Export volumes to remain strong in H2FY27.",
+     "due": "2027-03-31",
+     "due_basis": "h2fy27",
+     "text": "Export volumes to remain strong in H2FY27",
+     "said_on": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SANDUR_04112026141102_Ltr2SEsInvPresentationsigned.pdf",
+   "symbol": "SANDUMA.NS",
+   "kind": "presentation",
+   "date": "2026-11-04",
+   "text": {
+    "file": "c01932d57fc46dc8df4ed71d90b379910caff6d7.txt.gz",
+    "sha256": "eb6988b3e9e92619edb02f5b263c1c3b19c99243765dbad68197af88d675a49e",
+    "chars": 74448,
+    "via": "pypdf+docling"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "Board of Royal Sandur MedTech has approved a CAPEX of ₹390 crore towards this project to start the commercial production by December 2027.",
+     "due": "2027-12-31",
+     "due_basis": "december 2027",
+     "text": "₹390 crore medtech capex, commercial production targeted by December 2027",
+     "said_on": "2026-11-04",
+     "value": 390,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "part: Royal Sandur MedTech",
+      "low": 390,
+      "high": 390,
+      "unit": "cr",
+      "fy": "FY28"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "For the remaining 2 batteries, we have already commenced work to restart them, and we expect to commence commercial production from these batteries in Q4FY27.",
+     "due": "2027-03-31",
+     "due_basis": "q4fy27",
+     "text": "Restart of the remaining 2 coke oven batteries, commercial production expected in Q4FY27",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "capacity",
+      "of": "part: coke oven batteries",
+      "low": 2,
+      "high": 2,
+      "unit": "batteries",
+      "fy": "FY27",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "Royal Sandur Metals has undertaken a value-add project with a capital outlay of ₹100 crore towards setting up a new Bright Bar Facility and a Heat Treatment Facility, built as one integrated complex under a shared pre-engineered building (PEB) shed, which is expected to be commissioned within 20 months from project commencement.",
+     "due": "2028-07-31",
+     "due_basis": "within 20 months",
+     "text": "₹100 crore bright bar and heat treatment facility at Royal Sandur Metals",
+     "said_on": "2026-11-04",
+     "value": 100,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "part: Royal Sandur Metals bright bar and heat treatment facility",
+      "low": 100,
+      "high": 100,
+      "unit": "cr"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/PRITIKAUTO_06112026174057_investorpresentationpail30sep26.pdf",
+   "symbol": "PRITIKAUTO.NS",
+   "kind": "presentation",
+   "date": "2026-11-06",
+   "text": {
+    "file": "d6fdc55766f24799487ccc61189d18fdeac091f7.txt.gz",
+    "sha256": "11329c5bc2d6dd37fa04fe1d7799cf115883c6d1d44cc1f06a0af98a85f363c6",
+    "chars": 26556,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Installed capacity of 1,00,000 tons of Machined Castings by the year 2028",
+     "due": "2028-12-31",
+     "due_basis": "2028",
+     "text": "Mission: installed capacity of 1,00,000 tons of machined castings by 2028",
+     "said_on": "2026-11-06",
+     "value": 100000,
+     "unit": "tonnes",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 100000,
+      "high": 100000,
+      "unit": "tons",
+      "fy": "FY28"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "We are happy to inform that product has been approved by the customer and regular production is expected in 2027-28.",
+     "due": "2028-03-31",
+     "due_basis": "2027-28",
+     "text": "KION USA product approved; regular production expected in 2027-28",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "During Q2 FY27, our production volumes increased by 21.61% year-on-year to 15,665 tonnes, while net revenue grew by 31.55% to ₹153.19 crore.",
+     "due": "2026-09-30",
+     "due_basis": "q2 fy27",
+     "text": "Q2 FY27 production volumes up 21.61% to 15,665 tonnes, net revenue up 31.55% to ₹153.19 crore",
+     "said_on": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/MPSLIMITED_11112026162033_TranscriptEarningsCall.pdf",
+   "symbol": "MPSLTD.NS",
+   "kind": "transcript",
+   "date": "2026-11-11",
+   "text": {
+    "file": "2361df67ec6a64dc21d84bbd46008b5c834d3a25.txt.gz",
+    "sha256": "0855bd7646b6992a9b26f954e57a2c9ba97ca9cd123c8a387ad9647ad075e49c",
+    "chars": 33541,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "guidance",
+     "quote": "We are now raising the floor, and we expect FY’27 EBITDA to be at least  INR 310 crores.",
+     "due": "2027-03-31",
+     "due_basis": "fy'27",
+     "text": "FY27 EBITDA floor raised to at least INR 310 crores",
+     "said_on": "2026-11-04",
+     "value": 310,
+     "unit": "cr",
+     "target": {
+      "measure": "ebitda",
+      "of": "company",
+      "low": 310,
+      "high": 310,
+      "unit": "cr",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "order",
+     "quote": "In the quarter, one of our biggest customers gave us a large new production mandate and a research integrity mandate that bills from November.",
+     "due": "2026-11-30",
+     "due_basis": "from november.",
+     "text": "A top customer awarded a large production mandate and a research integrity mandate that bills from November",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Our bookings this quarter were led by work for Florida's upcoming math adoption, and California follows, so we are positioned early for the next wave.",
+     "due": "2026-12-31",
+     "due_basis": "this quarter",
+     "text": "Education bookings led by Florida's math adoption, with California to follow",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "And before the end of FY’27, we will launch more author solutions that are built around research integrity and quality.",
+     "due": "2027-03-31",
+     "due_basis": "fy'27",
+     "text": "More AJE author solutions around research integrity to launch before the end of FY27",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "promise",
+     "kind": "other",
+     "quote": "Once our next acquisition closes, we'll give you a tighter view of FY’28, and we expect the next acquisition to close this financial year.",
+     "due": "2027-03-31",
+     "due_basis": "this financial year",
+     "text": "Next acquisition to close this financial year",
+     "said_on": "2026-11-04",
+     "id": "mps-next-acquisition-fy27"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "On the target itself, the INR 1,500 crore revenue figure for FY’28 has always combined organic growth with acquisitions.",
+     "due": "2028-05-31",
+     "due_basis": "fy'28",
+     "text": "INR 1,500 crore revenue target for FY28, combining organic growth and acquisitions",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 1500,
+      "high": 1500,
+      "unit": "cr",
+      "fy": "FY28"
+     },
+     "id": "mps-fy28-revenue-1500-cr"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/GHCLTEXTILES_11112026150336_GHCL_Textiles_SE_InvestorMeettranscript_05_11_2026.pdf",
+   "symbol": "GHCLTEXTIL.NS",
+   "kind": "transcript",
+   "date": "2026-11-11",
+   "text": {
+    "file": "a36e86347223e87e0a9f07d43a6b4da41fc7273b.txt.gz",
+    "sha256": "6103469f77b0987d4ed0515cc16bb7b59d6397c8722cc8dd56d59c0054863666",
+    "chars": 37944,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "In addition, we have received a board approval for an investment of INR410 crores which includes margin money on working capital requirements, towards adding 58,368 spindles along with 5 megawatts of rooftop solar. This project will generate a revenue of INR400 crores to INR420 crores at an EBITDA of 14% to 15%. We expect to complete this project by end of FY28, and the full benefit can be expected in FY29.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Board approved ₹410 crore for 58,368 spindles plus 5 MW rooftop solar; ₹400 to ₹420 crore revenue at 14% to 15% EBITDA, complete by end FY28",
+     "said_on": "2026-11-05",
+     "value": 410,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "part: spindle and rooftop solar expansion",
+      "low": 410,
+      "high": 410,
+      "unit": "cr"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Our planned knitting expansion will be completed in Q3 with receipt of balance machines. 11-megawatt ground solar project is under progress and will be commissioned by end of Q3.",
+     "due": "2026-12-31",
+     "due_basis": "q3",
+     "text": "Knitting expansion to complete in Q3 with balance machines; 11 MW ground solar commissioned by end of Q3",
+     "said_on": "2026-11-05",
+     "value": 11,
+     "unit": "MW",
+     "target": {
+      "measure": "capacity",
+      "of": "part: ground solar",
+      "low": 11,
+      "high": 11,
+      "unit": "MW"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "I am saying that the Q3 margin, our view is that it will be closer to Q1 and maybe Q4 comes closer to Q2. So overall, I think somewhere between Q1 and Q2 is where our yearly margin would be.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Q3 margin expected closer to Q1, Q4 closer to Q2; full-year margin between Q1 and Q2",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "So that is on processing for PM MITRA Park. We expect that project to sort of come in in FY30.",
+     "due": "2030-03-31",
+     "due_basis": "fy30",
+     "text": "PM MITRA Park processing project expected in FY30",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "From the guidance that you have given of INR2,500 crores for FY30 if we just extrapolate that guidance, around INR1,850 crores is what -- will it be fair to say INR1,850 crores for FY28 revenue? Marshal Sonavane: As in, yes, it will. So, we sort of -- you have seen our H1 number. H1 number is almost INR850 crores, right? So just continuation of that, H2 will be somewhere around -- will be closing at INR1,700 odd. So Yes, I would say INR1,800 odd number is something which is, yes, very likely for FY28.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "FY28 revenue of about ₹1,800 crore 'very likely' (analyst asked about ₹1,850 crore)",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 1800,
+      "high": 1800,
+      "unit": "cr",
+      "fy": "FY28"
+     },
+     "id": "ghclt-fy28-rev"
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "These keep us on track towards our goal of INR2,500 crores revenue at a 15% to 18% EBITDA margin by FY30.",
+     "due": "2030-03-31",
+     "due_basis": "fy30",
+     "text": "₹2,500 crore revenue at 15% to 18% EBITDA margin by FY30",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 2500,
+      "high": 2500,
+      "unit": "cr",
+      "fy": "FY30"
+     },
+     "id": "ghclt-fy30-target"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/DIXON_05112026163605_EarningCallTranscriptQ2Intimation.pdf",
+   "symbol": "DIXON.NS",
+   "kind": "transcript",
+   "date": "2026-11-05",
+   "text": {
+    "file": "9c6fb79d3e0dad0e47baf62d5d30fadf31b1525d.txt.gz",
+    "sha256": "a246a61a04deef6d92af6e628915d40c4ed9cdc2df20f11949489b4ec2acfd75",
+    "chars": 64409,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "We have already expanded our capacities from 80 million to 120 million annually, along with deepened manufacturing, which is margin accretive, and will further expand its capacity to 180 to 190 million units annually by next fiscal.",
+     "due": "2028-03-31",
+     "due_basis": "next fiscal",
+     "text": "Camera module capacity to expand to 180 to 190 million units annually by next fiscal",
+     "said_on": "2026-10-30",
+     "target": {
+      "measure": "capacity",
+      "of": "part: Q Tech camera plant",
+      "low": 180,
+      "high": 190,
+      "unit": "million units",
+      "now": 120,
+      "now_quote": "We have already expanded our capacities from 80 million to 120 million annually, along with deepened manufacturing, which is margin accretive, and will further expand its capacity to 180 to 190 million units annually by next fiscal."
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Construction of a 1 million square feet facility in Noida with higher capacities has almost been completed, and we expect the operations to commence from Q3 of this fiscal.",
+     "due": "2026-12-31",
+     "due_basis": "q3",
+     "text": "New 1 million square feet Noida facility to start operations from Q3",
+     "said_on": "2026-10-30"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Consolidation of Vivo operations is expected to commence from Q4, with significant volumes anticipated for the next financial year.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Consolidation of Vivo operations to start from Q4 with significant volumes next financial year",
+     "said_on": "2026-10-30"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "So the market has shrunk, but our volumes are going to be in the range of around 34 million in the current fiscal.",
+     "due": "2027-03-31",
+     "due_basis": "current fiscal",
+     "text": "Mobile volumes of around 34 million in the current fiscal",
+     "said_on": "2026-10-30",
+     "target": {
+      "measure": "other",
+      "of": "part: mobile phones",
+      "low": 34,
+      "high": 34,
+      "unit": "million units"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "A new manufacturing facility adjacent to our current facility in Chennai for our 60/40 joint venture with Inventec Corporation from Taiwan, which is one of the world's top 5 PCODMs, is expected to start a trial in Q3 of the current fiscal.",
+     "due": "2026-12-31",
+     "due_basis": "q3",
+     "text": "Inventec joint venture facility in Chennai to start trial in Q3",
+     "said_on": "2026-10-30"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/EVEREADY_05112026184642_SEIntimation_-_Transcript.pdf",
+   "symbol": "EVEREADY.NS",
+   "kind": "transcript",
+   "date": "2026-11-05",
+   "text": {
+    "file": "a4b1fbddaff3d01fc4528513e3dd17c033dfc181.txt.gz",
+    "sha256": "a8d861f5572501a47d456a4e1622ff78e92878c9d886e1e4f1fa7f38cdc7445e",
+    "chars": 56979,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "the mosquito side between rackets and liquid vaporizers could reach and cross more than INR100 crores by the end of FY29.",
+     "due": "2029-03-31",
+     "due_basis": "fy29",
+     "text": "Mosquito portfolio (rackets and liquid vaporisers) could cross INR100 crores by end of FY29",
+     "said_on": "2026-11-02",
+     "value": 100,
+     "unit": "cr",
+     "target": {
+      "measure": "revenue",
+      "of": "part: mosquito portfolio",
+      "low": 100,
+      "high": 100,
+      "unit": "cr",
+      "fy": "FY29"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "So, mostly we will recover, but if it's something let off, definitely it is going to fully cover in a Quarter 4.",
+     "due": "2027-03-31",
+     "due_basis": "quarter 4",
+     "text": "Material cost pressure mostly recovered through price increases, fully by the fourth quarter",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "registering a year -on-year volume growth of 30% in Q2 FY27, reflecting the increasing consumer preference for high-performance batteries and the continued progress of our premiumization strategy.",
+     "due": "2026-09-30",
+     "due_basis": "q2 fy27",
+     "text": "Alkaline battery volumes grew 30% year on year in Q2 FY27 on premiumisation",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "promise",
+     "kind": "debt",
+     "quote": "You can fairly assume in the next 2 years, we should be definitely a debt-free company, unless any decisions taken otherwise.",
+     "due": "2028-11-02",
+     "due_basis": "in the next 2 years",
+     "text": "Debt-free company within the next 2 years, barring major capex",
+     "said_on": "2026-11-02",
+     "id": "eveready-debt-free-2-years"
+    },
+    {
+     "type": "promise",
+     "kind": "other",
+     "quote": "somewhere probably around February - March is where we would be best suited in terms of what will be our battery, non-battery, new category compliances, etcetera, and growth and thoughtful direction n ow that we have eight  or nine quarters behind us is when we will project it.",
+     "due": "2027-03-31",
+     "due_basis": "february - march",
+     "text": "Multi-year growth outlook for battery, non-battery and new categories to be shared around February-March",
+     "said_on": "2026-11-02",
+     "id": "eveready-multi-year-outlook-mar-2027"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ASHIANA_12112026155449_ConcallTranscriptQ4FY27SIGNED.pdf",
+   "symbol": "ASHIANA.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "06dc07807d0f0820f80ad3da2150711829686efc.txt.gz",
+    "sha256": "5dfeabcced2d215116e605da617a5980517c87e0976ebe97bddc915ddc41fdb3",
+    "chars": 46718,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "The first new project, Ashiana Aranya in Chennai, is expected to launch in Q4 FY27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy27",
+     "text": "Ashiana Aranya in Chennai expected to launch in Q4 FY27",
+     "said_on": "2026-11-12"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We remain confident of meeting our FY27 target of INR700 crores plus of value of area booked.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 target of INR700 crores plus of value of area booked",
+     "said_on": "2026-11-12",
+     "value": 700,
+     "unit": "cr",
+     "target": {
+      "measure": "order_book",
+      "of": "company",
+      "low": 700,
+      "high": 700,
+      "unit": "cr",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We now aim to scale this business sustainably and profitably with a target of INR1,500 crores in annual value of area booked by 2030.",
+     "due": "2030-03-31",
+     "due_basis": "2030",
+     "text": "Target of INR1,500 crores annual value of area booked by 2030",
+     "said_on": "2026-11-12",
+     "value": 1500,
+     "unit": "cr",
+     "target": {
+      "measure": "order_book",
+      "of": "company",
+      "low": 1500,
+      "high": 1500,
+      "unit": "cr",
+      "fy": "FY30"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "For the current financial year, we expect PAT of over INR250 crores and we are on track to deliver this as our project deliveries remain on schedule.",
+     "due": "2027-03-31",
+     "due_basis": "current financial year",
+     "text": "PAT of over INR250 crores in the current financial year",
+     "said_on": "2026-11-12",
+     "target": {
+      "measure": "pat",
+      "of": "company",
+      "low": 250,
+      "high": 250,
+      "unit": "cr"
+     },
+     "id": "ashiana-fy27-pat-250"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/9903318000_06112026145138_Intimation_about_Transcript_for_Earning_calls_dated_04112026.pdf",
+   "symbol": "JGCHEM.NS",
+   "kind": "transcript",
+   "date": "2026-11-06",
+   "text": {
+    "file": "136863869725379500999480939af1aa1f72208b.txt.gz",
+    "sha256": "3f36d437da5cc0b7393f8b1439a720124b88773b8007cc6ca8dac2ed18c9e201",
+    "chars": 54600,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "So I think on a blended basis, we are confident that in the next 3 years or so, we should be closer to the 14% to 15% EBITDA margin with the share of value-added products increasing.",
+     "due": "2029-11-30",
+     "due_basis": "in the next 3 years",
+     "text": "Blended EBITDA margin expected closer to 14% to 15% in about 3 years",
+     "said_on": "2026-11-04",
+     "value": 14,
+     "unit": "%",
+     "target": {
+      "measure": "margin",
+      "of": "company",
+      "low": 14,
+      "high": 15,
+      "unit": "%"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "At Naidupeta, our brownfield expansion remains on track for commissioning in the Q4 of '27. The project is expected to add approximately 5,000 metric tons to our existing manufacturing capacity.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Naidupeta brownfield expansion to add capacity, commissioning in Q4 FY27",
+     "said_on": "2026-11-04",
+     "value": 5000,
+     "unit": "metric tons",
+     "target": {
+      "measure": "capacity",
+      "of": "part: Naidupeta",
+      "low": 5000,
+      "high": 5000,
+      "unit": "metric tons",
+      "fy": "FY27",
+      "adds": true
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "And I'm very confident that this fiscal, which is FY27, we will be much higher than INR1,200 crores.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 revenue much higher than INR1,200 crores",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 1200,
+      "high": 1200,
+      "unit": "cr",
+      "fy": "FY27"
+     },
+     "id": "jgchem-fy27-rev-1200"
+    },
+    {
+     "type": "promise",
+     "kind": "debt",
+     "quote": "I think this quarter, we ended at about INR63 crores. So, I think we should be over INR100 crores as of FY27 end.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Net cash over INR100 crores as of FY27 end",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 100,
+      "high": 100,
+      "unit": "cr",
+      "fy": "FY27"
+     },
+     "id": "jgchem-netcash-fy27"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/GRWRHITECH_26102026170338_Intimation_Transcript_Reg_30.pdf",
+   "symbol": "GRWRHITECH.NS",
+   "kind": "transcript",
+   "date": "2026-10-26",
+   "text": {
+    "file": "19737eb7896638a33f7de8871b6f575c36ccce32.txt.gz",
+    "sha256": "85f9e6451932b7013b00de105fd1fe4973d71eda1c9287faceb0e2f0bba6526f",
+    "chars": 59681,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "Reflecting this confidence, we have upgraded our FY27 EBITDA margin guidance by 200 basis points to 27% plus-minus 2% while reaffirming our revenue target of more than INR2,500 crores.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 EBITDA margin guidance upgraded by 200 basis points to 27% plus-minus 2%",
+     "said_on": "2026-10-23",
+     "target": {
+      "measure": "margin",
+      "of": "company",
+      "low": 27,
+      "high": 27,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "Our thermoplastic polyurethane or TPU film line remains on track for commissioning in Q3 FY27.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy27",
+     "text": "TPU film line on track for commissioning in Q3 FY27",
+     "said_on": "2026-10-23"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Commercial production is expected in H1 FY28, adding approximately 1,200 lakh square feet of fungible capacity.",
+     "due": "2027-09-30",
+     "due_basis": "h1 fy28",
+     "text": "Commercial production expected in H1 FY28 adding approximately 1,200 lakh square feet of fungible capacity",
+     "said_on": "2026-10-23",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 1200,
+      "high": 1200,
+      "unit": "lakh square feet",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Our longer-term target is to reach 50 studios by December 2027.",
+     "due": "2027-12-31",
+     "due_basis": "december 2027",
+     "text": "Target of 50 studios by December 2027",
+     "said_on": "2026-10-23",
+     "target": {
+      "measure": "other",
+      "of": "part: studios",
+      "low": 50,
+      "high": 50,
+      "unit": "studios",
+      "now": 14,
+      "now_quote": "From 9 studios in Q1, we increased the network to 14 and plan to add another 12 studios in Q3, including locations across Delhi NCR and Mumbai."
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/IMFA_11112026182913_Earnings_Call_Transcripts.pdf",
+   "symbol": "IMFA.NS",
+   "kind": "transcript",
+   "date": "2026-11-11",
+   "text": {
+    "file": "29075762a9282756d481eee60024fad3f0eed441.txt.gz",
+    "sha256": "51de4652c7ffe11df3449b91a6eebf2b83f1974281b252c10ed85e382832a1b9",
+    "chars": 49587,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "we have reached a rated capacity of roughly about 84,000 tons per annum production, which will go up to the full rated capacity of about 100,000 tons per annum from the existing four furnaces by December",
+     "due": "2026-12-31",
+     "due_basis": "by december",
+     "text": "Existing furnaces to reach full rated capacity by December",
+     "said_on": "2026-11-04",
+     "value": 100000,
+     "unit": "tonnes",
+     "target": {
+      "measure": "capacity",
+      "of": "part: existing four furnaces",
+      "low": 100000,
+      "high": 100000,
+      "unit": "tonnes",
+      "now": 84000
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "we are fairly confident about commissioning that by July 2027.",
+     "due": "2027-07-31",
+     "due_basis": "july 2027",
+     "text": "Partially built second-site furnace expected to be commissioned by July 2027",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "So, our guidance in terms of tonnage continues to be 380,000 tons for FY 27.",
+     "due": "2027-03-31",
+     "due_basis": "fy 27",
+     "text": "Production guidance for the current year restated",
+     "said_on": "2026-11-04",
+     "value": 380000,
+     "unit": "tonnes",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 380000,
+      "high": 380000,
+      "unit": "tonnes",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "And our volume guidance for FY28 remains to around 475,000, tons.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Volume guidance for the following year",
+     "said_on": "2026-11-04",
+     "value": 475000,
+     "unit": "tonnes",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 475000,
+      "high": 475000,
+      "unit": "tonnes",
+      "fy": "FY28"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ESTER_12112026143742_Transcript.pdf",
+   "symbol": "ESTER.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "2ff1ba1d2cea42eb25ed6ea489d202b6e000f71c.txt.gz",
+    "sha256": "b899328a03ff93db4e9773dba242f7ac8012484d86befc404bd7c8f20eebb266",
+    "chars": 64600,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "We are targeting to increase the share of value added in specialty films to approximately 35% by Q4 FY27 and further to around 50-60% over next two to three years.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy27",
+     "text": "Share of value added in specialty films targeted at approximately 35% by Q4 FY27",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "other",
+      "of": "part: value added specialty films share",
+      "low": 35,
+      "high": 35,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The facility being established in Gujarat is targeted to commence commercial operations during the last quarter of calendar year 2028.",
+     "due": "2028-12-31",
+     "due_basis": "calendar year 2028",
+     "text": "Gujarat facility targeted to commence commercial operations in the last quarter of calendar year 2028",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Our medium-term ambition remains unchanged.  We continue to target approximately 25% CAGR in specialty polymer revenue over the next three to five years, taking FY27  as the base year.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Approximately 25% CAGR targeted in specialty polymer revenue over the next three to five years from the FY27 base",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "growth",
+      "of": "part: specialty polymers",
+      "growth_of": "revenue",
+      "low": 25,
+      "high": 25,
+      "unit": "%"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We expect a large part of this recovery to materialize during the last quarter of FY27 and into the next financial year.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Large part of the recovery expected in the last quarter of FY27 and into the next financial year",
+     "said_on": "2026-11-05"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/NIDHIFADNAVIS_12112026221915_BSENSE_Signed.pdf",
+   "symbol": "TATASTEEL.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "32302d1f221f3a82f040c85ee33d0116cb698921.txt.gz",
+    "sha256": "727e37a02df9f4adaa8b19fbe94adcf1405e31aaf6488e534bd04276fd34bb29",
+    "chars": 51749,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "Our FY2027 target remains unchanged at about Rs 7,000 crores of savings primarily across India and Netherlands operations.",
+     "due": "2027-03-31",
+     "due_basis": "fy2027",
+     "text": "Cost savings target of about 7,000 crore for FY2027 unchanged",
+     "said_on": "2026-11-12",
+     "value": 7000,
+     "unit": "cr",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 7000,
+      "high": 7000,
+      "unit": "cr",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "other",
+     "quote": "The amalgamation of NINL with Tata Steel remains on track for completion this financial year, subject to final NCLT approval which is scheduled for hearing later in November.",
+     "due": "2027-03-31",
+     "due_basis": "this financial year",
+     "text": "Amalgamation of the subsidiary into the company on track for completion this financial year, subject to final tribunal approval",
+     "said_on": "2026-11-12"
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "Our own expectation is that we will come close to breakeven in 4Q, when most of the stocks would have got flushed out of the system.",
+     "due": "2027-03-31",
+     "due_basis": "4q",
+     "text": "Netherlands operations expected to come close to breakeven in the fourth quarter",
+     "said_on": "2026-11-12"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The 4.8 MTPA expansion project has entered the execution phase and remains on track for commissioning in FY2030.",
+     "due": "2030-03-31",
+     "due_basis": "fy2030",
+     "text": "4.8 MTPA expansion on track for commissioning in FY2030",
+     "said_on": "2026-11-12",
+     "value": 4.8,
+     "unit": "MTPA",
+     "target": {
+      "measure": "capacity",
+      "of": "part: expansion project",
+      "low": 4.8,
+      "high": 4.8,
+      "unit": "MTPA",
+      "fy": "FY30",
+      "adds": true
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/9930371292_12112026182946_Transcript.pdf",
+   "symbol": "JUNIPER.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "3800fedef3669db3cb1568cca5bb9bd6ecd4b229.txt.gz",
+    "sha256": "555351c0d9533bd0068c9005c1186506aac4cde109ecbc4614cabd1820c7decc",
+    "chars": 33726,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "In October, we signed a binding memorandum of understanding with Imagicaa World Entertainment Limited for the proposed consideration of approximately INR248 crores at INR80 lakhs per key. The hotel should start contributing to our top line in Q4 of FY27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 of fy27",
+     "text": "Acquired Novotel Imagicaa (INR248 crores) to start contributing to the top line in Q4 of FY27",
+     "said_on": "2026-11-05",
+     "value": 248,
+     "unit": "cr"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Concept designs have been completed with civil tendering underway. We expect to break ground in Q3 of FY27.",
+     "due": "2026-12-31",
+     "due_basis": "q3 of fy27",
+     "text": "Grand Hyatt development with concept designs completed and civil tendering underway, expected to break ground in Q3 of FY27",
+     "said_on": "2026-11-05"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Construction for Phase 2 Bangalore comprising of 275 keys is underway. Excavation has been completed and foundation work is in progress. We expect the hotel to be operational by FY29.",
+     "due": "2029-03-31",
+     "due_basis": "fy29",
+     "text": "Phase 2 Bangalore with 275 keys expected to be operational by FY29",
+     "said_on": "2026-11-05",
+     "value": 275,
+     "unit": "keys"
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "But I think we are in line with our target of achieving at corporate level of 42% margin for the full year FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "On track for a 42% corporate EBITDA margin for the full year FY27",
+     "said_on": "2026-11-05",
+     "value": 42,
+     "unit": "%",
+     "target": {
+      "measure": "margin",
+      "of": "company",
+      "low": 42,
+      "high": 42,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/MBENG_12112026095934_trasncript_intimation.pdf",
+   "symbol": "MBEL.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "54ba2e4eeaa1086cb469c7d6ba804190fbbf6f7e.txt.gz",
+    "sha256": "d06cf70b3616f5f167f0b157201e35735dfb66ac2869b2e671de3b542328d139",
+    "chars": 31388,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Despite the current volatile situation, we are confident about delivering a revenue growth of over 25% in FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Revenue growth of over 25% in FY27",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 25,
+      "high": 25,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The structural steel capacity expansion project of 10,000 tons per annum in Sanand is expected to go on stream by Q1 of FY28 as per schedule, thus increasing our structural steel capacity to 22,000 metric tons per annum.",
+     "due": "2027-06-30",
+     "due_basis": "q1 of fy28",
+     "text": "Sanand structural steel expansion of 10,000 tons per annum by Q1 of FY28, taking capacity to 22,000 metric tons per annum",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "capacity",
+      "of": "part: structural steel, Sanand",
+      "low": 10000,
+      "high": 10000,
+      "unit": "tons per annum",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "We have now commenced work on the Cheyyar Brownfield expansion project involving an additional capacity of 20,000 tons per annum, which should become operational in Q3 of FY28. This will then make the combined PEB and structural steel capacity reach 154,000 metric tons per annum by Q3 of FY28.",
+     "due": "2027-12-31",
+     "due_basis": "q3 of fy28",
+     "text": "Cheyyar brownfield expansion of 20,000 tons per annum operational in Q3 of FY28, taking combined capacity to 154,000 metric tons per annum",
+     "said_on": "2026-11-05",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 20000,
+      "high": 20000,
+      "unit": "tons per annum",
+      "fy": "FY28",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "We intend to enter the UK market to start with and our target to commence business in this region is in FY28.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Target to commence business in the UK in FY28",
+     "said_on": "2026-11-05"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/EXCELINDUS_12112026200125_Transcript_Outcome.pdf",
+   "symbol": "EXCELINDUS.NS",
+   "kind": "transcript",
+   "date": "2026-11-12",
+   "text": {
+    "file": "97f3ecabd793604e235bac2f86d2761f596bc7f6.txt.gz",
+    "sha256": "6af6c3812222418d563d7f6c339e42c4e0dfda4f062bc9b583367b6ab0adafc9",
+    "chars": 38929,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "I am pleased to share that the project was successfully completed on 23rd July 2026, in line with the committed timeline and customer requirements.",
+     "due": "2026-07-23",
+     "due_basis": "july 2026",
+     "text": "Dedicated contract-manufacturing capacity completed on 23rd July 2026, on the committed timeline",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Our planned Q3 FY27 launches for new products in the Performance Solution range are on track.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy27",
+     "text": "Planned Q3 FY27 Performance Solutions launches on track",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Further, in the YP derivative range, we are targeting to launch a new product in Q4 FY27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy27",
+     "text": "Targeting a new YP derivative product in Q4 FY27",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Moving ahead, we expect the agrochemical market to remain subdued in the near term, with demand weakness likely to persist in Q3.",
+     "due": "2026-12-31",
+     "due_basis": "q3",
+     "text": "Agrochemical market expected to remain subdued, weakness likely through Q3",
+     "said_on": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SMSPHARMA_10112026163937_Transcript_Q2_2026.pdf",
+   "symbol": "SMSPHARMA.NS",
+   "kind": "transcript",
+   "date": "2026-11-10",
+   "text": {
+    "file": "9809943179924926e424b216a4ed122e0d775b29.txt.gz",
+    "sha256": "422794bf90e7e97e90a1971e3cd4c974d2eb92c621b2d594d920fc72210913bd",
+    "chars": 34710,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "For FY27, guidance was revenue growth of 15% with an EBITDA margin of 20%. With pricing in our key APIs expected to remain stable in the near term and on the back of a strong first half and the outlook for the rest of the year, we now expect to exceed both.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 guidance of 15% revenue growth and 20% EBITDA margin now expected to be exceeded",
+     "said_on": "2026-11-10",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 15,
+      "high": 15,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "Turning to our capex program, we have deployed INR160 crores of the INR280 crores program so far and the program remains on track for completion by FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Capex programme of ₹280 crore on track for completion by FY27",
+     "said_on": "2026-11-10",
+     "target": {
+      "measure": "capex",
+      "of": "company",
+      "low": 280,
+      "high": 280,
+      "unit": "crores",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Pilot scale production is targeted for Q4 FY27 and we expect our first CRO revenue from it in Q2 FY28.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy27",
+     "text": "Pilot scale peptide production targeted for Q4 FY27, with first CRO revenue in Q2 FY28",
+     "said_on": "2026-11-10"
+    },
+    {
+     "type": "promise",
+     "kind": "product",
+     "quote": "So far we have completed 6 filings, 4 in the first half and 2 more in October, well on track for our FY27 target of 10.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "10 filings in FY27, 6 completed so far",
+     "said_on": "2026-11-10",
+     "id": "smspharma-fy27-filings"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/GLAXO1924_08112026134503_AnalystMeetOutcome_-Transcript.pdf",
+   "symbol": "GLAXO.NS",
+   "kind": "transcript",
+   "date": "2026-11-08",
+   "text": {
+    "file": "b6f919272c2a3dd7d4688f4b18798025bcf7e1d9.txt.gz",
+    "sha256": "5c42263f76f1356c5b3a0e105a48e81686c464e7c57fa597b2b846e15ea6ea08",
+    "chars": 40095,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "We're very excited about, our launch of Blenrep, which is going to happen in the December quarter.",
+     "due": "2026-12-31",
+     "due_basis": "in the december",
+     "text": "Blenrep (multiple myeloma) launch in the December quarter",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "with the launch of the Hibsago, is Bepirovirsen in the coming 12 months. We should have the launch hopefully in India.",
+     "due": "2027-11-04",
+     "due_basis": "in the coming 12 months",
+     "text": "Hepatitis B drug Hibsago (bepirovirsen) launch in India targeted within the coming 12 months, pending approvals",
+     "said_on": "2026-11-04"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "so that we still have a blended growth rate in the area of 12%, 13% over the next five year period.",
+     "due": "2031-11-30",
+     "due_basis": "over the next five year",
+     "text": "Aspiration of a blended growth rate of 12% to 13% over the next five years",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 12,
+      "high": 13,
+      "unit": "%"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "so by the way the INR8,000 crores is an aspiration by 2031, right?",
+     "due": "2031-03-31",
+     "due_basis": "2031",
+     "text": "Reach about ₹8,000 crore revenue by 2031 (doubling the business)",
+     "said_on": "2026-11-04",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 8000,
+      "high": 8000,
+      "unit": "cr",
+      "fy": "FY31"
+     },
+     "id": "glaxo-8000cr-by-2031"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/LUMAXTECH_03112026181029_LATLEarningCallTranscript03112026.pdf",
+   "symbol": "LUMAXTECH.NS",
+   "kind": "transcript",
+   "date": "2026-11-03",
+   "text": {
+    "file": "c117edadb80b831e8975d349cb2b43f46501af12.txt.gz",
+    "sha256": "1b4606f27cd10dde404af3b9ff2d4358b2e6536199cec87cd0bbd45baa764e70",
+    "chars": 43867,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "At Lumax Greenfuel Energy Solutions, we are pleased to report that the Nashik facility has commenced production in Q3 FY 27, the ongoing quarter, supplying ferrule-less tubes and fittings and receptacles to Mahindra & Mahindra.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy 27",
+     "text": "Nashik facility has commenced production in Q3 FY 27",
+     "said_on": "2026-10-27"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "It is expected to be commissioned in 2 phases, starting Q3 FY 28, with a peak annual turnover of around INR 500 crore post-commissioning.",
+     "due": "2027-12-31",
+     "due_basis": "q3 fy 28",
+     "text": "New Mechatronics facility at Manesar to be commissioned in 2 phases from Q3 FY 28, peak annual turnover around INR 500 crore",
+     "said_on": "2026-10-27",
+     "target": {
+      "measure": "revenue",
+      "of": "part: new Mechatronics facility",
+      "low": 500,
+      "high": 500,
+      "unit": "cr"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "The guidance for the year continues to remain around INR 300 crore, including the new greenfield expansion in the Mechatronics, Advanced Plastics and Alternate Fuels divisions, which is expected to begin the SOP (Start of Production) in the H2 of financial year.",
+     "due": "2027-03-31",
+     "due_basis": "h2",
+     "text": "Capex guidance for the year of around INR 300 crore, with SOP of new greenfield expansion in the second half",
+     "said_on": "2026-10-27",
+     "value": 300,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "company",
+      "low": 300,
+      "high": 300,
+      "unit": "cr"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "By FY 31, we aspire to more than double our current revenue base to around INR 11,000 crore, fuelled by a blend of organic excellence and strategic inorganic opportunities.",
+     "due": "2031-03-31",
+     "due_basis": "fy 31",
+     "text": "Aspiration to more than double the revenue base to around INR 11,000 crore by FY 31",
+     "said_on": "2026-10-27",
+     "target": {
+      "measure": "revenue",
+      "of": "company",
+      "low": 11000,
+      "high": 11000,
+      "unit": "cr",
+      "fy": "FY31"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SHARDACROP_06112026115709_NSE.pdf",
+   "symbol": "SHARDACROP.NS",
+   "kind": "transcript",
+   "date": "2026-11-06",
+   "text": {
+    "file": "cbfde1e4971edc322cf39ee20b002c9af010c671.txt.gz",
+    "sha256": "b7fcdadb9b13f569d42fa6484de008c21714446b85f94c3b8c08095ab63725eb",
+    "chars": 33968,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We continue to maintain our FY27 revenue growth guidance to 10%  to 15%.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 revenue growth guidance of 10% to 15% maintained",
+     "said_on": "2026-11-02",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 10,
+      "high": 15,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "We also expect EBITDA margins to improve through the year and remain between 1 8% to 20% for FY27, supported by better product mix and operating leverages in the second half.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "EBITDA margins expected to improve through the year on better mix and operating leverage in the second half",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "FY27, we aim to increase product registrations with a planned capex of INR550 crores to INR600 crores",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 registration capex planned at ₹550 to ₹600 crore",
+     "said_on": "2026-11-02",
+     "value": 600,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "company",
+      "low": 550,
+      "high": 600,
+      "unit": "cr",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Sir, I feel the development that has happened in the first half  are not normal. They are going to move towards the normality in the second half.",
+     "due": "2027-03-31",
+     "due_basis": "second half",
+     "text": "First-half weakness (Europe drought, destocking) seen normalising in the second half",
+     "said_on": "2026-11-02"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SARDAEN_07112026140945_SEML.pdf",
+   "symbol": "SARDAEN.NS",
+   "kind": "transcript",
+   "date": "2026-11-07",
+   "text": {
+    "file": "d087011ef0e7bbe43cb43776cdca957ebfff9b9c.txt.gz",
+    "sha256": "a63a52896312e177973700ebfce8a9153bcccfddb946bdfb11c2e7ad19732d6b",
+    "chars": 29445,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "And in thermal, it will be substantially higher because of the improved market conditions as well as higher generation in the second half.",
+     "due": "2027-03-31",
+     "due_basis": "second half",
+     "text": "Thermal profitability expected substantially higher in the second half on better market conditions and higher generation",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "On mining, development of the Shahpur West high-grade coal mine remains on schedule with commissioning targeted before the end of the current financial year.",
+     "due": "2027-03-31",
+     "due_basis": "current financial year",
+     "text": "Shahpur West coal mine commissioning targeted before the end of the current financial year",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Our 50-megawatt captive solar project is expected to be commissioned in the next quarter, subject to resolution of right-of-way issues affecting the transmission line.",
+     "due": "2027-03-31",
+     "due_basis": "next quarter",
+     "text": "50 MW captive solar project expected to be commissioned next quarter, subject to transmission right-of-way",
+     "said_on": "2026-11-02",
+     "value": 50,
+     "unit": "MW",
+     "target": {
+      "measure": "capacity",
+      "of": "part: captive solar project",
+      "low": 50,
+      "high": 50,
+      "unit": "MW"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "approval",
+     "quote": "We expect to receive environmental clearance within the current financial year.",
+     "due": "2027-03-31",
+     "due_basis": "current financial year",
+     "text": "Environmental clearance for thermal expansion within the current financial year",
+     "said_on": "2026-11-02",
+     "id": "sardaen-thermal-expansion-ec-fy27"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/NUVOCO_29102026144307_SEIntimation_Transcript.pdf",
+   "symbol": "NUVOCO.NS",
+   "kind": "transcript",
+   "date": "2026-10-29",
+   "text": {
+    "file": "db64f58f8c2fc8c37a06bfd34c9408dbc42be583.txt.gz",
+    "sha256": "cbf321b1d060aaef610475b7f5a6a0da43ae5585817dab363c818902c4341a26",
+    "chars": 46069,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "At Kutch, project activities are progressing as planned, with phased operationalization planned from Q3 FY27.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy27",
+     "text": "Kutch project with phased operationalization planned from Q3 FY27",
+     "said_on": "2026-10-23"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Today, Nuvoco has a diversified manufacturing presence across the East, North and West and is well-positioned to reach 35 million tons of cement capacity by FY28, representing nearly 15-times growth over the past decade.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "Positioned to reach 35 million tons of cement capacity by FY28",
+     "said_on": "2026-10-23",
+     "value": 35,
+     "unit": "million tons",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 35,
+      "high": 35,
+      "unit": "million tons",
+      "fy": "FY28"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "As I mentioned in my previous call, our target is in Q4 of this year, we will get into 2-million-ton annualized volume in Gujarat.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Target of 2-million-ton annualized volume in Gujarat in Q4 of this year",
+     "said_on": "2026-10-23",
+     "value": 2,
+     "unit": "million tons"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "But if you put a blended growth for India, I'm really looking at about 8% industry growth in H2.",
+     "due": "2027-03-31",
+     "due_basis": "h2",
+     "text": "About 8% blended industry growth expected in H2",
+     "said_on": "2026-10-23",
+     "value": 8,
+     "unit": "%"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/AARTIIND_06112026172747_AARTIIND_Transcript.pdf",
+   "symbol": "AARTIIND.NS",
+   "kind": "transcript",
+   "date": "2026-11-06",
+   "text": {
+    "file": "f11603d3b2fc2f5872c89e3166b5fbc12c43f885.txt.gz",
+    "sha256": "373ad97eec2fa0b7f50c9c97c47a44fc9fb4d12c313d567019516e8c9f55fc39",
+    "chars": 61109,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "Our product portfolio continues to expand across energy, agrochemical intermediates, advanced polymer formulations, and pharma building blocks, supported by our planned FY27 CAPEX of Rs. 700 crore to Rs. 800 crore.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Planned capex of 700 to 800 crore for the year",
+     "said_on": "2026-11-06",
+     "value": 800,
+     "unit": "cr",
+     "target": {
+      "measure": "capex",
+      "of": "company",
+      "low": 700,
+      "high": 800,
+      "unit": "cr",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "In Zone-IV, we plan to introduce 5 to 10 products in FY27, expanding to 20 to 25 products across 5 different chemistry blocks by FY28.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "5 to 10 products planned in the new zone this year, expanding to 20 to 25 products by next year",
+     "said_on": "2026-11-06",
+     "value": 25,
+     "unit": "products",
+     "target": {
+      "measure": "other",
+      "of": "part: Zone IV",
+      "low": 20,
+      "high": 25,
+      "unit": "products",
+      "fy": "FY28"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "The aspiration is to get Zone IV additive to EBITDA in FY28 itself and that is the current plan.",
+     "due": "2028-03-31",
+     "due_basis": "fy28",
+     "text": "New zone aimed to add to EBITDA in the next fiscal year",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "While softness in the PDA chain created a short-term drag on our Q2 FY27 performance, we expect traction to resume in Q3 FY27, underpinned by accelerating DCB demand.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy27",
+     "text": "Traction expected to resume in the third quarter on accelerating demand for one product chain",
+     "said_on": "2026-11-06"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/flair2016_07112026162010_BSE_NSE_Intimation_Transcript_of_Investor_call_Q2_FY_26-27.pdf",
+   "symbol": "FLAIR.NS",
+   "kind": "transcript",
+   "date": "2026-11-07",
+   "text": {
+    "file": "04003a97cc652815874501d7fa4e9c4452b55b8a.txt.gz",
+    "sha256": "d0bab5dc4846943dcc23f4debb7f71a4b0d871b4229434c291a8d2b1222cdcc3",
+    "chars": 47634,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Despite the disruptions experienced during the first half, we remain confident of delivering annual revenue growth of 12% or higher in FY '27.",
+     "due": "2027-03-31",
+     "due_basis": "fy '27",
+     "text": "Confident of annual revenue growth of 12% or higher in FY27",
+     "said_on": "2026-11-03",
+     "value": 12,
+     "unit": "%",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 12,
+      "high": 12,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "The fourth stainless Steel bottle manufacturing line is expected to be ready for commercial production by Q4 FY '27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy '27",
+     "text": "Fourth stainless steel bottle manufacturing line expected to be ready for commercial production by Q4 FY27",
+     "said_on": "2026-11-03"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Beyond FY '27, our medium-term growth aspirations remain intact, and we would like to reiterate our guidance of approximately 15% year-on-year revenue growth.",
+     "due": "2027-03-31",
+     "due_basis": "fy '27",
+     "text": "Medium-term guidance of approximately 15% year-on-year revenue growth beyond FY27 reiterated",
+     "said_on": "2026-11-03",
+     "value": 15,
+     "unit": "%"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/STEELCAS_19112026175749_Steelcast-Transcript_Q2FY27Merged.pdf",
+   "symbol": "STEELCAS.NS",
+   "kind": "transcript",
+   "date": "2026-11-19",
+   "text": {
+    "file": "0549e3c1b47d26ae6cb5bdc039f4b206ee3f4353.txt.gz",
+    "sha256": "394320092fa14957c5d2fca7affa6d9982812a6d978d908ef095a79cb9da0553",
+    "chars": 45804,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "For FY27, management is maintaining its revenue growth guidance of approximately 30%.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "FY27 revenue growth guidance of approximately 30% maintained",
+     "said_on": "2026-11-13",
+     "value": 30,
+     "unit": "%",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 30,
+      "high": 30,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Management is currently targeting commissioning of the new foundry around 1 April 2028, while making efforts to complete the project earlier, if feasible.",
+     "due": "2028-04-01",
+     "due_basis": "april 2028",
+     "text": "New foundry targeted for commissioning around 1 April 2028",
+     "said_on": "2026-11-13"
+    },
+    {
+     "type": "driver",
+     "kind": "capex",
+     "quote": "These 2 plants are targeted for commissioning by 31 December '26 and are expected to generate annual power cost savings of approximately INR4.5 crores.",
+     "due": "2026-12-31",
+     "due_basis": "december '26",
+     "text": "Hybrid power and solar plants targeted for commissioning by 31 December '26 to save about INR4.5 crores a year",
+     "said_on": "2026-11-13",
+     "value": 4.5,
+     "unit": "cr"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_03112026134115_Stxintimationtranscript03112026.pdf",
+   "symbol": "HEROMOTOCO.NS",
+   "kind": "transcript",
+   "date": "2026-11-03",
+   "text": {
+    "file": "084a8dcd73e45926174aaab0d865b19cd1dd665b.txt.gz",
+    "sha256": "e68c9c328f8883a06648c89857490345edfbd185193a64e4077dc8ffb8822fd6",
+    "chars": 55349,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "Backed by these measures, we expect margins in quarter 3 to remain stable. Over the medium term, our primary focus remains driving EBITDA growth while steadily progressing towards our target EBITDA margin's corridor of 14% to 16%.",
+     "due": "2026-12-31",
+     "due_basis": "quarter 3",
+     "text": "Margin expected stable in Q3, medium-term target corridor stated",
+     "said_on": "2026-11-03",
+     "target": {
+      "measure": "margin",
+      "of": "company",
+      "low": 14,
+      "high": 16,
+      "unit": "%"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We do expect getting back to growth. In fact, our expectation is to double-digit growth back in Q3 and Q4.",
+     "due": "2027-03-31",
+     "due_basis": "q4",
+     "text": "Management expects growth back to double digits in Q3 and Q4",
+     "said_on": "2026-11-03"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "We will continue to address the white spaces in our premium portfolio through further launches and you can look for 3 to 4 key launches in the remaining part of this financial year in our premium segment.",
+     "due": "2027-03-31",
+     "due_basis": "this financial year",
+     "text": "Three to four premium launches in the rest of the financial year",
+     "said_on": "2026-11-03",
+     "target": {
+      "measure": "other",
+      "of": "part: premium segment",
+      "low": 3,
+      "high": 4,
+      "unit": "launches"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/PSB_27102026183631_bsense27102026tr.pdf",
+   "symbol": "PSB.NS",
+   "kind": "transcript",
+   "date": "2026-10-27",
+   "text": {
+    "file": "10128aeb03bebe7dd8fa54bc5364302fc373ca8a.txt.gz",
+    "sha256": "759d1122e7eb949777d58ee872a2faddef762eb0f5ef9760d7fa31c7627e2c53",
+    "chars": 35812,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "We continue to expect the gross NPA to be below 2% by the end of March.",
+     "due": "2027-03-31",
+     "due_basis": "end of march.",
+     "text": "Gross NPA expected to be below 2% by the end of March",
+     "said_on": "2026-10-19"
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "As we have said earlier, our guidance is that the RAM advances percentage could be around 65% for the current year, and we will take it up to 70% by March 2028 (FY 2027-28).",
+     "due": "2028-03-31",
+     "due_basis": "fy 2027-28",
+     "text": "RAM advances around 65% for the current year, to 70% by March 2028 (FY 2027-28)",
+     "said_on": "2026-10-19"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "I think overall, the bank is in the pivot of now reaching a Rs.3 lakh crore business by the end of this financial year and Rs.4 lakh crore by the end of FY ’29.",
+     "due": "2029-03-31",
+     "due_basis": "fy '29",
+     "text": "Rs.3 lakh crore business by the end of this financial year and Rs.4 lakh crore by the end of FY ’29",
+     "said_on": "2026-10-19"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/TUFAIL_27102026175427_Transcripts_27102026.pdf",
+   "symbol": "J&KBANK.NS",
+   "kind": "transcript",
+   "date": "2026-10-27",
+   "text": {
+    "file": "1187c72dfd924cbc2a922c8ea428cef919a40552.txt.gz",
+    "sha256": "b3b57f7649a50fc6501a296cc2ac2da8bbd6fb44f1f473d6a79bdba91c153a36",
+    "chars": 38546,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "The revised guidance for FY 2026-27 would be credit growth of 14% plus, deposit growth of 12% plus, CASA to be 42% plus.",
+     "due": "2027-03-31",
+     "due_basis": "fy 2026-27",
+     "text": "Revised FY27 guidance: loan growth 14% plus",
+     "said_on": "2026-10-22",
+     "value": 14,
+     "unit": "%",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "aum",
+      "low": 14,
+      "high": 14,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "The revised guidance for FY 2026-27 would be credit growth of 14% plus, deposit growth of 12% plus, CASA to be 42% plus. There should be a considerable improvement in NIM, ROA to be around 1.20% and GNPA to be below 2%.",
+     "due": "2027-03-31",
+     "due_basis": "fy 2026-27",
+     "text": "Return on assets guided to around 1.20% for FY27",
+     "said_on": "2026-10-22",
+     "value": 1.2,
+     "unit": "%",
+     "target": {
+      "measure": "other",
+      "of": "company",
+      "low": 1.2,
+      "high": 1.2,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "the increasing contribution of RAM segment to our incremental credit portfolio, coupled with the recent repo rate hike, is expected to support an improvement in the yield from the third quarter onwards.",
+     "due": "2026-12-31",
+     "due_basis": "third quarter",
+     "text": "Yield on advances expected to improve from the third quarter onwards",
+     "said_on": "2026-10-22"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/Harsha_06112026142552_Transcript_of_Earning_Call_Q2FY2027.pdf",
+   "symbol": "HARSHA.NS",
+   "kind": "transcript",
+   "date": "2026-11-06",
+   "text": {
+    "file": "11ce2d6d1c89f60b07484a7aa8edbc9b72194c64.txt.gz",
+    "sha256": "3dd030a3314e44a59d452dd743835065f1705c8f3b67f32a0d577ada78189bed",
+    "chars": 51703,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "To sum it up, I want to reaffirm the previous growth guidance given in the earlier calls that it is to say, on a full year basis, FY 2027, we should achieve a sales growth in mid- to high teens in India, while on a consolidated basis, it could be anywhere between 10% to 12%.",
+     "due": "2027-03-31",
+     "due_basis": "fy 2027",
+     "text": "FY 2027 sales growth in mid- to high teens in India and 10% to 12% consolidated reaffirmed",
+     "said_on": "2026-11-06",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 10,
+      "high": 12,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "And similarly, China brownfield expansion where we are creating capacities for manufacturing of steel Cages for industrial and auto sector, that should commence production somewhere in quarter 3 FY 2028.",
+     "due": "2027-12-31",
+     "due_basis": "quarter 3 fy 2028",
+     "text": "China brownfield expansion to commence production in quarter 3 FY 2028",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "promise",
+     "kind": "other",
+     "quote": "We believe that this will be a good viable model, a medium-term strategy where our target is to arrest operating losses incurred in Romania, which we believe we can achieve by end of current financial year.",
+     "due": "2027-03-31",
+     "due_basis": "current financial year",
+     "text": "Arrest operating losses in Romania by the end of the current financial year",
+     "said_on": "2026-11-06",
+     "id": "harsha-romania-losses"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/SATIN_03112026155807_SCNLTRANSCRIPT.pdf",
+   "symbol": "SATIN.NS",
+   "kind": "transcript",
+   "date": "2026-11-03",
+   "text": {
+    "file": "122f85a96c8cc209df682bf0fc8fe2197fa8c8e5.txt.gz",
+    "sha256": "b9e3e2f007ef0d6c7ebc17207ad2ea85d8981b1415f1625b8048463bb9894823",
+    "chars": 49744,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "Our long-term target of INR32,000 crores of consolidated AUM by 2030 is unchanged, with 30% from non- microfinance business.",
+     "due": "2030-03-31",
+     "due_basis": "2030",
+     "text": "Long-term target of ₹32,000 crore consolidated AUM by 2030",
+     "said_on": "2026-10-29",
+     "value": 32000,
+     "unit": "cr",
+     "target": {
+      "measure": "aum",
+      "of": "company",
+      "low": 32000,
+      "high": 32000,
+      "unit": "cr",
+      "fy": "FY30"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "product",
+     "quote": "Non-MFI portfolio now stands at 20% of consolidated AUM against 15% a year ago, and we are on track to achieve the target of 30% by 2030.",
+     "due": "2030-03-31",
+     "due_basis": "2030",
+     "text": "Non-microfinance share at 20% of AUM, targeting 30% by 2030",
+     "said_on": "2026-10-29",
+     "value": 30,
+     "unit": "%",
+     "target": {
+      "measure": "other",
+      "of": "part: non-microfinance portfolio",
+      "low": 30,
+      "high": 30,
+      "unit": "%",
+      "fy": "FY30"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "On guidance, let me set out where we stand against FY27 guidance we gave you. On standalone credit cost, we guided 3% to 3.5%.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "Standalone credit cost of 3% to 3.5% for FY27",
+     "said_on": "2026-10-29",
+     "target": {
+      "measure": "other",
+      "of": "part: standalone",
+      "low": 3,
+      "high": 3.5,
+      "unit": "%",
+      "fy": "FY27"
+     },
+     "id": "satin-fy27-credit-cost"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ATHERENERGY_30102026150952_EarningscallQ2FY26signed.pdf",
+   "symbol": "ATHERENERG.NS",
+   "kind": "transcript",
+   "date": "2026-10-30",
+   "text": {
+    "file": "16816c19206635cc7d51e12d6fa23e0825de1164.txt.gz",
+    "sha256": "b5e4c2f2970fe9c6c7d6c517f83556138087ca026dc7f9c2ced2184953522181",
+    "chars": 45094,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "And AURIC Phase 1, which is going live and will finish complete installation of its capex by Q4 FY27, adds an incremental 42,000 units, which means a net capacity of 77,000 units per month.",
+     "due": "2027-03-31",
+     "due_basis": "q4 fy27",
+     "text": "New plant phase adds 42,000 units a month of capacity, with installation complete by the fourth quarter of FY27",
+     "said_on": "2026-10-30",
+     "value": 42000,
+     "unit": "units a month",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 42000,
+      "high": 42000,
+      "unit": "units a month",
+      "fy": "FY27",
+      "adds": true
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Trial production is expected to start in the next few weeks. So very much on track for Q3 FY27. And we expect to finish our capex installation and hence, capacity installation by Q4 FY27.",
+     "due": "2026-12-31",
+     "due_basis": "q3 fy27",
+     "text": "Trial production on track for the third quarter of FY27",
+     "said_on": "2026-10-30"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "taking our total installed capacity up from 9.2 lakh units, which is where we were -- we would have been by, let's say, middle of next year to 11.4 lakh units by Q2 FY28.",
+     "due": "2027-09-30",
+     "due_basis": "q2 fy28",
+     "text": "Total installed capacity expected to reach 11.4 lakh units by the second quarter of FY28",
+     "said_on": "2026-10-30",
+     "value": 11.4,
+     "unit": "lakh units",
+     "target": {
+      "measure": "capacity",
+      "of": "company",
+      "low": 11.4,
+      "high": 11.4,
+      "unit": "lakh units",
+      "fy": "FY28"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/ADVAITENERGY_05112026232429_AETL_Transcript_SE_s.pdf",
+   "symbol": "ADVAIT.NS",
+   "kind": "transcript",
+   "date": "2026-11-05",
+   "text": {
+    "file": "1b1fb12aa28b62b948f3c2a03ab265b78f4762e9.txt.gz",
+    "sha256": "e5794e5e3b38486826335fcab2f3f8d688e5213f0463accec521e12cbd62b389",
+    "chars": 47205,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "order",
+     "quote": "Our consolidated order book including the L1 positions stood at about INR 1,575 crores as on September 30th, 2026, reflecting year- on-year growth by 47%.",
+     "due": "2026-09-30",
+     "due_basis": "september 30th, 2026",
+     "text": "Consolidated order book including L1 positions of about INR 1,575 crores, up 47% year on year",
+     "said_on": "2026-11-02",
+     "value": 1575,
+     "unit": "cr"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "At Gangad, Gujarat, the work is progressing towards planned Phase 1 operationalization of our integrated manufacturing facility by Q4 financial year '27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 financial year '27",
+     "text": "Phase 1 of the integrated Gangad facility planned to be operational by Q4 financial year '27",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "For our 2.5 GWh BESS manufacturing facility, which can be expandable up to 5 GWh, We have placed the final plant and machinery orders, and the plant is expected to be operational by Q4 financial year '27.",
+     "due": "2027-03-31",
+     "due_basis": "q4 financial year '27",
+     "text": "2.5 GWh battery manufacturing plant expected to be operational by Q4 financial year '27",
+     "said_on": "2026-11-02",
+     "value": 2.5,
+     "unit": "GWh"
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/UNICOMMERCE_02112026170508_Unicommerce_Transcript_-_Q2FY27.pdf",
+   "symbol": "UNIECOM.NS",
+   "kind": "transcript",
+   "date": "2026-11-02",
+   "text": {
+    "file": "1d23cb140f57263ba6dd9b9f9f0df240b531d22d.txt.gz",
+    "sha256": "89352bd3d8d8b10a2e45d1ecf64d798ba0088e9893bbef62b213503d4279cb0e",
+    "chars": 50346,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "For Shipway specifically, we expect the business to achieve adjusted EBITDA profitability starting Quarter 3 FY27, followed by PAT profitability starting Quarter 4 FY27.",
+     "due": "2026-12-31",
+     "due_basis": "quarter 3 fy27",
+     "text": "Shipway expected to reach adjusted EBITDA profitability from Q3 FY27 and PAT profitability from Q4 FY27",
+     "said_on": "2026-11-02"
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "We remain confident of delivering more than 15% year-on-year revenue growth in Uniware from Quarter 4 FY27 onwards.",
+     "due": "2027-03-31",
+     "due_basis": "quarter 4 fy27",
+     "text": "Uniware revenue growth of more than 15% expected from Q4 FY27 onwards",
+     "said_on": "2026-11-02",
+     "target": {
+      "measure": "growth",
+      "of": "part: Uniware",
+      "growth_of": "revenue",
+      "low": 15,
+      "high": 15,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "driver",
+     "kind": "demand",
+     "quote": "For Shipway, we continue to expect year-on-year revenue growth to accelerate to more than 20% from Quarter 4 FY27 onwards.",
+     "due": "2027-03-31",
+     "due_basis": "quarter 4 fy27",
+     "text": "Shipway revenue growth to accelerate to more than 20% from Q4 FY27 onwards",
+     "said_on": "2026-11-02",
+     "target": {
+      "measure": "growth",
+      "of": "part: Shipway",
+      "growth_of": "revenue",
+      "low": 20,
+      "high": 20,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    }
+   ]
+  },
+  {
+   "url": "https://nsearchives.nseindia.in/corporate/GLS_06112026152139_Transcript_BSE_NSE_Signed.pdf",
+   "symbol": "ALIVUS.NS",
+   "kind": "transcript",
+   "date": "2026-11-06",
+   "text": {
+    "file": "2227515a5ab7bee25ed59814a649eab462c36b6a.txt.gz",
+    "sha256": "63e3832317cc583fd053f95d88ccd1cd8af0d1160dd0aa4052835a0e17d36642",
+    "chars": 46345,
+    "via": "pypdf"
+   },
+   "items": [
+    {
+     "type": "driver",
+     "kind": "capacity",
+     "quote": "Coming to our expansion plans, the Solapur facility continues to progress as planned and Phase 1 is expected to become operational in Q3 of FY27.",
+     "due": "2026-12-31",
+     "due_basis": "q3 of fy27",
+     "text": "Solapur facility Phase 1 expected operational in Q3 of FY27",
+     "said_on": "2026-11-06"
+    },
+    {
+     "type": "driver",
+     "kind": "margin",
+     "quote": "We are confident of delivering EBITDA margins in the 35% to 36% range in FY27.",
+     "due": "2027-03-31",
+     "due_basis": "fy27",
+     "text": "EBITDA margins of 35% to 36% targeted in FY27",
+     "said_on": "2026-11-06",
+     "target": {
+      "measure": "margin",
+      "of": "company",
+      "low": 35,
+      "high": 36,
+      "unit": "%",
+      "fy": "FY27"
+     }
+    },
+    {
+     "type": "promise",
+     "kind": "results",
+     "quote": "So accordingly, we reiterate our FY27 revenue growth guidance of 10% to 12%.",
+     "due": "2027-05-30",
+     "due_basis": "fy27",
+     "text": "FY27 revenue growth guidance of 10% to 12% reiterated",
+     "said_on": "2026-11-06",
+     "target": {
+      "measure": "growth",
+      "of": "company",
+      "growth_of": "revenue",
+      "low": 10,
+      "high": 12,
+      "unit": "%",
+      "fy": "FY27"
+     },
+     "id": "alivus-fy27-growth"
+    }
+   ]
+  }
+ ]
+}

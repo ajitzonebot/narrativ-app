@@ -11,7 +11,7 @@ import pytest
 
 from scripts import check_contract as CC
 
-FIN_SAMPLE = 200  # all 1600 fin files take about 10 s; scripts/check_contract.py checks them all
+FIN_SAMPLE = 200  # per per-symbol folder (fin/, charts/, stocks/): all of them take about 18 s; scripts/check_contract.py checks them all
 
 
 @pytest.fixture(scope="module")
@@ -91,6 +91,34 @@ def test_feed_requires_waiting_and_queue_items(vs):
     f = _load("feed.json")
     assert ("$", "required") in _errors(vs, "feed.schema.json", {k: v for k, v in f.items() if k != "waiting"})
     assert ("$.items[0]", "required") in _errors(vs, "feed.schema.json", {**f, "items": [{"symbol": "X"}]})
+
+
+def _first(d: dict):
+    return next(iter(d))
+
+
+def test_breaks_in_the_other_app_files_are_caught(vs):
+    """One break per file of the kind the app would hide (a whole-file decode failure or a silent default)."""
+    r = _load("research.json")
+    k = _first(r)
+    one = {k: {**r[k], "outlook_score": 52.5}}  # Int? in Research: the whole map fails, no research anywhere
+    assert [kw for p, kw in _errors(vs, "research.schema.json", one) if p.endswith(".outlook_score")] == ["type"]
+    m = _load("memory.json")
+    st = {kk: v for kk, v in m["stocks"][0].items() if kk != "symbol"}  # MemStock.symbol has no default
+    assert ("$.stocks[0]", "required") in _errors(vs, "memory.schema.json", {**m, "stocks": [st]})
+    rot = _load("rotation.json")
+    sec = _first(rot["sectors"])
+    del rot["sectors"][sec]["ratio"]  # Rot.ratio defaults to 100.0: the point would sit at the centre of the map
+    assert [kw for p, kw in _errors(vs, "rotation.schema.json", rot) if p.startswith("$.sectors")] == ["required"]
+    ex = _load("extra_prices.json")
+    del ex["prices"]["NIFTY 50"]  # the portfolio snapshot records the Nifty close from here
+    assert ("$.prices", "required") in _errors(vs, "extra_prices.schema.json", ex)
+    ch = json.loads(sorted(CC.DATA.glob("charts/*.json"))[0].read_text())
+    ch["c"][0] = None  # List<Double>: the chart fails to decode
+    assert ("$.c[0]", "type") in _errors(vs, "charts.schema.json", ch)
+    rp = _load("replay.json")
+    del rp["variants"]["current rules"]  # HowWeKnowSheet returns early without it
+    assert ("$.variants", "required") in _errors(vs, "replay.schema.json", rp)
 
 
 def test_script_reports_and_exits_zero(capsys):

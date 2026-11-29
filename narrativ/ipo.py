@@ -258,7 +258,7 @@ def build(now: datetime | None = None) -> dict:
     for o in lst:
         od, cd = _day(o.get("openDate")), _day(o.get("closeDate"))
         board = "Mainboard" if (o.get("type") or "").lower() == "mainboard" else "SME"
-        up = _num(o.get("issuePrice"))
+        up = _num(o.get("issuePrice")) or None  # 0 means "not set yet" (Encube Ethicals, 29 Nov 2026): no price, not Rs 0
         lo_hi = [_num(x) for x in re.findall(r"[\d,.]+", (o.get("priceBand") or "").replace(",", ""))]
         if od and od > today:
             if len(upcoming) < 8:

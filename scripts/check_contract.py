@@ -8,8 +8,8 @@ app's models declare that the data always has (`required`), their types, and val
 
 Report only: prints one line per violation and exits 0.
 
-    python3 scripts/check_contract.py            # all fin/ files
-    python3 scripts/check_contract.py --fin 200  # a sample of 200 fin/ files
+    python3 scripts/check_contract.py            # every file of the per-symbol folders (fin/, charts/, stocks/)
+    python3 scripts/check_contract.py --fin 200  # a sample of 200 files from each per-symbol folder
 """
 from __future__ import annotations
 
@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ROOT / "schemas"
 DATA = ROOT / "docs" / "data"
 
-# data file (glob under docs/data) -> schema file under schemas/
+# data file (glob under docs/data) -> schema file under schemas/: every docs/data file the app reads (Repo get / cacheFirst
+# in android/app/src/main). The app also reads docs/app/version.json (VersionInfo), which is outside docs/data.
 CONTRACT = {
     "picks.json": "picks.schema.json",
     "feed.json": "feed.schema.json",
@@ -35,10 +36,31 @@ CONTRACT = {
     "calls.json": "calls.schema.json",
     "research_done.json": "research_done.schema.json",
     "fin/*.json": "fin.schema.json",
+    "charts/*.json": "charts.schema.json",
+    "stocks/*.json": "stocks.schema.json",
+    "research.json": "research.schema.json",
+    "memory.json": "memory.schema.json",
+    "rotation.json": "rotation.schema.json",
+    "replay.json": "replay.schema.json",
+    "ipo_today.json": "ipo_today.schema.json",
+    "data_issues.json": "data_issues.schema.json",
+    "schedule.json": "schedule.schema.json",
+    "runs.json": "runs.schema.json",
+    "holidays.json": "holidays.schema.json",
+    "extra_prices.json": "extra_prices.schema.json",
+    "industry_reasons.json": "industry_reasons.schema.json",
+    "industry_packs.json": "industry_packs.schema.json",
 }
 
 # Violations in the published data that are known and reported (not hidden): (file, JSON path, failed keyword) -> why.
-KNOWN: dict = {}  # (file, json path, keyword) -> why it is tolerated for now
+KNOWN: dict = {  # (file, json path, keyword) -> why it is tolerated for now
+    ("data_issues.json", "$.issues.a2cfc8553f", "required"):
+        "status fixed carries fixed_on, not corrected_on (narrativ/issues.py); the app reads only corrected_on, so it shows 'Fixed' with no day",
+    ("data_issues.json", "$.issues['9bcb6af308']", "required"):
+        "status fixed carries fixed_on, not corrected_on (narrativ/issues.py); the app reads only corrected_on, so it shows 'Fixed' with no day",
+    ("ipo_today.json", "$.upcoming[5].price_high", "exclusiveMinimum"):
+        "Encube Ethicals: issuePrice not set yet is written as 0.0, not null (narrativ/ipo.py); price_low is null, so no screen shows it",
+}
 
 MAX_MSG = 160
 
@@ -101,7 +123,7 @@ def line(v: dict) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--fin", type=int, default=0, help="validate a random sample of N fin/ files (default: all)")
+    ap.add_argument("--fin", type=int, default=0, help="validate a random sample of N files per per-symbol folder (default: all)")
     a = ap.parse_args(argv)
     vs = violations(a.fin or None)
     for v in vs:
