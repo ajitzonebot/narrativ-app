@@ -1,5 +1,23 @@
 [
  {
+  "version": "2.33.5",
+  "date": "2026-11-29",
+  "changes": [
+   {
+    "type": "improved",
+    "text": "Track record › Outcome mix: each outcome as a percentage of the Buys, with the goal shown below (feedback #286)"
+   },
+   {
+    "type": "fixed",
+    "text": "Track record keeps your place: coming back from a stock returns to where you were in the list (feedback #287)"
+   },
+   {
+    "type": "fixed",
+    "text": "Research queue › Completed: a row with only an outlook scan no longer opens an empty card (feedback #296)"
+   }
+  ]
+ },
+ {
   "version": "2.33.4",
   "date": "2026-11-28",
   "changes": [
