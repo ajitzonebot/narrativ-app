@@ -1,5 +1,35 @@
 [
  {
+  "version": "2.33.6",
+  "date": "2026-11-29",
+  "changes": [
+   {
+    "type": "new",
+    "text": "Stock page: the Narrativ button is now Story. Today (what they do, how it's going) and Next (what's changing, why it matters, can we trust it, price, watch), built only from checked data"
+   },
+   {
+    "type": "new",
+    "text": "Story: recent serious exchange filings shown in red under Watch; tap a quote or a filing to open its source; share icon on the sheet"
+   },
+   {
+    "type": "new",
+    "text": "Stock page share button: share summary, share the story, share as image, save as PDF, export as CSV, export as JSON (feedback #316)"
+   },
+   {
+    "type": "new",
+    "text": "Stocks tab: export the list on screen as CSV or PDF"
+   },
+   {
+    "type": "improved",
+    "text": "Stocks tab opens on all stocks (feedback #317)"
+   },
+   {
+    "type": "fixed",
+    "text": "A memory leak on the main screen, a chart crash on short price histories, and \"(null)\" in a Summary line"
+   }
+  ]
+ },
+ {
   "version": "2.33.5",
   "date": "2026-11-29",
   "changes": [
