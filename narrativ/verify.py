@@ -21,6 +21,8 @@ import requests
 CACHE = Path("data/source_cache")
 UA = {"User-Agent": "Mozilla/5.0 (research verifier)"}
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# triage.basis: what a first study's quick check read (the pack's docs_basis, narrativ/packs.py doc_basis)
+TRIAGE_BASIS = ("call", "results+annual_report", "results", "annual_report")
 
 
 def norm(s: str) -> str:
@@ -1090,12 +1092,15 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
                 why = "date and story (one sentence) are needed"
             elif not [u for u in tr.get("read") or [] if str(u).startswith("http")]:
                 why = "read must list the documents read (urls)"
-            elif tr.get("quote") or nums(tr.get("story", "")):
-                why = check(tr, ("story",))  # a quote, or a number in the sentence, must be verbatim in its source
+            elif tr.get("basis") and tr["basis"] not in TRIAGE_BASIS:  # the pack's docs_basis (owner, 29 Nov 2026)
+                why = f"basis must be one of {', '.join(TRIAGE_BASIS)}"
+            elif tr.get("quote") or nums(tr.get("story", "")) or nums(tr.get("note", "")):
+                why = check(tr, ("story", "note"))  # a quote, or a number in the sentence, must be verbatim in its source
             if why:
                 rej.append({"id": "triage", "field": "triage", "reason": why})
             else:
-                v["triage"] = {k: tr.get(k) for k in ("date", "outcome", "type", "story", "fails_on", "read", "quote", "source") if tr.get(k)}
+                v["triage"] = {k: tr.get(k) for k in ("date", "outcome", "type", "story", "fails_on", "basis", "note", "read", "quote", "source")
+                               if tr.get(k)}
         v["sentiment_score"] = None  # not shown until a sourced news-sentiment method exists
         out[sym] = v
         report[sym] = {"rejected": rej, "promises_verified": len(promises)}

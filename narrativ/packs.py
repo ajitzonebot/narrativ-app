@@ -3,7 +3,8 @@
 docs/data/packs/<symbol>.json (only today's queue; old packs are deleted):
   task, reason, decision so far, gaps to fill, key computed numbers, the latest transcript / presentation
   (exchange links) with forward-looking excerpts (verbatim sentences: a number + a guidance/capacity/order word,
-  with one sentence either side), flagged filings to review, open promises and checkpoints.
+  with one sentence either side), flagged filings to review, open promises and checkpoints. A first study with no readable
+  transcript or presentation gets its latest results filing and annual report instead (fallback_docs, docs_basis).
 Excerpts are verbatim text from the PDF, so quotes copied from them pass narrativ.verify (which re-reads the source).
 """
 import hashlib
@@ -401,6 +402,151 @@ def _results_doc(sym: str, ann_st: dict, today: date, days: int = 150) -> dict |
     return {"kind": "results", "date": d, "title": (txt or cat)[:140], "url": url}
 
 
+# ---------- First studies without a call (owner, 29 Nov 2026) ----------
+# 173 of the 178 first studies of 29 Nov waited for a call transcript or presentation their companies never file (small
+# companies that hold no calls). For the quick check only, the latest results filing and the latest annual report stand in
+# (pack fields fallback_docs and docs_basis; narrativ/next.py serves the stock on them). Full stories still need a call.
+AR_API = "https://www.nseindia.com/api/annual-reports"  # every annual report NSE holds for a stock (nsearchives .../AR_*.pdf)
+AR_CACHE = Path("data/source_cache/annual_reports.json")  # {symbol: {at, rows}}: NSE's list, asked again after AR_RECHECK_DAYS
+AR_RECHECK_DAYS = 7
+AR_DAYS = 550  # an annual report older than this is not the latest one (filed by September for a March year end)
+AR_RULE = "Annual report"  # data/doc_rules.json: announcements whose subject names the annual report (or BRSR)
+AR_SUBJECT = re.compile(r"annual report", re.I)
+# Measured 29 Nov 2026 on 5 first studies: annual reports are 200-310 pages (6-70 MB), 5-27 s to download and read; the
+# AGM notice and the contents page come first, so excerpts start at the Management Discussion and Analysis heading.
+MDA = re.compile(r"management(?:['’]s)?\s+discussions?\s*(?:and|&)\s*anal\s?ysis", re.I)  # pypdf: "ANAL YSIS"
+MDA_AFTER = re.compile(r"econom|industry|overview|outlook", re.I)
+AR_SPAN = 200_000
+# results / annual-report reads stop at this share of the pack time budget (config.PACK_MINUTES), so the driver hunts served
+# after the first studies (narrativ/next.py feed_order) still get their documents; a first study left out waits a day
+FALLBACK_SHARE = 0.65
+FALLBACK_KINDS = ("results", "annual_report")
+_AR: dict = {}
+_AR_STATE = {"loaded": False, "dirty": False}
+
+
+def _ar_store() -> dict:
+    if not _AR_STATE["loaded"]:
+        _AR_STATE["loaded"] = True
+        try:
+            _AR.update(json.loads(AR_CACHE.read_text()))
+        except (OSError, ValueError):
+            pass
+    return _AR
+
+
+def _ar_save() -> None:
+    if _AR_STATE["dirty"]:
+        AR_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        AR_CACHE.write_text(json.dumps(_AR, separators=(",", ":")))
+        _AR_STATE["dirty"] = False
+
+
+def _ar_date(r: dict) -> str | None:
+    """Date of a row of NSE's annual-report list: when it was broadcast; older rows carry '-', then 30 Sep of the year it ends."""
+    from datetime import datetime
+    try:
+        return datetime.strptime(str(r.get("broadcast_dttm") or "")[:11].title(), "%d-%b-%Y").date().isoformat()
+    except ValueError:
+        y = str(r.get("toYr") or "")
+        return f"{y}-09-30" if y.isdigit() else None
+
+
+def nse_annual_reports(sym: str, ns, today: date) -> list[dict]:
+    """NSE's annual reports of an NSE stock, newest first: [{date, fy, url}] (the latest 3; cached AR_RECHECK_DAYS days).
+    Not reachable: what was stored, asked again next run."""
+    if not sym.endswith(".NS"):
+        return []
+    st = _ar_store()
+    c = st.get(sym) or {}
+    if str(c.get("at") or "") >= str(today - timedelta(days=AR_RECHECK_DAYS)):
+        return c.get("rows") or []
+    j = ns.get(AR_API, params={"index": "equities", "symbol": sym.removesuffix(".NS")})
+    if not isinstance(j, dict):
+        return c.get("rows") or []
+    rows = [{"date": d, "fy": f"{r.get('fromYr')}-{r.get('toYr')}", "url": str(r["fileName"])}
+            for r in j.get("data") or [] if str(r.get("fileName") or "").startswith("http") and (d := _ar_date(r))]
+    rows = sorted(rows, key=lambda r: r["date"], reverse=True)[:3]
+    st[sym] = {"at": str(today), "rows": rows}
+    _AR_STATE["dirty"] = True
+    return rows
+
+
+def annual_report_doc(sym: str, ann_st: dict, today: date, ns) -> dict | None:
+    """The latest annual report (PDF, AR_DAYS): NSE's annual-report list, else an announcement whose subject names it."""
+    since = str(today - timedelta(days=AR_DAYS))
+    rows = [r for r in nse_annual_reports(sym, ns, today) if r["date"] >= since]
+    r = next((x for x in rows if x["url"].lower().split("?")[0].endswith(".pdf")), None)  # newest listed PDF (some are .zip)
+    if r:
+        return {"kind": "annual_report", "date": r["date"], "title": f"Annual report {r['fy']} (NSE annual reports)", "url": r["url"]}
+    ann = [r for r in (ann_st.get("rows") or {}).get(sym, []) if len(r) > 5 and r[5] == AR_RULE and r[3] and r[0] >= since
+           and AR_SUBJECT.search(f"{r[1]} {r[2]}") and str(r[3]).lower().split("?")[0].endswith(".pdf")]
+    if not ann:
+        return None
+    d, cat, txt, url, *_ = max(ann, key=lambda r: r[0])
+    return {"kind": "annual_report", "date": d, "title": (txt or cat)[:140], "url": url}
+
+
+def ar_section(text: str) -> str:
+    """The part of an annual report that holds the outlook: AR_SPAN characters from the Management Discussion and Analysis
+    heading that opens the section (followed closely by the economy / industry overview; not the contents page near the
+    start, nor a mention in the directors' report); the whole text when there is no such heading."""
+    for near, heading in ((150, True), (400, False), (2000, False)):  # a heading in capitals first (GEECEE's FY26 report)
+        for m in MDA.finditer(text):
+            if (m.start() > len(text) * 0.03 and (m.group().isupper() or not heading)
+                    and MDA_AFTER.search(text[m.end():m.end() + near])):
+                return text[m.start():m.start() + AR_SPAN]
+    return text
+
+
+def _short(ex_: list[str]) -> list[str]:
+    """Excerpts cut to SHORT_CHARS (enrich / recheck packs)."""
+    cut, n = [], 0
+    for x in ex_:
+        if n + len(x) > SHORT_CHARS:
+            break
+        cut.append(x); n += len(x)
+    return cut
+
+
+def fallback_doc(d: dict, ns) -> dict:
+    """Read a results filing or annual report for a first study's quick check: forward excerpts (verbatim), and for results
+    the notes too."""
+    txt, pages = _text(d["url"], ns)
+    d["fallback"] = True
+    if not txt or len(txt.strip()) <= 200:
+        d.update({"has_text": False, "excerpts": [], "note": "no text layer or not reachable: open the PDF yourself"})
+        return d
+    qd = quality(txt, pages)
+    d.update({"has_text": True, "pages": pages, "quality": qd,
+              "excerpts": _short(excerpts(ar_section(txt) if d["kind"] == "annual_report" else txt))})
+    if d["kind"] == "results":
+        d["notes"] = notes(txt)
+        d["note"] = "no call or presentation: quick check from this filing and the annual report; tables lose layout: open the PDF to quote a table"
+    else:
+        d["note"] = ("no call or presentation: quick check from this annual report and the results filing; excerpts start at "
+                     "Management Discussion and Analysis: open the PDF for the chairman's message and directors' report")
+    if qd["grade"] == "poor":
+        d["note"] = "poor text extraction (likely scanned or garbled): open the PDF yourself"
+    return d
+
+
+def doc_basis(docs: list[dict]) -> tuple[int, int, str | None]:
+    """-> (readable call transcripts / presentations, readable results / annual-report fallbacks, docs_basis: 'call',
+    'results+annual_report', 'results', 'annual_report' or None). Readable: text that does not grade poor."""
+    def ok(d):
+        return bool(d.get("has_text")) and (d.get("quality") or {}).get("grade") != "poor"
+    call = sum(1 for d in docs if d.get("kind") in ("transcript", "presentation") and ok(d))
+    fb = [d["kind"] for d in docs if d.get("fallback") and d.get("kind") in FALLBACK_KINDS and ok(d)]
+    basis = "call" if call else "+".join(k for k in FALLBACK_KINDS if k in fb) or None
+    return call, len(fb), basis
+
+
+def first_study(q: dict, theses: dict) -> bool:
+    """A never-studied stock's item (narrativ/next.py _group): the quick check first."""
+    return q.get("pos") == "first_study" or (q.get("task") == "enrich" and q.get("symbol") not in theses)
+
+
 def _docs_for(sym: str, ann_st: dict, ex: dict, today: date, transcripts: int = 2, days: int = 400) -> list[dict]:
     """Latest 2 call transcripts and the latest investor presentation within `days`: NSE announcements, then exchange filings
     (BSE for BSE-only listings). Companies that hold no calls simply have none."""
@@ -621,6 +767,7 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
             f.unlink()
     ns, t0, n_docs, n_ok = None, time.time(), 0, 0
     ir = {"tried": 0, "found": 0}
+    fb = {"tried": 0, "used": 0}  # first studies without a call: results / annual report looked for, and readable
     for q in queue:
         s = q["symbol"]
         L = (ev.get(s) or {}).get("L") or {}
@@ -666,12 +813,7 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
                     qd = quality(txt, pages)
                     ex_ = excerpts(txt)
                     if not review:  # enrich / recheck: about half the excerpt text
-                        cut, n = [], 0
-                        for x in ex_:
-                            if n + len(x) > SHORT_CHARS:
-                                break
-                            cut.append(x); n += len(x)
-                        ex_ = cut
+                        ex_ = _short(ex_)
                     d.update({"has_text": True, "pages": pages, "quality": qd, "excerpts": ex_})
                     if d["kind"] == "transcript" and review and not any("full_text" in x for x in docs):
                         d["full_text"] = full_transcript(txt)  # whole call: context, tone and analysts' questions
@@ -704,12 +846,7 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
                 n_ok += 1
                 ex_ = excerpts(txt)
                 if not review:
-                    cut, n = [], 0
-                    for x in ex_:
-                        if n + len(x) > SHORT_CHARS:
-                            break
-                        cut.append(x); n += len(x)
-                    ex_ = cut
+                    ex_ = _short(ex_)
                 d = {"kind": w["kind"], "date": None, "title": w["title"], "url": w["url"], "has_text": True, "pages": pages,
                      "quality": quality(txt, pages), "excerpts": ex_, "website_page": w["page"],
                      "source_note": "found on the company's investor page (not filed on the exchange): quote with this url; check the "
@@ -721,6 +858,22 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
         call = (calls or {}).get(s)
         if call:
             call = _latest_call_docs(call, docs, review, time.time() - t0 < max_minutes * 60)
+        # a first study with no readable call or presentation: its latest results filing and annual report (owner, 29 Nov 2026)
+        fb_checked = None
+        if checked and first_study(q, theses) and not doc_basis(docs)[0]:
+            fb_checked = time.time() - t0 < max_minutes * 60 * FALLBACK_SHARE
+            if fb_checked:
+                ns = ns or NSESession()
+                fb["tried"] += 1
+                for d in (_results_doc(s, ann_st, today), annual_report_doc(s, ann_st, today, ns)):
+                    if not d or d["url"] in {x.get("url") for x in docs}:
+                        continue
+                    f0 = _FETCHES[0]
+                    docs.append(fallback_doc(d, ns))
+                    n_docs += 1
+                    n_ok += bool(d.get("has_text"))
+                    if _FETCHES[0] != f0:
+                        time.sleep(0.4)
         Mx = mx.get(s) or {}
         nums = {k: val(Mx, k) for k in ("price", "mcap_cr", "revenue_ttm_cr", "pat_ttm_cr", "pe", "ev_ebitda", "roce_pct", "rev_yoy_pct",
                                          "rev_cagr_3y_pct", "ebitda_margin_pct", "de", "promoter_pct")}
@@ -740,8 +893,12 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
             if call.get("brief") and review:
                 pass  # AlphaStreet briefs removed (owner, 28 Nov 2026)
         pack["docs_checked"] = checked  # live feed (narrativ/next.py): readable call / presentation text, or not looked for yet
-        pack["readable_docs"] = sum(1 for d in docs if d.get("kind") in ("transcript", "presentation") and d.get("has_text")
-                                    and (d.get("quality") or {}).get("grade") != "poor")
+        # readable_docs: call transcripts / presentations; fallback_docs: a first study's results filing / annual report
+        pack["readable_docs"], pack["fallback_docs"], pack["docs_basis"] = doc_basis(docs)
+        if fb_checked is not None:
+            pack["fallback_checked"] = fb_checked  # False: the time budget ran out first; looked for in the next daily run
+        if pack["docs_basis"] not in (None, "call"):
+            fb["used"] += 1
         if thin:
             pack["thin_documents"] = thin
         if q.get("overdue"):  # kill switches / must-go-right items / promises past due: resolve each with filed evidence (or say none is filed)
@@ -750,6 +907,9 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
             pack["scan_gaps"] = q["scan_gaps"]
         if not any(d.get("kind") == "transcript" for d in docs):
             pack["no_call_note"] = "No call transcript in the last 400 days (the company may not hold calls): work from results filings, presentations and announcements"
+        if pack["docs_basis"] not in (None, "call"):
+            pack["no_call_note"] = ("No readable call transcript or presentation in the last 400 days: do the quick check from the "
+                                    "results filing and annual report in `documents` (docs_basis; tasks/catalyst.md first study)")
         # every pack carries the numbers, machine checks and Claude's checklist (small): a task can be turned into a full review
         # at any time (owner request, one-off override) without the checks going missing; documents stay task-sized
         # everything the app claims, with formula, inputs and source, for an independent check
@@ -775,9 +935,12 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
         from .funnel import research_missing
         pack["complete_record"] = research_missing(theses.get(s)) or ["complete: keep it current"]
         write_if_changed(OUT / f"{s}.json", json.dumps(pack, ensure_ascii=False, indent=0, default=str))
+    _ar_save()
     print(f"[packs] {len(queue)} packs, {n_docs} documents ({n_ok} with text), company websites tried {ir['tried']}, "
-          f"documents found there {ir['found']}, {time.time() - t0:.0f}s")
-    return {"packs": len(queue), "docs": n_docs, "with_text": n_ok, "website_tried": ir["tried"], "website_found": ir["found"]}
+          f"documents found there {ir['found']}, first studies without a call: results / annual report looked for {fb['tried']}, "
+          f"readable {fb['used']}, {time.time() - t0:.0f}s")
+    return {"packs": len(queue), "docs": n_docs, "with_text": n_ok, "website_tried": ir["tried"], "website_found": ir["found"],
+            "fallback_tried": fb["tried"], "fallback_used": fb["used"]}
 
 
 # ---------- Reading pipeline (narrativ/reader.py): stage 1 Flash-Lite, stage 2 Flash, stage 3 Claude ----------

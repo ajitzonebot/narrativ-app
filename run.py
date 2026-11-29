@@ -975,6 +975,8 @@ def main(limit: int | None) -> None:
                      waiting=len(waits), stale_reviews=sum(1 for s in syms if any("latest earnings call was available" in str(m) for m in dec[s].get("missing") or [])))
             H.source("research packs", packs=len(pk), with_transcript=sum(1 for x in pk if any(d.get("kind") == "transcript" for d in x.get("documents", []))),
                      no_call=sum(1 for x in pk if x.get("no_call_note")), documents=len(dd),
+                     first_study_results_or_annual_report=sum(1 for x in pk if x.get("docs_basis") not in (None, "call")),
+                     first_study_fallback_not_reached=sum(1 for x in pk if x.get("fallback_checked") is False),
                      poor_text=sum(1 for d in dd if (d.get("quality") or {}).get("grade") == "poor"),
                      weak_text=sum(1 for d in dd if (d.get("quality") or {}).get("grade") == "weak"))
         except Exception as e:  # noqa: BLE001

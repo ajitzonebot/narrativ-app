@@ -1,11 +1,29 @@
 {
- "versionCode": 109,
- "versionName": "2.33.6",
+ "versionCode": 110,
+ "versionName": "2.33.7",
  "date": "2026-11-29",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.6-b109/narrativ-v2.33.6-b109.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.7-b110/narrativ-v2.33.7-b110.apk",
  "sizeMb": 12.4,
- "sha256": "aeac31211c1fdf6b16f3bb219a6f28c622f85fdc38435ffe74cdc2acd9ba4853",
+ "sha256": "9046f7799e5041a364c813533e0dd903212e7dfd9e17af4a6aaa34d85a0b33d5",
  "changelog": [
+  {
+   "version": "2.33.7",
+   "date": "2026-11-29",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Search finds every stock, including those the rules removed (shown with a grey Not rated chip, after the live matches)"
+    },
+    {
+     "type": "improved",
+     "text": "A removed stock's page says Not rated, with why the rules removed it in the same box"
+    },
+    {
+     "type": "fixed",
+     "text": "Level tabs and Filings no longer show Loading forever on a removed stock"
+    }
+   ]
+  },
   {
    "version": "2.33.6",
    "date": "2026-11-29",

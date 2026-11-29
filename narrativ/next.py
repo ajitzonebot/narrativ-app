@@ -12,8 +12,9 @@ the daily run's groups in order (narrativ/requeue.py POS), with first studies af
 forward-driver hunts on stocks without a driver. A review run takes full reviews and red flags first; a catalyst run never
 takes them (only the review task sets `audit`). Skipped: a stock already worked today (theses.json `updated`), a first study
 of a stock researched since, a stock any run took in the last config.CLAIM_MINUTES (docs/data/claims/<run>.json, one file per
-run so two runs never conflict on a rebase; committed with the research), first studies or driver hunts whose pack found no readable call transcript or presentation,
-and a Buy whose only gap is the dated driver while its no_dated_driver search holds (no new document since).
+run so two runs never conflict on a rebase; committed with the research), driver hunts whose pack found no readable call transcript or presentation,
+first studies whose pack found neither that nor a readable results filing or annual report (owner, 29 Nov 2026), and a Buy
+whose only gap is the dated driver while its no_dated_driver search holds (no new document since).
 """
 import argparse
 import json
@@ -33,6 +34,8 @@ HUNTS = ("near", "no_driver")  # forward-driver hunts: nothing to find without a
 SLOT = {**{g: float(v[0]) for g, v in POS.items()}, "stale": 17.6, "first_study": 17.8}
 UNKNOWN_SLOT = 17.5
 STALE_DAYS = 4
+WAIT_CALL = "waiting for a readable call transcript or presentation"
+WAIT_FIRST = "waiting for a readable call, presentation, results filing or annual report"
 
 
 def _load(p: Path, default):
@@ -64,11 +67,13 @@ def as_served(it: dict, theses: dict) -> dict:
     return out
 
 
-def docs_ready(pack: dict | None) -> bool | None:
-    """True / False when the daily run looked for documents; None when it did not (old pack, light pack, time budget)."""
+def docs_ready(pack: dict | None, first_study: bool = False) -> bool | None:
+    """True / False when the daily run looked for documents; None when it did not (old pack, light pack, time budget).
+    A readable call transcript or presentation; for a first study, a readable results filing or annual report also does
+    (owner, 29 Nov 2026: the quick check of a company that holds no calls; narrativ/packs.py fallback_docs)."""
     if not pack or pack.get("light") or "docs_checked" not in pack or not pack.get("docs_checked"):
         return None
-    return (pack.get("readable_docs") or 0) > 0
+    return (pack.get("readable_docs") or 0) > 0 or (first_study and (pack.get("fallback_docs") or 0) > 0)
 
 
 def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task: str, today: str, now: datetime,
@@ -112,9 +117,9 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
             skipped["taken by a run in the last %d minutes" % config.CLAIM_MINUTES] += 1
             continue
         if g == "first_study" or (t == "enrich" and g in HUNTS):
-            ok = docs_ready(pack_of(s))
+            ok = docs_ready(pack_of(s), g == "first_study")
             if ok is False or (ok is None and g == "first_study"):
-                skipped["waiting for a readable call transcript or presentation"] += 1
+                skipped[WAIT_FIRST if g == "first_study" else WAIT_CALL] += 1
                 continue
         lead = 0 if task == "review" and t in REVIEW_TASKS else 1
         out.append((lead, SLOT.get(g, UNKNOWN_SLOT), i, it))
