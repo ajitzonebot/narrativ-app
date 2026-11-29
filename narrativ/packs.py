@@ -785,6 +785,8 @@ READER = Path("data/reader")
 READER_NOTE = ("Found by a free model ({model}, read {read}). Each quote is verified word for word in this document by code; `text` is the model's "
                "summary (`text_not_in_quote` lists numbers it added from elsewhere). Not evidence until you confirm it in context: conditions, later withdrawal, management not "
                "analyst, materiality. Confirmed rows go into drivers/promises with the same quote; then check the Q&A for anything missed.")
+LX_NOTE = (" The last {n} row(s) have source \"langextract\": a second free read ({model} through google/langextract) found them and "
+           "the first did not; same quote check, and a due date only where the quote states the period.")
 
 
 def _docling(d: dict) -> None:
@@ -824,8 +826,14 @@ def attach_reader(d: dict, store: dict | None = None) -> bool:
     for m in ("flash", "lite"):
         r = e.get(m) or {}
         if "rows" in r:
-            d["reader"] = {"model": r.get("model"), "read": r.get("at"), "rows": r["rows"],
+            from .reader import lx_extra  # lane E (langextract, transcripts): rows the reader's lane did not find, after its own
+            lx = e.get("lx") or {}
+            extra = lx_extra(lx.get("rows"), r["rows"])
+            d["reader"] = {"model": r.get("model"), "read": r.get("at"), "rows": r["rows"] + extra,
                            "note": READER_NOTE.format(model=r.get("model"), read=r.get("at"))}
+            if extra:
+                d["reader"]["langextract"] = {"model": lx.get("model"), "read": lx.get("at"), "rows": len(extra)}
+                d["reader"]["note"] += LX_NOTE.format(n=len(extra), model=lx.get("model"))
             return True
     return False
 

@@ -570,8 +570,12 @@ def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dic
             rp = Path("data/reader/store.json")
             for url, e in (json.loads(rp.read_text()) if rp.exists() else {}).items():
                 r = next((e[m] for m in ("flash", "lite") if "rows" in (e.get(m) or {})), None)
-                for x in (r or {}).get("rows") or []:
-                    add(e.get("s"), f"reader:{r.get('model')}", [url, x.get("text"), x.get("due")], x.get("kind"), x.get("text"), x.get("value"),
+                if r is None:
+                    continue
+                from .reader import lx_extra  # lane E (langextract) rows the reader's lane did not find: origin reader:langextract:<model>
+                for x in r["rows"] + lx_extra((e.get("lx") or {}).get("rows"), r["rows"]):
+                    org = f"reader:langextract:{x.get('model')}" if x.get("source") == "langextract" else f"reader:{r.get('model')}"
+                    add(e.get("s"), org, [url, x.get("text"), x.get("due")], x.get("kind"), x.get("text"), x.get("value"),
                         x.get("unit"), x.get("due"), x.get("direction"), "unconfirmed", x.get("quote") or x.get("text"), url, e.get("date"))
             # ledger stage 1: type, base, size, materiality and the earlier version of Narrativ.ai's verified items only (owner,
             # 27 Nov 2026: only verified quotes count); free-reader rows stay unsized until Narrativ.ai confirms them

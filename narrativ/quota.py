@@ -73,9 +73,10 @@ class Quota:
             self.data.pop(k, None)
         return self.data.setdefault(d, {})
 
-    def used(self, model: str) -> int:
+    def used(self, model: str, key: str = "calls") -> int:
+        """Today's calls on a model; `key` "lx": those the reader's langextract lane made (note)."""
         with self.lock:
-            return (self.day().get(model) or {}).get("calls", 0)
+            return (self.day().get(model) or {}).get(key, 0)
 
     def left(self, model: str) -> int:
         return 0 if model in self.out else max(0, limits(model)[2] - self.used(model))
@@ -116,6 +117,13 @@ class Quota:
             rec["refused" if refused else "calls"] += 1
             rec["tokens"] += 0 if refused else est_tokens
             rec["story"] = rec.get("story", 0) + 1
+            self._save()
+
+    def note(self, model: str, key: str) -> None:
+        """Count a call take() already counted under `key` as well (the reader's langextract lane: "lx")."""
+        with self.lock:
+            rec = self.day().setdefault(model, {"calls": 0, "refused": 0, "tokens": 0})
+            rec[key] = rec.get(key, 0) + 1
             self._save()
 
     def ok(self, model: str) -> None:

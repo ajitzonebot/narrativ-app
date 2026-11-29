@@ -33,69 +33,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from narrativ import lxtrial_compare as cmp  # noqa: E402
 from narrativ import quota as q  # noqa: E402
 from narrativ import reader  # noqa: E402
+from narrativ.lxlane import PROMPT, examples  # noqa: E402  the production lane keeps the trial prompt and examples
 
 OUT_JSON, OUT_MD = Path("data/reader/lx_trial.json"), Path("data/reader/lx_trial.md")
-
-PROMPT = """You read one filed document of an Indian listed company (an earnings call transcript or an investor presentation).
-Extract every forward-looking statement by management that could move future earnings: revenue or profit guidance, order wins
-and order book, capacity additions and commissioning dates, capex plans, margin outlook, new products or markets, demand
-commentary, and risks management names.
-
-Rules:
-- extraction class: one of guidance, order, capacity, capex, margin, product, demand, risk, other.
-- extraction text: the sentence(s) exactly as written in the document, character for character, 1 to 3 sentences. Never
-  paraphrase, fix grammar or join text from different places. Extractions must not overlap.
-- summary: one plain sentence saying what was said. Numbers in summary must appear in the extraction text.
-- value / unit: the main number and its unit as stated (e.g. 1000, Rs crore; 20, %); none if there is none.
-- due: the date or period it refers to, as YYYY-MM-DD (end of that period, e.g. FY27 -> 2027-03-31, Q3 FY27 -> 2026-12-31);
-  none if there is none.
-- speaker: the management speaker's name when the document gives it; none otherwise.
-- conditions: any qualifier or condition stated ("only if", "subject to approval", "we have withdrawn that guidance"); none
-  if there is none.
-- Only management statements, not analysts' questions or assumptions, and not past results. Facts only; if nothing
-  qualifies, extract nothing.
-"""
-
-EX1 = ("Moderator: The next question is from Priya Shah of Axis Capital.\n"
-       "Priya Shah: What is the timeline for the new plant, and will margins hold?\n"
-       "Rajesh Menon: Our new plant in Gujarat with 12,000 tonnes capacity will be commissioned by Q3 FY27. We are guiding for "
-       "revenue growth of about 18% to 20% in FY27, subject to raw material prices staying stable. Our order book stands at "
-       "Rs. 2,450 crore, which is 2.1 times last year's revenue. Higher freight costs on the Red Sea route could weigh on export "
-       "margins.")
-EX2 = ("Outlook\n"
-       "Q2 FY27 revenue grew 12% YoY to Rs 1,204 crore.\n"
-       "Capex of Rs 600 crore planned for FY27, funded through internal accruals.\n"
-       "EBITDA margin expected at 14-15% in H2 FY27, once the Pune line is fully ramped up.")
-
-
-def examples():
-    import langextract as lx
-    E = lx.data.Extraction
-
-    def e(kind, text, summary, value="none", unit="none", due="none", speaker="none", conditions="none"):
-        return E(extraction_class=kind, extraction_text=text, attributes={
-            "summary": summary, "value": value, "unit": unit, "due": due, "speaker": speaker, "conditions": conditions})
-    return [
-        lx.data.ExampleData(text=EX1, extractions=[
-            e("capacity", "Our new plant in Gujarat with 12,000 tonnes capacity will be commissioned by Q3 FY27.",
-              "A 12,000 tonne plant in Gujarat is due to be commissioned by Q3 FY27.", "12000", "tonnes", "2026-12-31",
-              "Rajesh Menon"),
-            e("guidance", "We are guiding for revenue growth of about 18% to 20% in FY27, subject to raw material prices staying stable.",
-              "Revenue growth is guided at about 18% to 20% for FY27.", "18 to 20", "%", "2027-03-31", "Rajesh Menon",
-              "subject to raw material prices staying stable"),
-            e("order", "Our order book stands at Rs. 2,450 crore, which is 2.1 times last year's revenue.",
-              "The order book is Rs. 2,450 crore, 2.1 times last year's revenue.", "2450", "Rs crore", "none", "Rajesh Menon"),
-            e("risk", "Higher freight costs on the Red Sea route could weigh on export margins.",
-              "Higher Red Sea freight costs could weigh on export margins.", speaker="Rajesh Menon"),
-        ]),
-        lx.data.ExampleData(text=EX2, extractions=[
-            e("capex", "Capex of Rs 600 crore planned for FY27, funded through internal accruals.",
-              "Capex of Rs 600 crore is planned for FY27 from internal accruals.", "600", "Rs crore", "2027-03-31"),
-            e("margin", "EBITDA margin expected at 14-15% in H2 FY27, once the Pune line is fully ramped up.",
-              "EBITDA margin is expected at 14-15% in H2 FY27.", "14-15", "%", "2027-03-31",
-              conditions="once the Pune line is fully ramped up"),
-        ]),
-    ]
 
 
 def is_429(e: BaseException) -> bool:

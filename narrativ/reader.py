@@ -25,6 +25,11 @@ Lanes (owner, 26 Nov 2026; narrativ/quota.py guards the free allowance per model
   agreement: on a document both lanes read, a row either model found in the other's rows is marked agree=True; agreed rows
          go first in forward.json and the packs. Claude still confirms every row it uses.
   check = Gemma 4 31B, then 26B: each dated row against the text around its quote; the row keeps check "ok" / "doubt: ...".
+  lx    = lane E, call transcripts only (owner, 29 Nov 2026; narrativ/lxlane.py): google/langextract with Gemini 3.5
+          Flash-Lite reads the transcripts the lanes above have read, once lane A (same model) is done, up to LX_CALLS_PER_DAY
+          calls. Its rows pass the reader's checks (verbatim quote, value and unit in the quote, due date stated in the quote)
+          and a boilerplate filter, are stored apart (store `lx`) and tagged source "langextract"; forward.json, the packs and
+          the database add those that are not the same statement as a reader row (lx_extra), after the reader's rows.
 Key: GEMINI_API_KEY (GitHub secret). Free-tier limits (owner's project, 19 Nov 2026): gemini-3.8-flash 5/min, 20/day;
 gemini-3.5-flash-lite 15/min, 500/day; 250K tokens a minute each; daily limits reset at midnight Pacific (~13:30 IST).
 """
@@ -54,6 +59,14 @@ LITE_LANE = [r"^gemini-3\.5-flash-lite", r"^gemini-3\.1-flash-lite", r"^gemini-2
 FLASH_LANE = [r"hydrogen", r"^gemini-3\.8-flash(?!-lite)", r"^gemini-3\.6-flash(?!-lite)", r"^gemini-3-flash(?!-lite)",
               r"^gemini-2\.5-flash(?!-lite)"]
 CHECK_LANE = [r"^gemma-4-31b", r"^gemma-4-26b"]
+# Lane E, langextract on transcripts (narrativ/lxlane.py; settings of the trial of 29 Nov 2026, data/reader/lx_trial.md)
+LX_LANE = [r"^gemini-3\.5-flash-lite"]
+LX_CALLS_PER_DAY = 60  # the lane's Gemini calls a Pacific day (a transcript is ~2 calls at 20,000 characters a chunk)
+LX_RESERVE = 150       # calls of the model's day allowance the lane leaves for the reader (the trial's --reserve)
+LX_BUFFER, LX_PASSES = 20_000, 1  # langextract max_char_buffer (characters a chunk) and extraction_passes
+LX_MAX_DOC_CALLS = 8   # a transcript needing more calls is not read by the lane (the trial's --max-doc-calls)
+LX_RETRY_WAIT = 10     # seconds before the one retry of a chunk that got a 5xx
+LX_TRIES = 3           # failures after which the lane stops trying a transcript
 # the reader's cap per model: a story model keeps quota.STORY_RESERVE calls for the next morning's story job, which falls in the
 # same Pacific day (audit 26 Nov 2026); matched by pattern, so a resolved "-preview" id is capped too
 lane_cap = reader_cap
@@ -282,12 +295,17 @@ def clean(rows: list[dict], text: str) -> tuple[list[dict], dict]:
     return keep, dict(drop)
 
 
+_TP = {"review": 0, "audit": 0, "enrich": 1, "recheck": 2, "review_flag": 3}
+
+
+def _order(d: dict) -> tuple:
+    """Reading order: Claude's queue (full reviews first), then readiness rank, transcripts before presentations."""
+    return (_TP.get(d.get("task") or "", 9), d.get("rk") or 10 ** 9, d["kind"] != "transcript", d["s"])
+
+
 def _plan(docs: list[dict], store: dict, theses: dict) -> tuple[list[dict], list[dict]]:
     """Stage 1 list (every document not yet read by Flash-Lite) and stage 2 list (Claude's next stocks, latest transcript)."""
-    tp = {"review": 0, "audit": 0, "enrich": 1, "recheck": 2, "review_flag": 3}
-
-    def order(d):
-        return (tp.get(d.get("task"), 9), d.get("rk") or 10 ** 9, d["kind"] != "transcript", d["s"])
+    tp, order = _TP, _order
     tried = lambda d, m: (store.get(d["url"]) or {}).get(m) or {}  # noqa: E731
     from narrativ.docread import text_for  # a scanned document becomes readable once docling has OCR'd it
 
@@ -543,25 +561,45 @@ def label_agreement(store: dict) -> int:
     return n
 
 
+def best(e: dict) -> dict | None:
+    """The lane whose rows forward.json shows for a document: the lane with rows first (Flash over Flash-Lite; an empty
+    Flash read must not hide Flash-Lite's rows, review 26 Nov 2026), else a lane that read it and found none."""
+    return next((e[m] for m in ("flash", "lite") if (e.get(m) or {}).get("rows")), None) or \
+        next((e[m] for m in ("flash", "lite") if "rows" in (e.get(m) or {})), None)
+
+
+def lx_extra(lx: list[dict] | None, rows: list[dict]) -> list[dict]:
+    """Lane E's rows (store `lx`, source "langextract") that are not the same statement (matches) as any of the reader's
+    `rows` nor as an earlier langextract row. They go after the reader's rows, never in their place."""
+    out: list[dict] = []
+    for x in lx or []:
+        if not any(matches(x, r) for r in rows) and not any(matches(x, o) for o in out):
+            out.append(x)
+    return out
+
+
 def forward(store: dict) -> dict:
-    """docs/data/forward.json: per stock, the latest document read and its rows (Flash over Flash-Lite)."""
+    """docs/data/forward.json: per stock, the latest document read and its rows (Flash over Flash-Lite), then lane E's
+    langextract rows that are not the same statement as one of them (transcripts; `lx_rows` counts them)."""
     label_agreement(store)
     st = {}
     for url, e in store.items():
-        # the lane with rows first (Flash over Flash-Lite); an empty Flash read must not hide Flash-Lite's rows (review 26 Nov 2026)
-        r = next((e[m] for m in ("flash", "lite") if (e.get(m) or {}).get("rows")), None) or \
-            next((e[m] for m in ("flash", "lite") if "rows" in (e.get(m) or {})), None)
+        r = best(e)
         if r is None:
             continue
+        extra = lx_extra((e.get("lx") or {}).get("rows"), r["rows"])
+        rows = r["rows"] + extra
         cur = st.get(e["s"])
         # a document with rows beats a newer one with none (owner, 26 Nov 2026: SATIN's 13 Nov slides gave 0 rows and hid
         # the 3 Nov call transcript the reader had read, so conviction C7 said "not read" for 55 stocks)
-        if cur and (cur["rows"] > 0, cur["date"], cur["kind"] == "transcript") >= (len(r["rows"]) > 0, e["date"], e["kind"] == "transcript"):
+        if cur and (cur["rows"] > 0, cur["date"], cur["kind"] == "transcript") >= (len(rows) > 0, e["date"], e["kind"] == "transcript"):
             continue
         st[e["s"]] = {"date": e["date"], "kind": e["kind"], "url": url, "model": r.get("model"), "read": r.get("at"),
-                      "rows": len(r["rows"]), "dated": sum(1 for x in r["rows"] if x.get("due") and x.get("kind") in DATED),
-                      "agreed": sum(1 for x in r["rows"] if x.get("agree")),
-                      "items": sorted(r["rows"], key=lambda x: not x.get("agree"))}
+                      "rows": len(rows), "dated": sum(1 for x in rows if x.get("due") and x.get("kind") in DATED),
+                      "agreed": sum(1 for x in rows if x.get("agree")),
+                      "items": sorted(rows, key=lambda x: not x.get("agree"))}
+        if extra:
+            st[e["s"]]["lx_rows"] = len(extra)
     doc = {"date": str(datetime.now(IST).date()),
            "note": "Found by a separate AI read of the filing; quotes verified word for word by code. Not confirmed by Narrativ.ai unless the stock's review uses them.",
            "stocks": st}
@@ -665,7 +703,8 @@ def daily() -> None:
     except Exception as e:  # noqa: BLE001  the list call failing must not stop the run: use the known ids
         print(f"[reader] model list failed ({type(e).__name__}); using known ids")
         have = [LITE, "gemini-3.1-flash-lite", FLASH, "gemma-4-31b-it"]
-    lanes = {"lite": resolve(LITE_LANE, have), "flash": resolve(FLASH_LANE, have), "check": resolve(CHECK_LANE, have)}
+    lanes = {"lite": resolve(LITE_LANE, have), "flash": resolve(FLASH_LANE, have), "check": resolve(CHECK_LANE, have),
+             "lx": resolve(LX_LANE, have)}
     print(f"[reader] {len(docs)} documents indexed; to read: lite lane {len(lite)}, flash lane {len(flash)}; lanes {lanes}")
     log, lock, ns_box, quota = Counter(), threading.Lock(), [None], Quota()
     stop_at = t0 + MINUTES * 60
@@ -676,7 +715,13 @@ def daily() -> None:
     for t in th:
         t.start()
     ck.start()
-    for t in th:
+    th[0].join()
+    # lane E (langextract, transcripts) once lane A, on the same model, is done; it runs beside lane B, whose slow Flash
+    # calls often last until stop_at. Its failures stay inside it (_stage).
+    from narrativ import lxlane
+    lx = threading.Thread(target=_stage, args=(lxlane.run, "lx", log, lanes["lx"], docs, key, store, lock, stop_at, ns_box, log, quota))
+    lx.start()
+    for t in (th[1], lx):
         t.join()
     lanes_done.set()
     ck.join()
@@ -688,6 +733,7 @@ def daily() -> None:
     line = {"date": str(datetime.now(IST).date()), "minutes": round((time.time() - t0) / 60), **dict(log),
             "lite_left": len(lite) - log["lite_read"], "flash_left": len(flash) - log["flash_read"],
             "docs_indexed": len(docs), "read_lite_total": read_all("lite"), "read_flash_total": read_all("flash"),
+            "read_lx_total": read_all("lx"), "lx_rows_shown": sum(s.get("lx_rows") or 0 for s in fw["stocks"].values()),
             "stocks_with_rows": len(fw["stocks"]), "packs_patched": n_packs, "agreement": agreement(store, theses),
             "rows_agreed": sum(s.get("agreed") or 0 for s in fw["stocks"].values()), "checks_left": len(checks),
             "lanes": lanes, "usage": quota.day()}

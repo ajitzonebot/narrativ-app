@@ -107,7 +107,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      # langextract: the reader's lane E (narrativ/lxlane.py, call transcripts) only; the daily run does not need it.
+      # Optional: if it is missing the lane is skipped with one line.
+      - run: pip install -r requirements.txt "langextract==1.7.2"
       # The daily run's sources cache, read-only (only daily.yml saves it) ...
       - uses: actions/cache/restore@v4
         with:
