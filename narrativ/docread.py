@@ -6,6 +6,9 @@ documents of stocks in Claude's queue (presentations, and transcripts with poor 
 not read (no text layer). Output data/docling/<sha1(url)>.md (git, so every job sees the same text; its first line
 records the source URL, HEAD) and an index.
 
+Scanned pages are OCRed with OCRmyPDF (tesseract) first, then read with pypdf / pdfplumber: about 2 s a page against 30+ s
+with docling's OCR. Docling's OCR is the fallback when OCRmyPDF is missing, fails, or its text grades poor.
+
 Used by: packs (`tables` on a presentation, full text for a scanned document), the reader (scanned documents become
 readable), and verify.fetch_text (a quote is accepted if it is verbatim in the pypdf text or in this text). OCR text can
 contain recognition errors; a quote copied from it is verbatim to the OCR text, which packs flag as `ocr`.
@@ -13,7 +16,10 @@ contain recognition errors; a quote copied from it is verbatim to the OCR text, 
 import hashlib
 import io
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -87,6 +93,71 @@ def convert(pdf: bytes, ocr: bool) -> str:
     return res.document.export_to_markdown()
 
 
+# OCRmyPDF (MPL-2.0), measured 29 Nov 2026 on AARON's results PDF (7 pages, 6 of them scans at 136 dpi): 1,312 characters
+# -> 16,922. At the scan's own resolution tesseract misread 4 of 10 balance-sheet figures checked against the page image
+# (Total Assets 7030.10 for 10030.10); with --oversample 300 all 10 matched, in 2.3 s a page on 4 cores. Exchange filings
+# are digitally signed: without --invalidate-digital-signatures OCRmyPDF refuses them. --skip-text keeps pages that
+# have text as they are (same as --mode skip in OCRmyPDF 17). --output-type pdf: no PDF/A conversion, no Ghostscript.
+OCRMYPDF = "ocrmypdf"
+OCR_ARGS = ("--skip-text", "--invalidate-digital-signatures", "--output-type", "pdf", "--optimize", "0",
+            "--oversample", "300", "-l", "eng", "-q")
+OCR_TIMEOUT = 600
+
+
+def ocrmypdf(pdf: bytes, exe: str | None = None, timeout: int = OCR_TIMEOUT) -> bytes | None:
+    """The PDF with a text layer added to its scanned pages; None when OCRmyPDF is not installed or fails (printed)."""
+    path = shutil.which(exe or OCRMYPDF)
+    if not path:
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        src, out = Path(d) / "in.pdf", Path(d) / "out.pdf"
+        src.write_bytes(pdf)
+        try:
+            r = subprocess.run([path, *OCR_ARGS, str(src), str(out)], capture_output=True, text=True, timeout=timeout, check=False)
+        except subprocess.TimeoutExpired:
+            print(f"[ocrmypdf] no result in {timeout}s")
+            return None
+        if r.returncode != 0 or not out.exists():
+            print(f"[ocrmypdf] exit {r.returncode}: {' '.join((r.stderr or '').split())[-160:]}")
+            return None
+        return out.read_bytes()
+
+
+def ocr_text(pdf: bytes, exe: str | None = None) -> str | None:
+    """Text of the PDF after OCRmyPDF, read like any PDF (pypdf, pdfplumber when better: narrativ/packs.better_text);
+    None unless it grades above poor (narrativ/packs.quality), so docling's OCR gets its turn."""
+    from pypdf import PdfReader
+
+    from .packs import better_text, quality
+    out = ocrmypdf(pdf, exe)
+    if not out:
+        return None
+    try:
+        rd = PdfReader(io.BytesIO(out))
+        pages = len(rd.pages) or 1
+        t = "\n".join((p.extract_text() or "") for p in rd.pages)
+    except Exception as e:  # noqa: BLE001
+        print(f"[ocrmypdf] unreadable output: {type(e).__name__}: {str(e)[:80]}")
+        return None
+    t = better_text(out, t, pages)[0]
+    return t if len(t.strip()) >= 200 and quality(t, pages)["grade"] != "poor" else None
+
+
+def read_pdf(pdf: bytes, ocr: bool) -> tuple[str, bool, str]:
+    """(text, OCR used, engine). OCR: OCRmyPDF first, docling's OCR if that gives nothing usable. Otherwise docling's
+    layout-aware text (tables), and OCR when that is under 300 characters a page (slides that are images, SEAMECLTD:
+    2,509 characters without OCR)."""
+    if not ocr:
+        from pypdf import PdfReader
+        md = convert(pdf, False)
+        if len(md) / (len(PdfReader(io.BytesIO(pdf)).pages) or 1) >= 300:
+            return md, False, "docling"
+    t = ocr_text(pdf)
+    if t:
+        return t, True, "ocrmypdf"
+    return convert(pdf, True), True, "docling"
+
+
 def plan() -> list[dict]:
     docs = json.loads(Path("data/reader/docs.json").read_text())["docs"] if Path("data/reader/docs.json").exists() else []
     store = json.loads(Path("data/reader/store.json").read_text()) if Path("data/reader/store.json").exists() else {}
@@ -147,20 +218,15 @@ def run() -> None:
             pdf = _pdf_bytes(u, ns)
             if not pdf:
                 raise ValueError("not reachable")
-            md = convert(pdf, d["ocr"])
-            if not d["ocr"]:  # slides that are images: little text without OCR (SEAMECLTD: 2,509 characters) -> OCR them
-                from pypdf import PdfReader
-                pages = len(PdfReader(io.BytesIO(pdf)).pages) or 1
-                if len(md) / pages < 300:
-                    d["ocr"] = True
-                    md = convert(pdf, True)
+            md, d["ocr"], engine = read_pdf(pdf, d["ocr"])
             if len(md.strip()) < 200:
                 raise ValueError("no text after conversion")
             (DIR / f"{key(u)}.md").write_text(HEAD.format(u) + md)
-            e.update({"ok": True, "ocr": d["ocr"], "at": str(datetime.now(IST).date()), "chars": len(md),
+            e.update({"ok": True, "ocr": d["ocr"], "engine": engine, "at": str(datetime.now(IST).date()), "chars": len(md),
                       "tables": len(tables(md, 10 ** 9)), "secs": round(time.time() - t1)})
             n += 1
-            print(f"[docling] {d['s']} {d['kind']}{' (OCR)' if d['ocr'] else ''}: {len(md)} chars, {e['tables']} tables, {e['secs']}s")
+            print(f"[docling] {d['s']} {d['kind']}{' (OCR: ' + engine + ')' if d['ocr'] else ''}: {len(md)} chars, "
+                  f"{e['tables']} tables, {e['secs']}s")
         except Exception as ex:  # noqa: BLE001
             e.update({"ok": False, "tries": (e.get("tries") or 0) + 1, "error": f"{type(ex).__name__}: {str(ex)[:120]}"})
             print(f"[docling] {d['s']}: {e['error']}")

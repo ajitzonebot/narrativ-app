@@ -41,6 +41,7 @@ def test_poor_pypdf_text_replaced_by_docling_text(monkeypatch, tmp_path):
     k = hashlib.sha1(url.encode()).hexdigest()
     (tmp_path / "txt" / f"{k}.txt").write_text(FRAGMENTS)
     (tmp_path / "txt" / f"{k}.pages").write_text("18")
+    (tmp_path / "txt" / f"{k}.via").write_text("pypdf")  # pdfplumber already tried (tests/test_pdftext.py)
     assert P._text(url, None) == (FRAGMENTS, 18)  # no docling text yet: the pypdf text, graded poor by the pack
     (tmp_path / "docling").mkdir()
     (tmp_path / "docling" / f"{docread.key(url)}.md").write_text(docread.HEAD.format(url) + SPEECH * 20)
@@ -72,3 +73,80 @@ def test_plan_queues_poor_pack_documents(monkeypatch, tmp_path):
     (tmp_path / "data/docling").mkdir(parents=True)
     (tmp_path / "data/docling/index.json").write_text(json.dumps({res: {"ok": True}}))
     assert [d["url"] for d in docread.plan()] == [tr]  # converted: not queued again
+
+
+# ---------- OCRmyPDF first for scanned PDFs, docling's OCR as the fallback (fake binary: no tesseract needed) ----------
+def _fake_ocrmypdf(tmp_path, out_pdf: bytes | None, code: int = 0):
+    """A stand-in for the ocrmypdf command: records its arguments, writes `out_pdf` to the output path, exits `code`."""
+    import sys
+    (tmp_path / "ocr_out.pdf").write_bytes(out_pdf or b"")
+    exe = tmp_path / "fake-ocrmypdf"
+    exe.write_text(f"#!{sys.executable}\n"
+                   "import shutil, sys\n"
+                   f"open({str(tmp_path / 'args.txt')!r}, 'w').write(' '.join(sys.argv[1:]))\n"
+                   f"if {out_pdf is not None!r}: shutil.copy({str(tmp_path / 'ocr_out.pdf')!r}, sys.argv[-1])\n"
+                   f"sys.exit({code})\n")
+    exe.chmod(0o755)
+    return str(exe)
+
+
+def test_ocr_text_reads_the_ocred_pdf(tmp_path):
+    from test_pdftext import CLEAN, tiny_pdf
+
+    from narrativ import docread
+    words = CLEAN.split()
+    ocred = tiny_pdf([[" ".join(words[i:i + 14]) for i in range(0, 700, 14)]])  # the PDF with its OCR text layer
+    exe = _fake_ocrmypdf(tmp_path, ocred)
+    t = docread.ocr_text(b"%PDF-1.4 scanned", exe)
+    assert t and "Revenue from operations grew by 29 percent" in " ".join(t.split())
+    args = (tmp_path / "args.txt").read_text().split()
+    # signed filings are refused without --invalidate-digital-signatures; pages that have text are kept as they are
+    assert {"--skip-text", "--invalidate-digital-signatures", "--oversample", "300"} <= set(args)
+    assert args[-2].endswith("in.pdf") and args[-1].endswith("out.pdf")
+
+
+def test_ocr_text_none_when_ocrmypdf_missing_fails_or_reads_little(tmp_path):
+    from test_pdftext import tiny_pdf
+
+    from narrativ import docread
+    assert docread.ocr_text(b"%PDF", str(tmp_path / "no-such-binary")) is None
+    assert docread.ocr_text(b"%PDF", _fake_ocrmypdf(tmp_path, None, code=3)) is None  # MissingDependencyError: no tesseract
+    little = tiny_pdf([["Statement of assets"]] * 6)  # OCR found almost nothing: poor, docling's OCR gets its turn
+    assert docread.ocr_text(b"%PDF", _fake_ocrmypdf(tmp_path, little)) is None
+
+
+def test_read_pdf_ocrmypdf_first_docling_fallback(monkeypatch):
+    from test_pdftext import tiny_pdf
+
+    from narrativ import docread
+    calls = []
+    monkeypatch.setattr(docread, "convert", lambda pdf, ocr: calls.append(ocr) or ("docling OCR text " * 40 if ocr else "x"))
+    monkeypatch.setattr(docread, "ocr_text", lambda pdf: "tesseract text " * 40)
+    assert docread.read_pdf(b"%PDF", True) == ("tesseract text " * 40, True, "ocrmypdf") and calls == []
+    monkeypatch.setattr(docread, "ocr_text", lambda pdf: None)
+    assert docread.read_pdf(b"%PDF", True) == ("docling OCR text " * 40, True, "docling") and calls == [True]
+    # not queued for OCR, but docling finds under 300 characters a page (slides that are images): OCR, OCRmyPDF first
+    pdf = tiny_pdf([["slide"]] * 3)
+    monkeypatch.setattr(docread, "ocr_text", lambda pdf: "tesseract text " * 40)
+    calls.clear()
+    assert docread.read_pdf(pdf, False) == ("tesseract text " * 40, True, "ocrmypdf") and calls == [False]
+    monkeypatch.setattr(docread, "convert", lambda pdf, ocr: "| Plant | Capacity |\n" * 100)
+    assert docread.read_pdf(pdf, False)[1:] == (False, "docling")
+
+
+def test_run_writes_source_line_and_engine(monkeypatch, tmp_path):
+    import json
+
+    from narrativ import docread, filings, packs
+    url = "https://nsearchives.nseindia.in/corporate/AARON_30102026113206_BMOutcome_UAFR_Q2H1FY27.pdf"
+    monkeypatch.setattr(docread, "DIR", tmp_path)
+    monkeypatch.setattr(docread, "INDEX", tmp_path / "index.json")
+    monkeypatch.setattr(docread, "plan", lambda: [{"url": url, "s": "AARON.NS", "kind": "results", "ocr": True}])
+    monkeypatch.setattr(filings, "NSESession", lambda: None)
+    monkeypatch.setattr(packs, "_pdf_bytes", lambda u, ns: b"%PDF-1.4")
+    monkeypatch.setattr(docread, "read_pdf", lambda pdf, ocr: ("(i) Borrowings 1151.09 1185.27\n" * 20, True, "ocrmypdf"))
+    docread.run()
+    assert (tmp_path / f"{docread.key(url)}.md").read_text().startswith(f"<!-- source: {url} -->\n(i) Borrowings")
+    e = json.loads((tmp_path / "index.json").read_text())[url]
+    assert e["ok"] and e["ocr"] and e["engine"] == "ocrmypdf"
+    assert docread.text_for(url).startswith("(i) Borrowings")

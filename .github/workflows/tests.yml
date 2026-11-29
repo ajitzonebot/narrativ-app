@@ -1,7 +1,8 @@
 # Generated from the private repo by .github/mirror/public_workflows.py: edit it there.
 name: tests
 
-# Lint (ruff: undefined names, unused imports) and unit tests (pytest; HTTP replayed from tests/cassettes with vcrpy, no network).
+# Lint (ruff: undefined names, unused imports), unit tests (pytest; HTTP replayed from tests/cassettes with vcrpy, no network) and a type check
+# against a baseline (basedpyright; not in daily.yml: a type error never stops the daily data run).
 on:
   workflow_dispatch:
 
@@ -33,6 +34,8 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: ruff check .
       - run: pytest -q
+      - name: Type check (basedpyright, MIT; only errors not in .basedpyright/baseline.json fail)
+        run: pip install basedpyright && basedpyright
       - name: Dependency vulnerabilities (pip-audit, PyPA)
         run: pip install pip-audit && pip-audit -r requirements.txt -r requirements-dev.txt
       - uses: actions/setup-node@v4

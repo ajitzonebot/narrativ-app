@@ -228,10 +228,16 @@ def _fetch_text(url: str) -> str | None:
     CACHE.mkdir(parents=True, exist_ok=True)
     # zip filings were cached as tag-stripped bytes before 28 Nov 2026: a new key reads them again
     key = CACHE / (hashlib.sha1(url.encode()).hexdigest() + (".z.txt" if url.lower().endswith(".zip") else ".txt"))
-    if key.exists():
-        return key.read_text()
+    from .packs import quality
+    pdf = url.lower().split("?")[0].endswith(".pdf")
+    cached = key.read_text() if key.exists() else None
+    # a PDF's poor text cached before pdfplumber was tried (no .via file): read it once more, as the packs do, so a quote
+    # copied from the pack's text is found (issue log 35ff3a4710: KSCL's transcript)
+    if cached is not None and not (pdf and not key.with_suffix(".via").exists() and len(cached.strip()) >= 200
+                                   and quality(cached, None)["grade"] == "poor"):
+        return cached
     if url in DEAD:
-        return None
+        return cached
     try:
         r = _get(url)
         if r.status_code in (403, 404, 406) and "/AttachLive/" in url:  # BSE moves older attachments to its archive folder (406 seen 28 Nov)
@@ -240,11 +246,13 @@ def _fetch_text(url: str) -> str | None:
     except Exception as e:  # noqa: BLE001
         print(f"[verify] fetch failed {url}: {e}")
         DEAD.add(url)
-        return None
+        return cached
     text = _doc_text(r.content, url, r.text if r.content[:4] != b"%PDF" and r.content[:2] != b"PK" else "")
     if text is None:
-        return None
+        return cached
     key.write_text(text)
+    if pdf:
+        key.with_suffix(".via").write_text("pdfplumber tried")
     return text
 
 
@@ -259,7 +267,10 @@ def _pdf_text(b: bytes, url: str) -> str | None:
                 continue
     except Exception as e:  # noqa: BLE001
         print(f"[verify] unreadable PDF {url}: {e}")
-    return "\n".join(parts) if any(x.strip() for x in parts) else None
+    if not any(x.strip() for x in parts):
+        return None
+    from .packs import better_text
+    return better_text(b, "\n".join(parts), len(parts))[0]  # garbled or poor: pdfplumber's text when it grades better
 
 
 def _doc_text(b: bytes, url: str, html: str = "") -> str | None:

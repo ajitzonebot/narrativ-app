@@ -104,7 +104,10 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
     if f.exists():
         t = f.read_text()
         pg = f.with_suffix(".pages")
-        return _prefer_docling(url, t, int(pg.read_text()) if pg.exists() else None)
+        pages = int(pg.read_text()) if pg.exists() else None
+        if not f.with_suffix(".via").exists() and len(t.strip()) >= 200 and quality(t, pages)["grade"] == "poor":
+            t = _reread(url, ns, f, t, pages)  # cached before pdfplumber was tried: one more read of the PDF
+        return _prefer_docling(url, t, pages)
     try:
         from pypdf import PdfReader
         pdf = _pdf_bytes(url, ns)
@@ -112,10 +115,12 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
             return _docling_only(url)
         rd = PdfReader(io.BytesIO(pdf))
         t = "\n".join((p.extract_text() or "") for p in rd.pages)
-        if len(t.strip()) < 200:  # scanned: no text layer; docling's OCR text if it has run (narrativ/docread.py)
+        if len(t.strip()) < 200:  # scanned: no text layer; the OCR text if the docling job has read it (narrativ/docread.py)
             return _docling_only(url, len(rd.pages))
+        t, via = better_text(pdf, t, len(rd.pages))
         f.write_text(t)
         f.with_suffix(".pages").write_text(str(len(rd.pages)))
+        f.with_suffix(".via").write_text(via)
         return _prefer_docling(url, t, len(rd.pages))
     except Exception as e:  # noqa: BLE001
         print(f"[packs] {url[-60:]}: {str(e)[:80]}")
@@ -309,6 +314,22 @@ def _prefer_docling(url: str, t: str, pages: int | None) -> tuple[str, int | Non
     return (md, pages) if md and len(md.strip()) >= 200 else (t, pages)
 
 
+def _reread(url: str, ns, f: Path, t: str, pages: int | None) -> str:
+    """Poor text cached before pdfplumber was tried (no .via file next to it): read the PDF once more and keep pdfplumber's
+    text if it grades better. A failed download leaves the cache as it was, to be tried again next run."""
+    try:
+        pdf = _pdf_bytes(url, ns)
+    except Exception as e:  # noqa: BLE001
+        print(f"[packs] {url[-60:]}: {str(e)[:80]}")
+        return t
+    if not pdf:
+        return t
+    t, via = better_text(pdf, t, pages)
+    f.write_text(t)
+    f.with_suffix(".via").write_text(via)
+    return t
+
+
 def _docling_only(url: str, pages: int | None = None) -> tuple[str | None, int | None]:
     from .docread import text_for
     t = text_for(url)
@@ -486,6 +507,46 @@ def garbled(text: str | None) -> str | None:
     if sum(len(x) for x in toks if len(x) >= 20) / sum(map(len, toks)) > 0.05:
         return "missing spaces"
     return None
+
+
+# pdfplumber (MIT) where pypdf fails on a PDF that has a text layer. Measured 29 Nov 2026 on 10 exchange filings: KSCL's Q2
+# transcript (pypdf: 44% of words 1-2 letters, 'major growth s e') reads cleanly; EMAMILTD's results (pypdf pads table rows
+# with spaces: 51% letters) grade good. Two settings matter: dedupe_chars() (KSCL's text is laid twice, slightly offset:
+# without it 'Rs. 1225.44 crores' for Rs. 125.44) and x_tolerance=1.5 (VADILALIND's results ran words together at the
+# default 3). Cost 0.2-0.6 s a page (1.8 on one dense results PDF), so only poor pypdf text is read again, capped in pages.
+GRADES = {"poor": 0, "weak": 1, "good": 2}
+PLUMBER_MAX_PAGES = 150
+
+
+def plumber_text(pdf: bytes) -> str | None:
+    """pdfplumber's text of the PDF; None when pdfplumber is not installed, the PDF is too long, or it cannot be read."""
+    try:
+        import logging
+
+        import pdfplumber
+    except ImportError:
+        return None
+    logging.getLogger("pdfminer").setLevel(logging.ERROR)  # font warnings on most filings
+    try:
+        with pdfplumber.open(io.BytesIO(pdf)) as doc:
+            if len(doc.pages) > PLUMBER_MAX_PAGES:
+                return None
+            return "\n".join((p.dedupe_chars().extract_text(x_tolerance=1.5) or "") for p in doc.pages)
+    except Exception as e:  # noqa: BLE001
+        print(f"[packs] pdfplumber: {type(e).__name__}: {str(e)[:80]}")
+        return None
+
+
+def better_text(pdf: bytes, text: str, pages: int | None) -> tuple[str, str]:
+    """pypdf text graded poor (garbled, or too short or too sparse for its pages) from a PDF with a text layer: pdfplumber's
+    text instead when it grades better. Scanned PDFs (no text layer) are left to OCR (narrativ/docread.py).
+    -> (text, extractor: 'pypdf' or 'pdfplumber')."""
+    if len(text.strip()) < 200 or quality(text, pages)["grade"] != "poor":
+        return text, "pypdf"
+    alt = plumber_text(pdf)
+    if alt and GRADES[quality(alt, pages)["grade"]] > GRADES["poor"]:
+        return alt, "pdfplumber"
+    return text, "pypdf"
 
 
 QA = re.compile(r"question[- ]and[- ]answer|q\s*&\s*a session|first question|open the floor for questions|we will now begin the question", re.I)
@@ -734,8 +795,8 @@ def _docling(d: dict) -> None:
         return
     if m.get("ocr"):
         d["ocr"] = True
-        d["note"] = ("scanned PDF read by OCR (docling): quotes are verbatim to the OCR text; check numbers against the PDF "
-                     "image before relying on them")
+        d["note"] = (f"scanned PDF read by OCR ({m.get('engine') or 'docling'}): quotes are verbatim to the OCR text; check "
+                     "numbers against the PDF image before relying on them")
     tb = tables(md)
     if tb:
         d["tables"] = tb

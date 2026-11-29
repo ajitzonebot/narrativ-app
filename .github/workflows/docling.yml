@@ -1,8 +1,8 @@
 # Generated from the private repo by .github/mirror/public_workflows.py: edit it there.
 name: docling
 
-# Layout-aware reading (narrativ/docread.py): OCR for scanned PDFs, tables kept for presentations of stocks in Claude's
-# queue. Runs after the daily run, in parallel with the readers; results feed tomorrow's packs, readers and verifier.
+# Layout-aware reading (narrativ/docread.py): OCR for scanned PDFs (OCRmyPDF first, docling's OCR as the fallback), tables
+# kept for presentations of stocks in Claude's queue. Runs after the daily run, in parallel with the readers; results feed tomorrow's packs, readers and verifier.
 on:
   workflow_run:
     workflows: ["daily-funnel"]
@@ -103,7 +103,16 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt "docling>=2.0"
+      # OCRmyPDF (narrativ/docread.ocr_text): scanned PDFs are OCRed with tesseract first (about 1-2 s a page here), docling's
+      # OCR (30+ s a page) only when that fails. OCRmyPDF 17 rasterizes with pypdfium2, so Ghostscript is not needed. If
+      # tesseract cannot be installed the job goes on: ocrmypdf then exits with an error and docling reads the PDF.
+      - name: Tesseract for OCRmyPDF
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          tesseract --version | head -1
+      - run: pip install -r requirements.txt "docling>=2.0" "ocrmypdf>=17"
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface

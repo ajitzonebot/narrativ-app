@@ -3,6 +3,7 @@ pandas>=2.0
 numpy>=1.26
 requests>=2.31
 pypdf>=4.0
+pdfplumber>=0.11  # poor pypdf text only (narrativ/packs.better_text)
 nse>=5.1
 bse>=3.3
 nselib>=2.5
