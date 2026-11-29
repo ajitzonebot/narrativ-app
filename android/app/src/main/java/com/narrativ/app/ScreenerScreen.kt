@@ -150,13 +150,30 @@ fun Filt.results(picks: List<P>, researched: (P) -> Boolean): List<P> = sorted(p
 fun stockRowNote(p: P, f: Filt): String? =
     listOfNotNull(crossNote(p, f.cross), if (f.zone != "Any") zoneWhere(p) else null).joinToString(" · ").ifBlank { null }
 
+/** The level a removed stock failed, as the Stocks rows name it ("Stability" .. "Outlook"). Out.l counts levels from 1
+ *  (1 = Stability, the order of P.t and LEVEL_SHORT); empty for a number outside them. */
+fun removedLevel(o: Out): String = LEVEL_SHORT.getOrElse(o.l - 1) { "" }
+
+/**
+ * Why the rules removed a stock, in plain words, for the stock page's decision box under "Not rated" (owner, 29 Nov 2026):
+ * "Removed by the rules: Valuation failed: overvalued on all 3 anchors (P/B)". Only what the row holds: the level or the
+ * rule's words drop out when missing. Null for a stock not removed.
+ */
+fun removalReason(p: P): String? {
+    val o = p.out ?: return null
+    val failed = removedLevel(o).takeIf { it.isNotBlank() }?.let { "$it failed" }
+    val what = o.w?.trim()?.trimEnd('.')?.takeIf { it.isNotBlank() }
+    return (listOf("Removed by the rules") + listOfNotNull(failed, what)).joinToString(": ")
+}
+
 /** Filter a preset string opens with (Home Explore chips, Market, Search, quadrant list). Plain Stocks tab: the default
  *  sentence, "Show me all stocks" (feedback #317). */
 fun presetFilt(preset: String?, pf: PicksFile): Filt = when {
     preset == null -> DEFAULT_SENTENCE
     preset.startsWith("v:") -> Filt(verdict = preset.removePrefix("v:"))
     preset.startsWith("ind:") -> Filt(industry = preset.removePrefix("ind:"), industryExact = true)
-    preset.startsWith("q:") -> Filt(q = preset.removePrefix("q:"))
+    // Search's "All N results" (owner, 29 Nov 2026): Search lists removed stocks too, so Stocks opens with them shown
+    preset.startsWith("q:") -> Filt(q = preset.removePrefix("q:"), showRemoved = true)
     preset == "bq" -> Filt(bq = true)
     // feedback #213: Home's quick-filter chips open Stocks with the same chip on
     preset == "vf" -> Filt(research = "Verified")
@@ -324,7 +341,7 @@ fun StockRow(st: AppState, p: P, note: String? = null, noteColor: Color? = null)
                 T(p.c, 16.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, false))
                 StockTick(st, p)
                 Spacer(Modifier.width(6.dp))
-                if (p.out != null) TierChip("Removed: ${LEVEL_SHORT.getOrElse(p.out.l - 1) { "" }}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 11.sp) }
+                if (p.out != null) TierChip("Removed: ${removedLevel(p.out)}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 11.sp) }
             }
             if (p.out != null) T(p.out.w ?: p.n, 12.sp, TierC.lightRed, maxLines = 1)
             else Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -346,7 +363,7 @@ fun StockRow(st: AppState, p: P, note: String? = null, noteColor: Color? = null)
 @Composable
 fun androidx.compose.foundation.layout.RowScope.CallTags(p: P) {
     if (p.verified()) VerifiedSeal(17.dp)
-    if (p.out != null) TierChip("Removed: ${LEVEL_SHORT.getOrElse(p.out.l - 1) { "" }}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 10.sp) }
+    if (p.out != null) TierChip("Removed: ${removedLevel(p.out)}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 10.sp) }
     if (p.out == null && p.dc in setOf("Buy", "Strong Buy")) p.cv?.let { cv ->
         // owner, 27 Nov 2026: when a long code leaves too little room, the word scrolls right to left instead of being cut
         Text(cv, fontSize = 10.5.sp, fontFamily = PaperFonts.label, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,

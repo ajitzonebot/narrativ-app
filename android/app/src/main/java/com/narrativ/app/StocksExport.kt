@@ -58,7 +58,7 @@ fun exportRows(list: List<P>, note: (P) -> String?): List<ExportRow> = list.mapI
 private fun rowCode(p: P): String = p.c.ifBlank { p.s }
 
 /** The row's tag: "Removed: Stability" for a removed stock, else the decision (empty when not rated). */
-fun exportDecision(p: P): String = p.out?.let { "Removed: ${LEVEL_SHORT.getOrElse(it.l - 1) { "" }}" } ?: p.dc.orEmpty()
+fun exportDecision(p: P): String = p.out?.let { "Removed: ${removedLevel(it)}" } ?: p.dc.orEmpty()
 
 /** Conviction as CallTags shows it: Buys only, never on a removed stock. */
 fun exportConviction(p: P): String = if (p.out == null && isBuy(p)) p.cv.orEmpty() else ""

@@ -194,17 +194,25 @@ fun MiniStockCard(st: AppState, p: P) {
 }
 
 // ================================================================ h03 SEARCH
+/**
+ * Search matches for [q] (code, name or industry, any case): live stocks first, then the ones the rules removed (owner,
+ * 29 Nov 2026: every stock can be found), each group with codes that start with [q] first, then by overall score.
+ */
+fun searchHits(all: List<P>, q: String): List<P> {
+    val qq = q.trim()
+    if (qq.isEmpty()) return emptyList()
+    val order = compareByDescending<P> { it.out == null }.thenByDescending { it.c.startsWith(qq, true) }.thenByDescending { it.pr }
+    return all.filter { "${it.c} ${it.n} ${it.i ?: ""}".contains(qq, true) }.sortedWith(order)
+}
+
 /** Search the whole universe by code, name or industry (opened from the Home header). */
 @Composable
 fun SearchScreen(st: AppState) {
     val all = st.picks?.picks ?: return
     var q by rememberSaveable { mutableStateOf("") }
     val qq = q.trim()
-    val hits = remember(qq, all) {
-        // removed stocks left out, as Stocks hides them: "All N results" is the list Stocks shows
-        if (qq.isEmpty()) emptyList() else all.filter { it.out == null && "${it.c} ${it.n} ${it.i ?: ""}".contains(qq, true) }
-            .sortedWith(compareByDescending<P> { it.c.startsWith(qq, true) }.thenByDescending { it.pr })
-    }
+    // removed stocks too, after the live ones; "All N results" opens Stocks with removed stocks shown, so the count matches
+    val hits = remember(qq, all) { searchHits(all, qq) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LazyColumn(Modifier.fillMaxSize().pageBackground(), contentPadding = PaddingValues(bottom = 110.dp)) {
@@ -243,7 +251,7 @@ fun SearchScreen(st: AppState) {
                             Text(highlight(sub, qq, C.muted), fontSize = 13.sp, color = C.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.width(8.dp))
-                        if (p.out != null) TierChip("Removed", TierC.red, 11.sp) else DecisionChip(p.dc ?: "Not rated", 11.sp)
+                        if (p.out != null) TierChip("Not rated", TierC.grey, 11.sp) else DecisionChip(p.dc ?: "Not rated", 11.sp)
                         Column(Modifier.widthIn(min = 76.dp).padding(start = 10.dp), horizontalAlignment = Alignment.End) {
                             T(priceStr(p.p), 14.sp, weight = FontWeight.Bold, maxLines = 1)
                             T(pct2(p.d1), 12.sp, gainColor(p.d1), maxLines = 1)

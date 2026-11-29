@@ -75,6 +75,8 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
         value = cachedChart(sym)  // another symbol on the same screen: never keep the previous stock's chart
         try { loadChart(st, sym) { value = it; chartLoaded = true } } finally { chartLoaded = true }
     }
+    // removed by the rules and no per-stock file published (most removed stocks): the tabs that need the file say so
+    val removedNoFile = p?.out != null && det == null && detLoaded
     val code = p?.c ?: sym.substringBeforeLast(".")
     // the company name only; never the industry in its place (that is under the price)
     val name = companyName(p?.n)
@@ -187,8 +189,10 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
                         if (research) ResearchSheet(st, sym, null) { research = false }
                     }
                     page == 0 -> SummaryTab(st, sym, p, det, chart, detLoaded, chartLoaded) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    // owner, 29 Nov 2026: a removed stock without its file leaves Filings empty instead of "Loading filings…" for good
+                    removedNoFile && page == STOCK_TABS.lastIndex -> Unit
                     page == STOCK_TABS.lastIndex -> FilingsTab(det)
-                    else -> LevelTab(st, sym, p, det, chart, page - 1)
+                    else -> LevelTab(st, sym, p, det, chart, page - 1, removedNoFile)
                 }
             }
         }

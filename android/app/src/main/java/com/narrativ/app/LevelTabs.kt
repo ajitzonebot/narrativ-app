@@ -63,7 +63,7 @@ private val MUTED_BAR get() = TierC.grey  // comparison bars (sector, industry, 
 
 // ---------------------------------------------------------------- one level tab
 @Composable
-fun LevelTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, i: Int) {
+fun LevelTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, i: Int, removedNoFile: Boolean = false) {
     val k = LEVELS[i]
     val lv = det?.levels?.get(k)
     var formula by remember { mutableStateOf<Triple<String, String, Metric>?>(null) }
@@ -93,7 +93,8 @@ fun LevelTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, i: I
         }
     }
     if (lv == null || det == null) {
-        EmptyNote(if (det == null && p != null) "Loading the checks…" else "The checks are published for stocks in the funnel and researched stocks.")
+        // a removed stock without its file (owner, 29 Nov 2026): the head above from the list row, nothing else; never "Loading…" for good
+        if (!removedNoFile) EmptyNote(if (det == null && p != null) "Loading the checks…" else "The checks are published for stocks in the funnel and researched stocks.")
         return
     }
     val onAll = { all = true }

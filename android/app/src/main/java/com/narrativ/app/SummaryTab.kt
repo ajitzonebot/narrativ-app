@@ -252,6 +252,15 @@ fun decisionReasons(p: P?, det: Detail?, paper: Boolean): List<String> {
     return head + listOfNotNull(if (paper) null else tierWords(p, det)) + dd?.missing.orEmpty().take(1)
 }
 
+/** The stock page's decision box: "Not rated" for a stock the rules removed (owner, 29 Nov 2026; lists keep its Sell), else
+ *  the published decision. */
+internal fun boxDecision(p: P?, det: Detail?): Decision? =
+    if (p?.out != null) Decision("Not rated") else det?.decision ?: p?.dc?.let { Decision(it) }
+
+/** The reasons the decision box lists: for a removed stock only why the rules removed it, else [decisionReasons]. */
+internal fun boxReasons(p: P?, det: Detail?, paper: Boolean): List<String> =
+    p?.let { removalReason(it) }?.let { listOf(it) } ?: decisionReasons(p, det, paper)
+
 /** Tier words as the level tabs name them (a quality turnaround is "turnaround watch", P.levelTierName / LevelTab). */
 private fun tierWords(p: P?, det: Detail?): String? {
     val lv = det?.levels
@@ -445,7 +454,8 @@ private fun PaperDates(p: P) {
  *  (top right), the verdict and setup tags, the lead sentence, the reasons, and the link to all reasons and checks. */
 @Composable
 private fun PaperDecisionBox(st: AppState, sym: String, p: P?, det: Detail?, onOpen: () -> Unit) {
-    val dd = det?.decision ?: p?.dc?.let { Decision(it) }
+    val removed = p?.out != null
+    val dd = boxDecision(p, det)
     val d = dd?.d ?: "Not rated"
     val dcol = decisionColor(d)
     val rv = reviewState(st, sym)
@@ -457,8 +467,8 @@ private fun PaperDecisionBox(st: AppState, sym: String, p: P?, det: Detail?, onO
         // feedback #199 (owner, 27 Nov 2026): the decision word, its two lines and the seal on one band, the height of the
         // word's capitals: line 1 on its top edge, line 2 on its bottom edge, the seal as tall as the letters
         val big = if (d.length <= 6) 44.sp else 28.sp
-        val cv = det?.conviction?.takeIf { it.level != null }
-        val l1 = (cv?.level ?: p?.cv)?.let { lvl -> Pair("$lvl conviction" + (cv?.score?.let { " · $it/100" } ?: ""),
+        val cv = det?.conviction?.takeIf { it.level != null && !removed }
+        val l1 = (cv?.level ?: p?.cv?.takeIf { !removed })?.let { lvl -> Pair("$lvl conviction" + (cv?.score?.let { " · $it/100" } ?: ""),
             if (lvl == "High") TierC.darkGreen else if (lvl == "Low") TierC.red else TierC.yellow) }
         val l2 = listOfNotNull(
             topTenRank(st, sym)?.let { "#$it in today's Top 10" },
@@ -493,10 +503,10 @@ private fun PaperDecisionBox(st: AppState, sym: String, p: P?, det: Detail?, onO
             if (p.vd.isNotBlank()) PaperTag(p.vd, verdictColor(p.vd))
             p.su?.let { PaperTag(setupName(it, p.tb == 1), C.white) }
         }
-        val lead = p?.why ?: dd?.why?.firstOrNull()
+        val lead = if (removed) null else p?.why ?: dd?.why?.firstOrNull()
         lead?.let { Text(it, fontSize = 15.sp, lineHeight = 20.sp, color = C.white, fontFamily = PaperFonts.headline, fontWeight = FontWeight.Bold) }  // feedback #150: upright, not italic
         val missing = dd?.missing.orEmpty()
-        val reasons = decisionReasons(p, det, paper = true)
+        val reasons = boxReasons(p, det, paper = true)
         if (reasons.isNotEmpty()) {
             HLineDivider()
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -511,7 +521,8 @@ private fun PaperDecisionBox(st: AppState, sym: String, p: P?, det: Detail?, onO
 @Composable
 private fun DecisionCard(st: AppState, sym: String, p: P?, det: Detail?, onOpen: () -> Unit) {
     if (Look.paper) { PaperDecisionBox(st, sym, p, det, onOpen); return }
-    val dd = det?.decision ?: p?.dc?.let { Decision(it) }
+    val removed = p?.out != null
+    val dd = boxDecision(p, det)
     val d = dd?.d ?: "Not rated"
     val dcol = decisionColor(d)
     val rv = reviewState(st, sym)
@@ -532,8 +543,8 @@ private fun DecisionCard(st: AppState, sym: String, p: P?, det: Detail?, onOpen:
                     rv.studied != null -> T("Narrativ.ai's notes only, no full review yet", 13.sp, C.dim, maxLines = 2)
                     else -> T("Rules only: not studied by Narrativ.ai", 13.sp, C.dim, maxLines = 2)
                 }
-                val cv = det?.conviction?.takeIf { it.level != null }
-                val level = cv?.level ?: p?.cv
+                val cv = det?.conviction?.takeIf { it.level != null && !removed }
+                val level = cv?.level ?: p?.cv?.takeIf { !removed }
                 if (level != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) { T("Conviction ", 13.sp, C.dim, maxLines = 1); T(level, 13.sp, weight = FontWeight.SemiBold, maxLines = 1) }
                     if (cv?.score != null) T("${cv.score}/100" + (cv.size?.let { " · $it position" } ?: ""), 12.sp, C.dim, maxLines = 1)
@@ -543,7 +554,7 @@ private fun DecisionCard(st: AppState, sym: String, p: P?, det: Detail?, onOpen:
             }
         }
         val missing = dd?.missing.orEmpty()
-        val reasons = decisionReasons(p, det, paper = false)
+        val reasons = boxReasons(p, det, paper = false)
         if (reasons.isNotEmpty()) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             reasons.forEach { r ->
                 Row { T("•", 14.sp, C.white, modifier = Modifier.width(14.dp)); T(r, 14.sp, if (r in missing) C.amber else C.white, lineHeight = 20.sp) }
@@ -846,11 +857,13 @@ private fun WatchCard(st: AppState, sym: String, p: P?, det: Detail?) {
 @Composable
 fun DecisionDetailsSheet(st: AppState, sym: String, p: P?, det: Detail?, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val dd = det?.decision ?: p?.dc?.let { Decision(it) }
+    val dd = boxDecision(p, det)  // a removed stock: Not rated, as the box says
     val r = st.research[sym]
     val audit = r?.audit
     val dn = dd?.d ?: "Not rated"
+    val removed = p?.let { removalReason(it) }
     BottomSheet(onDismiss, "Why " + if (dn == "Not rated") "not rated" else dn) {
+        if (removed != null) { T(removed, 15.sp, C.white, lineHeight = 21.sp); return@BottomSheet }  // only why the rules removed it
         if (Look.paper) { PaperWhyBody(st, sym, p, det, dd); return@BottomSheet }  // owner, 27 Nov 2026: boards o-A-Verdict + o-A2-Rest
         // feedback #165 (owner, 26 Nov 2026): "How sure are we?" first: the rule-built conviction and its seven checks
         val cv = det?.conviction
