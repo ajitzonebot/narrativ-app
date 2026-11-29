@@ -77,12 +77,17 @@ def types() -> dict:
     if code == 127:
         return area("New type mistakes", "grey", "not checked (basedpyright not installed)")
     try:
-        n = first_json(out)["summary"]["errorCount"]
+        j = first_json(out)
+        n = j["summary"]["errorCount"]
     except (ValueError, KeyError):
         return area("New type mistakes", "grey", "not checked (could not read the result)")
     if n == 0:
         return area("New type mistakes", "green", "none new (older ones are parked in a baseline)", {"n": 0})
-    return area("New type mistakes", "amber", f"{n} new: a value that can be missing is used as if it is always there", {"n": n})
+    errs = [d for d in j.get("generalDiagnostics") or [] if d.get("severity") == "error"]
+    det = [f"{str(d.get('file', '')).split(str(ROOT) + '/')[-1]}:{(d.get('range') or {}).get('start', {}).get('line', -1) + 1} "
+           f"[{d.get('rule')}] {(str(d.get('message') or '').splitlines() or [''])[0][:110]}" for d in errs]
+    return area("New type mistakes", "amber", f"{n} new: a value that can be missing is used as if it is always there "
+                "(if many appear at once with no code change, re-write the baseline with scripts/typecheck.sh)", {"n": n}, det)
 
 
 def contract() -> dict:

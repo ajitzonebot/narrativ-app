@@ -57,3 +57,11 @@ def test_tests_that_could_not_run_are_red_not_one_failure(monkeypatch):
     assert a["colour"] == "red" and "could not run" in a["line"]
     monkeypatch.setattr(Q, "sh", lambda *a, **k: (127, "ruff: not found"))
     assert Q.slips()["colour"] == "grey"
+
+
+def test_new_type_errors_are_listed_for_the_developer(monkeypatch):
+    out = ('{"generalDiagnostics": [{"file": "' + str(Q.ROOT) + '/narrativ/x.py", "severity": "error", "rule": "reportArgumentType",'
+           ' "message": "bad arg", "range": {"start": {"line": 9}}}], "summary": {"errorCount": 1}}')
+    monkeypatch.setattr(Q, "sh", lambda *a, **k: (1, out))
+    a = Q.types()
+    assert a["colour"] == "amber" and a["details"] == ["narrativ/x.py:10 [reportArgumentType] bad arg"]
