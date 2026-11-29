@@ -1,11 +1,29 @@
 {
- "versionCode": 107,
- "versionName": "2.33.4",
- "date": "2026-11-28",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.4-b107/narrativ-v2.33.4-b107.apk",
+ "versionCode": 108,
+ "versionName": "2.33.5",
+ "date": "2026-11-29",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.5-b108/narrativ-v2.33.5-b108.apk",
  "sizeMb": 12.4,
- "sha256": "32d69447f2376a21920bc3558b4130b6539af50fd539673e19588c4215c5f092",
+ "sha256": "6ce65c9f011f81f548e0b568e04014d7b8e1f0908b466f9b68cbbc0f007c2d14",
  "changelog": [
+  {
+   "version": "2.33.5",
+   "date": "2026-11-29",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Track record \u203a Outcome mix: each outcome as a percentage of the Buys, with the goal shown below (feedback #286)"
+    },
+    {
+     "type": "fixed",
+     "text": "Track record keeps your place: coming back from a stock returns to where you were in the list (feedback #287)"
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue \u203a Completed: a row with only an outlook scan no longer opens an empty card (feedback #296)"
+    }
+   ]
+  },
   {
    "version": "2.33.4",
    "date": "2026-11-28",
