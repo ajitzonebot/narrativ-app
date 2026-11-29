@@ -1,0 +1,115 @@
+# detekt config for the app: likely bugs only, no style.
+# Builds on detekt's defaults (buildUponDefaultConfig = true in app/build.gradle.kts): only overrides live here.
+# Rule sets kept: potential-bugs, exceptions, coroutines and the Compose rules (io.nlopez.compose.rules).
+# Known findings are in app/detekt-baseline.xml, so only NEW findings fail the build.
+# Run: gradle :app:detektDebug (with type resolution). Refresh the baseline: gradle :app:detektBaselineDebug
+
+# Style and size rule sets: off.
+comments:
+  active: false
+complexity:
+  active: false
+empty-blocks:
+  active: false
+naming:
+  active: false
+performance:
+  active: false
+style:
+  active: false
+
+potential-bugs:
+  # defaults, plus these bug rules that are off by default.
+  # Tried and left off: CastNullableToNonNullableType (flags every `openConnection() as HttpURLConnection`),
+  # PropertyUsedBeforeDeclaration (flags members used in methods, harmless without an init block).
+  DontDowncastCollectionTypes:
+    active: true
+  ExitOutsideMain:
+    active: true
+  NullCheckOnMutableProperty:
+    active: true
+  NullableToStringCall:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnnecessaryNotNullCheck:
+    active: true
+
+exceptions:
+  active: true
+
+coroutines:
+  InjectDispatcher:  # the app has no dependency injection; Dispatchers.IO in place is intended
+    active: false
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+
+# Compose rules (https://mrmans0n.github.io/compose-rules/rules/): the ones about wrong behaviour on.
+# Naming, parameter order and API-shape guidelines off.
+Compose:
+  ContentEmitterReturningValues:
+    active: true
+  ContentSlotReused:
+    active: true
+  LambdaParameterInRestartableEffect:
+    active: true
+  ModifierClickableOrder:
+    active: true
+  ModifierComposed:
+    active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ModifierReused:
+    active: true
+  MultipleEmitters:
+    active: true
+  MutableParams:
+    active: true
+  MutableStateParam:
+    active: true
+  RememberContentMissing:
+    active: true
+  RememberMissing:
+    active: true
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true
+  ComposableAnnotationNaming:
+    active: false
+  ComposableNaming:
+    active: false
+  ComposableParamOrder:
+    active: false
+  CompositionLocalAllowlist:
+    active: false
+  CompositionLocalNaming:
+    active: false
+  ContentTrailingLambda:
+    active: false
+  DefaultsVisibility:
+    active: false
+  LambdaParameterEventTrailing:
+    active: false
+  Material2:
+    active: false
+  ModifierMissing:
+    active: false
+  ModifierNaming:
+    active: false
+  ModifierWithoutDefault:
+    active: false
+  MutableStateAutoboxing:
+    active: false
+  ParameterNaming:
+    active: false
+  PreviewAnnotationNaming:
+    active: false
+  PreviewNaming:
+    active: false
+  PreviewPublic:
+    active: false
+  UnstableCollections:
+    active: false

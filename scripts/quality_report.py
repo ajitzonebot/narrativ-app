@@ -90,6 +90,42 @@ def types() -> dict:
                 "(if many appear at once with no code change, re-write the baseline with scripts/typecheck.sh)", {"n": n}, det)
 
 
+APP_REPORTS = ROOT / "android/app/build/reports"
+
+
+def app_code(reports: Path = APP_REPORTS) -> dict:
+    """detekt and Android Lint findings that are not in their baselines (android/app/detekt-baseline-debug.xml,
+    lint-baseline.xml), read from the reports `gradle detektDebug lintDebug` writes. Both reports list new findings only.
+    Grey when neither report is in this checkout: the tests workflow does not build the app."""
+    import xml.etree.ElementTree as ET
+    det, lint = reports / "detekt/debug.xml", reports / "lint-results-debug.xml"
+    found, read = [], []
+    for path, kind in ((det, "detekt"), (lint, "lint")):
+        if not path.exists():
+            continue
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError):
+            continue
+        read.append(kind)
+        if kind == "detekt":
+            found += [f"{Path(f.get('name', '')).name}:{e.get('line')} {e.get('source', '').removeprefix('detekt.')}"
+                      for f in root.iter("file") for e in f.iter("error")]
+        else:
+            for i in root.iter("issue"):
+                if i.get("severity") == "Information":  # LintBaseline's own "n filtered out" note
+                    continue
+                loc = i.find("location")
+                at = f"{Path(loc.get('file', '')).name}:{loc.get('line')}" if loc is not None else "?"
+                found.append(f"{at} {i.get('id')} ({i.get('severity')})")
+    if not read:
+        return area("App code (Kotlin)", "grey", "not checked (no detekt or lint report here; the android-build check job makes them)")
+    what = " and ".join(read)
+    if not found:
+        return area("App code (Kotlin)", "green", f"no new likely bugs ({what}; older findings are parked in a baseline)", {"n": 0})
+    return area("App code (Kotlin)", "amber", f"{len(found)} new likely bugs found by {what}", {"n": len(found)}, found)
+
+
 def contract() -> dict:
     sys.path.insert(0, str(ROOT))
     try:
@@ -234,7 +270,7 @@ def main(argv=None) -> int:
     ap.add_argument("--issue", action="store_true", help="update the GitHub issue (needs GITHUB_TOKEN and ISSUE_REPO)")
     a = ap.parse_args(argv)
     prev = prev_of(current_issue_body()) if a.issue else {}
-    areas = [tests(), slips(), types(), contract(), accuracy(), security(), workflows()]
+    areas = [tests(), slips(), types(), app_code(), contract(), accuracy(), security(), workflows()]
     head = sh(["git", "rev-parse", "--short", "HEAD"])[1].strip()[:12]
     md = markdown(areas, head, prev, changes(prev.get("head")))
     state = {"head": head, "overall": overall(areas), "areas": [{k: x[k] for k in ("name", "colour", "num")} for x in areas]}

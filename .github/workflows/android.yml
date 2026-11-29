@@ -48,6 +48,16 @@ jobs:
       - name: Build and test (debug, nothing published)
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug --stacktrace
+      # Static analysis (likely bugs only): detekt (android/config/detekt.yml) and Android Lint. Older findings are parked in
+      # android/app/detekt-baseline-debug.xml and lint-baseline.xml, so only new ones fail (lint: new Error-level issues).
+      # Here in the check job only, not in the release job: a release is not slowed down.
+      - name: Static analysis (detekt and Android Lint, new findings only)
+        working-directory: android
+        run: |
+          gradle detektDebug lintDebug --continue --stacktrace && exit 0
+          # the findings into the log (saved to the private repo on failure); the lint console only names its report file
+          cat app/build/reports/lint-results-debug.txt 2>/dev/null
+          exit 1
       - name: Save the log in the private repo
         if: failure()
         shell: bash

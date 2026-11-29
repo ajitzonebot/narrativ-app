@@ -65,3 +65,22 @@ def test_new_type_errors_are_listed_for_the_developer(monkeypatch):
     monkeypatch.setattr(Q, "sh", lambda *a, **k: (1, out))
     a = Q.types()
     assert a["colour"] == "amber" and a["details"] == ["narrativ/x.py:10 [reportArgumentType] bad arg"]
+
+
+def test_app_code_is_grey_without_reports_and_counts_new_findings(tmp_path):
+    assert Q.app_code(tmp_path)["colour"] == "grey"
+    (tmp_path / "detekt").mkdir()
+    (tmp_path / "detekt/debug.xml").write_text('<checkstyle version="4.3"></checkstyle>')
+    (tmp_path / "lint-results-debug.xml").write_text(
+        '<issues format="6"><issue id="LintBaseline" severity="Information" message="3 filtered"/></issues>')
+    a = Q.app_code(tmp_path)
+    assert a["colour"] == "green" and "detekt and lint" in a["line"]
+    (tmp_path / "detekt/debug.xml").write_text(
+        '<checkstyle version="4.3"><file name="/x/app/Repo.kt">'
+        '<error line="3" column="1" severity="warning" message="m" source="detekt.UnsafeCallOnNullableType"/></file></checkstyle>')
+    (tmp_path / "lint-results-debug.xml").write_text(
+        '<issues format="6"><issue id="StaticFieldLeak" severity="Warning" message="m">'
+        '<location file="/x/app/MainActivity.kt" line="532"/></issue></issues>')
+    a = Q.app_code(tmp_path)
+    assert a["colour"] == "amber" and a["num"] == {"n": 2}
+    assert a["details"] == ["Repo.kt:3 UnsafeCallOnNullableType", "MainActivity.kt:532 StaticFieldLeak (Warning)"]

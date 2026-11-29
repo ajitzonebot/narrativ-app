@@ -1,0 +1,85 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>AvoidReferentialEquality:Repo.kt$Repo.Companion$m.body === body</ID>
+    <ID>AvoidReferentialEquality:Repo.kt$Repo.Companion$old.body === body</ID>
+    <ID>DoubleMutabilityForCollection:Charts.kt$var run = mutableListOf&lt;Offset&gt;()</ID>
+    <ID>ModifierNotUsedAtRoot:Charts.kt$modifier</ID>
+    <ID>MultipleEmitters:FunnelScreen.kt$KoTopBar</ID>
+    <ID>MultipleEmitters:HomeScreen.kt$PaperFrontBox</ID>
+    <ID>MultipleEmitters:LevelTabs.kt$DiscoveryBody</ID>
+    <ID>MultipleEmitters:LevelTabs.kt$LevelTab</ID>
+    <ID>MultipleEmitters:LevelTabs.kt$StabilityBody</ID>
+    <ID>MultipleEmitters:PaperParts.kt$RevenueProfitChart</ID>
+    <ID>MultipleEmitters:Reasons.kt$IndustryVerdict</ID>
+    <ID>MultipleEmitters:StockScreens2.kt$FilingsList</ID>
+    <ID>MultipleEmitters:StockScreens2.kt$NewsList</ID>
+    <ID>MultipleEmitters:SummaryTab.kt$PaperWhyBody</ID>
+    <ID>MultipleEmitters:SummaryTab.kt$SummaryTab</ID>
+    <ID>MultipleEmitters:Ui.kt$TopBar</ID>
+    <ID>NullableToStringCall:AccountScreens.kt$${s.status?.replaceFirstChar { c -&gt; c.uppercase() }}</ID>
+    <ID>NullableToStringCall:AccountScreens.kt$${v?.versionName}</ID>
+    <ID>NullableToStringCall:DatesScreen.kt$${c.type}</ID>
+    <ID>NullableToStringCall:DatesScreen.kt$${c.what}</ID>
+    <ID>NullableToStringCall:FunnelScreen.kt$${it.date}</ID>
+    <ID>NullableToStringCall:MainActivity.kt$AppState$${it.date}</ID>
+    <ID>NullableToStringCall:MainActivity.kt$AppState$${it.researchUpdated}</ID>
+    <ID>NullableToStringCall:MainActivity.kt$AppState$${it.updated}</ID>
+    <ID>NullableToStringCall:MoreScreen.kt$${it.message}</ID>
+    <ID>NullableToStringCall:Portfolio.kt$${p.vf}</ID>
+    <ID>NullableToStringCall:Reasons.kt$${c.effect}</ID>
+    <ID>NullableToStringCall:SentenceFilter.kt$${p.dc}</ID>
+    <ID>NullableToStringCall:StockScreens2.kt$${it.message}</ID>
+    <ID>NullableToStringCall:SummaryTab.kt$${it.w}</ID>
+    <ID>NullableToStringCall:SummaryTab.kt$${v.cause}</ID>
+    <ID>NullableToStringCall:UpcomingScreen.kt$${v.from}</ID>
+    <ID>SuspendFunSwallowedCancellation:Portfolio.kt$PortfolioWorker$runCatching</ID>
+    <ID>SwallowedException:AccessKey.kt$KeyGate$e: Exception</ID>
+    <ID>SwallowedException:Repo.kt$Repo$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AccessKey.kt$KeyGate$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MoreScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Repo.kt$Repo$e: Exception</ID>
+    <ID>TooGenericExceptionThrown:Updater.kt$Updater$throw Exception("Download failed (HTTP $code)")</ID>
+    <ID>TooGenericExceptionThrown:Updater.kt$Updater$throw Exception("Download stopped early (${got / 1048576} of ${total / 1048576} MB). Try again.")</ID>
+    <ID>TooGenericExceptionThrown:Updater.kt$Updater$throw Exception("Downloaded file is too small to be the app. Try again.")</ID>
+    <ID>TooGenericExceptionThrown:Updater.kt$Updater$throw Exception("The downloaded file does not match the published checksum, so it was not installed. Try again.")</ID>
+    <ID>UnconditionalJumpStatementInLoop:Updater.kt$Updater$while (true) { // GitHub release links redirect to a storage host; follow by hand so https -&gt; https always works c = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 20000; readTimeout = 60000; instanceFollowRedirects = false setRequestProperty("Accept", "application/octet-stream") } val code = c.responseCode if (code in 300..399 &amp;&amp; hops &lt; 5) { u = c.getHeaderField("Location") ?: break; c.disconnect(); hops++; continue } if (code != 200) throw Exception("Download failed (HTTP $code)") break }</ID>
+    <ID>UnnecessarySafeCall:Reasons.kt$n?.fromLow</ID>
+    <ID>UnnecessarySafeCall:Reasons.kt$n?.mPat</ID>
+    <ID>UnnecessarySafeCall:Reasons.kt$n?.mRev</ID>
+    <ID>UnnecessarySafeCall:SummaryTab.kt$cv?.score</ID>
+    <ID>UnreachableCode:SummaryTab.kt$cv.score ?: 0</ID>
+    <ID>UnsafeCallOnNullableType:AccountScreens.kt$o["items"]!!</ID>
+    <ID>UnsafeCallOnNullableType:Charts.kt$s.values[i]!!</ID>
+    <ID>UnsafeCallOnNullableType:DiscoveryScreens.kt$i.gmpObserved!!</ID>
+    <ID>UnsafeCallOnNullableType:ExtraScreens.kt$iso!!</ID>
+    <ID>UnsafeCallOnNullableType:HomeScreen.kt$iso!!</ID>
+    <ID>UnsafeCallOnNullableType:IpoAlerts.kt$IpoAlerts$i.closeTime!!</ID>
+    <ID>UnsafeCallOnNullableType:LevelTabs.kt$it.due!!</ID>
+    <ID>UnsafeCallOnNullableType:LevelTabs.kt$it.first[1]!!</ID>
+    <ID>UnsafeCallOnNullableType:LevelTabs.kt$r!!</ID>
+    <ID>UnsafeCallOnNullableType:LevelTabs.kt$r4!!</ID>
+    <ID>UnsafeCallOnNullableType:LevelTabs.kt$rt!!</ID>
+    <ID>UnsafeCallOnNullableType:MainActivity.kt$AppState$prefs.getString("sent", "[]")!!</ID>
+    <ID>UnsafeCallOnNullableType:MainActivity.kt$AppState$prefs.getStringSet("requested", emptySet())!!</ID>
+    <ID>UnsafeCallOnNullableType:MainActivity.kt$AppState$prefs.getStringSet("watch", emptySet())!!</ID>
+    <ID>UnsafeCallOnNullableType:MainActivity.kt$st.error!!</ID>
+    <ID>UnsafeCallOnNullableType:MoreScreen.kt$done!!</ID>
+    <ID>UnsafeCallOnNullableType:PaperParts.kt$a[k]!!</ID>
+    <ID>UnsafeCallOnNullableType:PaperParts.kt$a[n - 1]!!</ID>
+    <ID>UnsafeCallOnNullableType:PaperParts.kt$b[k]!!</ID>
+    <ID>UnsafeCallOnNullableType:PaperParts.kt$b[n - 1]!!</ID>
+    <ID>UnsafeCallOnNullableType:PaperParts.kt$it!!</ID>
+    <ID>UnsafeCallOnNullableType:Portfolio.kt$decisionOf(Portfolio.pickFor(h.s, picks))!!</ID>
+    <ID>UnsafeCallOnNullableType:Portfolio.kt$sn.first().nifty!!</ID>
+    <ID>UnsafeCallOnNullableType:ScreenerScreen.kt$prefs.getString("filters", "[]")!!</ID>
+    <ID>UnsafeCallOnNullableType:StockScreens2.kt$det.m(k)!!</ID>
+    <ID>UnsafeCallOnNullableType:StockScreens2.kt$s!!</ID>
+    <ID>UnsafeCallOnNullableType:SummaryTab.kt$it.due!!</ID>
+    <ID>UnsafeCallOnNullableType:SummaryTab.kt$l.minByOrNull { rank.indexOf(it.second.type).let { i -&gt; if (i &lt; 0) 9 else i } }!!</ID>
+    <ID>UnsafeCallOnNullableType:SummaryTab.kt$s.lo!!</ID>
+    <ID>UnsafeCallOnNullableType:Ticker.kt$Ticker$o["items"]!!</ID>
+    <ID>UnsafeCallOnNullableType:Ui.kt$accent!!</ID>
+  </CurrentIssues>
+</SmellBaseline>

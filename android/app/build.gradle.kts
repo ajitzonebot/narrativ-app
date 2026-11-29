@@ -1,3 +1,4 @@
+import io.gitlab.arturbosch.detekt.Detekt
 import java.util.Properties
 
 plugins {
@@ -5,6 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.gitlab.arturbosch.detekt")
 }
 
 val vProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
@@ -54,6 +56,31 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    // Android Lint: known issues live in lint-baseline.xml; a new Error-level issue fails lintDebug.
+    // Refresh the baseline: gradle :app:updateLintBaseline
+    lint {
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+    }
+}
+
+// Static analysis, bugs only (config/detekt.yml). CI runs detektDebug (with type resolution, app code without tests).
+// Known findings live in detekt-baseline-debug.xml; only new ones fail. Refresh it with detektBaselineDebug.
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    baseline = file("detekt-baseline.xml")  // the variant tasks add the variant: detektDebug reads detekt-baseline-debug.xml
+    parallel = true
+}
+tasks.withType<Detekt>().configureEach {
+    jvmTarget = "17"
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        txt.required.set(false)
+        sarif.required.set(false)
+        md.required.set(false)
+    }
 }
 
 
@@ -70,4 +97,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     testImplementation("junit:junit:4.13.2")
+    detektPlugins("io.nlopez.compose.rules:detekt:0.4.22")  // Compose rules built for detekt 1.23 / Kotlin 2.0.21
 }
