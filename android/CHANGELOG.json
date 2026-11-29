@@ -1,5 +1,23 @@
 [
  {
+  "version": "2.33.7",
+  "date": "2026-11-29",
+  "changes": [
+   {
+    "type": "improved",
+    "text": "Search finds every stock, including those the rules removed (shown with a grey Not rated chip, after the live matches)"
+   },
+   {
+    "type": "improved",
+    "text": "A removed stock's page says Not rated, with why the rules removed it in the same box"
+   },
+   {
+    "type": "fixed",
+    "text": "Level tabs and Filings no longer show Loading forever on a removed stock"
+   }
+  ]
+ },
+ {
   "version": "2.33.6",
   "date": "2026-11-29",
   "changes": [
