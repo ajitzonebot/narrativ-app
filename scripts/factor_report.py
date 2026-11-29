@@ -3,6 +3,10 @@
     python scripts/factor_report.py build --ohlc data/study_cache/ohlc_winners.pkl   # scores table from the Yahoo OHLC cache
     python scripts/factor_report.py report --prices data/study_cache/prices_10y.pkl   # the report
 
+Earlier period with delisted stocks (BENCHMARK.md "Earlier period"): `build --first 2022-11-01 --last 2024-12-31 --fin merged`
+(the history backfill's older quarters) plus `--extra / --extra-fin / --extra-meta` from scripts/delisted_history.py, and
+`report --extra-prices ... --out data/replay/2022_2024/factor_delisted`.
+
 `build` replays the code rules at each month end (narrativ/replay.py `_score`, the same function the monthly replay runs)
 and writes data/replay/scores.csv.gz with narrativ/replay.py `scores_table`. The monthly replay workflow writes the same
 file from the exchange-close store, so in Actions only `report` is needed (`--prices data/source_cache/prices.pkl`).
@@ -37,9 +41,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SCORES = ROOT / "data/replay/scores.csv.gz"
-OUT_JSON = ROOT / "data/replay/factor_report.json"
-OUT_MD = ROOT / "data/replay/factor_report.md"
+OUT_JSON = ROOT / "data/replay/factor_report.json"  # and .md beside it
 HORIZONS = {"1m": 21, "3m": 63, "6m": 126}
+SURVIVOR_NOTE = "today's listed stocks only (delisted stocks missing: survivor bias)"
 Q = 5
 MIN_SECTOR_NAMES = 20  # per-sector IC only for sectors with at least this many scored stocks per month end (median)
 
@@ -49,13 +53,22 @@ def log(*a):
 
 
 # ---- build ------------------------------------------------------------------------------------------------------------
-def replay_months(ohlc: Path, first: str, workers: int | None) -> list[dict]:
-    """narrativ/replay.py `_score` at every month end from `first` to the last month that is over, on the Yahoo OHLC cache
-    (also used by scripts/portfolio_sim.py)."""
+def replay_months(ohlc: Path, first: str, workers: int | None, last: str | None = None, fin: str = "daily",
+                  extra: Path | None = None, extra_fin: Path | None = None, extra_meta: Path | None = None) -> list[dict]:
+    """narrativ/replay.py `_score` at every month end from `first` to `last` (default: the last month that is over), on the
+    Yahoo OHLC cache (also used by scripts/portfolio_sim.py).
+    fin "daily": data/financials only (the daily store, quarters from about 2022-23). fin "merged": the daily store plus the
+    history backfill (narrativ/histfin.merged, quarters from Mar 2019), for month ends before 2025.
+    extra / extra_fin / extra_meta: stocks outside today's universe (delisted or otherwise gone; scripts/delisted_history.py):
+    an OHLC store (symbol -> daily DataFrame), their quarterly results ({symbol: record}, gzip JSON) and their industry and
+    sector ({symbol: {"i", "sec"}}, JSON). Today's universe wins for a symbol in both."""
+    import gzip
+    import os
     from multiprocessing import Pool
 
-    from narrativ import config
+    from narrativ import config, histfin
     from narrativ import replay as RP
+    os.chdir(ROOT)  # narrativ/filings.load and histfin.load read data/ relative to the working directory
     px = pickle.loads(ohlc.read_bytes())
     uni = json.loads((ROOT / "docs/data/picks.json").read_text())["picks"]
     cls = json.loads((ROOT / "data/classification.json").read_text())
@@ -65,18 +78,33 @@ def replay_months(ohlc: Path, first: str, workers: int | None) -> list[dict]:
     miss = 0
     for r in uni:
         s, f = r["s"], ROOT / f"data/financials/{r['s']}.json"
-        if px.get(s) is not None and len(px[s]) and f.exists():
+        if px.get(s) is not None and len(px[s]) and (f.exists() or (fin == "merged" and (ROOT / histfin._path(s)).exists())):
             RP.P[s] = px[s]
-            RP.FIN[s] = json.loads(f.read_text())
+            RP.FIN[s] = histfin.merged(s) if fin == "merged" else json.loads(f.read_text())
         elif px.get(s) is None:
             miss += 1
+    n_extra = 0
+    if bool(extra) != bool(extra_fin):  # one without the other would silently drop the delisted stocks
+        raise SystemExit("--extra and --extra-fin go together: pass both or neither")
+    if extra and extra_fin:
+        xp = pickle.loads(extra.read_bytes())
+        xf = json.loads(gzip.decompress(extra_fin.read_bytes()))
+        xm = json.loads(extra_meta.read_text()) if extra_meta else {}
+        for s, rec in xf.items():
+            if s in RP.P or xp.get(s) is None or not len(xp[s]) or not rec.get("quarters"):
+                continue
+            RP.P[s], RP.FIN[s] = xp[s], rec
+            RP.META[s] = {"i": (xm.get(s) or {}).get("i"), "sec": (xm.get(s) or {}).get("sec"), "b": (xm.get(s) or {}).get("b")}
+            n_extra += 1
     RP.P[config.BENCHMARK] = px[config.BENCHMARK]
     RP.SHP.update({s: v.get("hist") or [] for s, v in json.loads((ROOT / "data/shareholding.json").read_text()).items()})
     b = px[config.BENCHMARK]["Close"]
     b = b[b.index >= pd.Timestamp(first)]
     dates = [str(d.date()) for d in b.groupby(b.index.to_period("M")).apply(lambda x: x.index[-1])][:-1]  # last month not over
-    log(f"[build] {len(RP.P) - 1} stocks with prices and filings ({miss} universe stocks not in the price cache), "
-        f"{len(dates)} month ends {dates[0]} to {dates[-1]}")
+    if last:
+        dates = [d for d in dates if d <= last]
+    log(f"[build] {len(RP.P) - 1} stocks with prices and filings ({n_extra} from outside today's universe; {miss} universe "
+        f"stocks not in the price cache), fundamentals {fin}, {len(dates)} month ends {dates[0]} to {dates[-1]}")
     t0 = time.time()
     with Pool(workers) as pool:
         res = pool.map(RP._score, dates)
@@ -84,19 +112,24 @@ def replay_months(ohlc: Path, first: str, workers: int | None) -> list[dict]:
     return res
 
 
-def build(ohlc: Path, first: str, workers: int | None) -> None:
+def build(ohlc: Path, first: str, workers: int | None, last: str | None = None, fin: str = "daily",
+          extra: Path | None = None, extra_fin: Path | None = None, extra_meta: Path | None = None,
+          out: Path = SCORES) -> None:
     from narrativ import replay as RP
     t0 = time.time()
-    res = replay_months(ohlc, first, workers)
+    res = replay_months(ohlc, first, workers, last, fin, extra, extra_fin, extra_meta)
     df = pd.DataFrame(RP.scores_table(res))
-    SCORES.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(SCORES, index=False)
-    log(f"[build] {len(df)} stock-months -> {SCORES.relative_to(ROOT)} in {(time.time() - t0) / 60:.1f} min")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    log(f"[build] {len(df)} stock-months -> {out.relative_to(ROOT)} in {(time.time() - t0) / 60:.1f} min")
 
 
 # ---- report -----------------------------------------------------------------------------------------------------------
-def _prices(path: Path, syms: list[str], start: pd.Timestamp) -> tuple[pd.DataFrame, str]:
+def _prices(path: Path, syms: list[str], start: pd.Timestamp, extra: Path | None = None) -> tuple[pd.DataFrame, str]:
+    """`extra`: a second store for symbols the first lacks (delisted stocks, scripts/delisted_history.py `prices`)."""
     store = pickle.loads(path.read_bytes())
+    if extra:
+        store = {**pickle.loads(extra.read_bytes()), **store}
     cols, used = {}, set()
     for s in syms:
         d = store.get(s)
@@ -173,17 +206,20 @@ ANALYSES = {  # name -> (column, row filter, sign, description)
 }
 
 
-def report(prices_path: Path, scores_path: Path) -> dict:
+def report(prices_path: Path, scores_path: Path, extra_prices: Path | None = None, out: Path = OUT_JSON.with_suffix(""),
+           universe_note: str | None = None) -> dict:
     import alphalens as al
+    out_json, out_md = out.with_name(out.name + ".json"), out.with_name(out.name + ".md")
     sc = pd.read_csv(scores_path)
     sc["date"] = pd.to_datetime(sc["date"])
     sc["sec"] = sc["sec"].fillna("Unknown")
-    prices, pcol = _prices(prices_path, sorted(sc["s"].unique()), sc["date"].min())
+    prices, pcol = _prices(prices_path, sorted(sc["s"].unique()), sc["date"].min(), extra_prices)
     sc = sc[sc["s"].isin(prices.columns) & sc["date"].isin(prices.index)]
     log(f"[report] {len(sc)} stock-months with prices, {sc['date'].nunique()} month ends, prices to {prices.index.max().date()}")
     res = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "scores": str(scores_path.relative_to(ROOT)),
-           "prices": prices_path.name, "price_column": pcol, "prices_last": str(prices.index.max().date()),
-           "horizons_trading_days": HORIZONS, "quantiles": Q, "analyses": {}}
+           "prices": prices_path.name + (f" + {extra_prices.name}" if extra_prices else ""), "price_column": pcol,
+           "prices_last": str(prices.index.max().date()), "horizons_trading_days": HORIZONS, "quantiles": Q,
+           "universe_note": universe_note, "analyses": {}}
     for name, (col, filt, sign, desc) in ANALYSES.items():
         d = sc[filt(sc)]
         idx = pd.MultiIndex.from_arrays([d["date"], d["s"]], names=["date", "asset"])
@@ -210,9 +246,9 @@ def report(prices_path: Path, scores_path: Path) -> dict:
             if "ic" in v:
                 log(f"[report] {name} {h}: IC {v['ic']['mean']} t {v['ic']['t_stat']} hit {v['ic']['hit_rate']} (n {v['ic']['n']}), "
                     f"Q1..Q5 {[v['quintiles'][str(q)]['mean_pct'] for q in range(1, Q + 1)]}, spread {v['spread_q5_q1']['mean_pct']}")
-    OUT_JSON.write_text(json.dumps(res, indent=1))
-    OUT_MD.write_text(markdown(res))
-    log(f"[report] -> {OUT_JSON.relative_to(ROOT)}, {OUT_MD.relative_to(ROOT)}")
+    out_json.write_text(json.dumps(res, indent=1))
+    out_md.write_text(markdown(res))
+    log(f"[report] -> {out_json.relative_to(ROOT)}, {out_md.relative_to(ROOT)}")
     return res
 
 
@@ -224,7 +260,8 @@ def markdown(res: dict) -> str:
          "score. IC = Spearman correlation of score and forward return across stocks, per month end; t-stat is a one-sample "
          "t-test of the monthly ICs against 0. Q1-Q5 = mean forward return of all stock-months in the quintile; Q5-Q1 = the "
          "average over month ends of that month's top-minus-bottom quintile return. Research only.", "",
-         "Caveats: today's listed stocks only (delisted stocks missing: survivor bias); one short sample period; costs and "
+         f"Caveats: {res.get('universe_note') or SURVIVOR_NOTE}; "
+         "one short sample period; costs and "
          "slippage ignored; 3m and 6m windows overlap month to month (consecutive 6m windows share 5 of their 6 months), "
          "so their t-stats overstate the evidence; alphalens drops "
          "forward returns more than 20 standard deviations from the mean (its default).", ""]
@@ -262,14 +299,27 @@ def main():
     b.add_argument("--ohlc", type=Path, default=ROOT / "data/study_cache/ohlc_winners.pkl")
     b.add_argument("--first", default="2025-01-31", help="first month end (narrativ/replay.py START)")
     b.add_argument("--workers", type=int, default=None)
+    b.add_argument("--last", default=None, help="last month end (default: the last month that is over)")
+    b.add_argument("--fin", choices=("daily", "merged"), default="daily",
+                   help="merged: add the history backfill (data/financials_hist) for month ends before 2025")
+    b.add_argument("--extra", type=Path, default=None, help="OHLC store of stocks outside today's universe (delisted)")
+    b.add_argument("--extra-fin", type=Path, default=None, help="their quarterly results, gzip JSON {symbol: record}")
+    b.add_argument("--extra-meta", type=Path, default=None, help="their industry and sector, JSON {symbol: {i, sec}}")
+    b.add_argument("--out", type=Path, default=SCORES)
     r = sub.add_parser("report")
     r.add_argument("--prices", type=Path, default=ROOT / "data/source_cache/prices.pkl")
     r.add_argument("--scores", type=Path, default=SCORES)
+    r.add_argument("--extra-prices", type=Path, default=None, help="price store for symbols missing from --prices (delisted)")
+    r.add_argument("--out", type=Path, default=OUT_JSON.with_suffix(""), help="output path without extension (.json and .md)")
+    r.add_argument("--universe-note", default=None, help="replaces the survivor-bias caveat in the .md")
     a = ap.parse_args()
+    for k, v in vars(a).items():  # outputs are logged relative to the repo root
+        if isinstance(v, Path):
+            setattr(a, k, v.resolve())
     if a.cmd == "build":
-        build(a.ohlc, a.first, a.workers)
+        build(a.ohlc, a.first, a.workers, a.last, a.fin, a.extra, a.extra_fin, a.extra_meta, a.out)
     else:
-        report(a.prices, a.scores)
+        report(a.prices, a.scores, a.extra_prices, a.out, a.universe_note)
 
 
 if __name__ == "__main__":

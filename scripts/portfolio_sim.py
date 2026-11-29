@@ -4,6 +4,9 @@ month's Top 10 and rebalancing every month have done, net of costs, against the 
     python scripts/portfolio_sim.py build --ohlc /path/to/data/study_cache/ohlc_winners.pkl  # month-end lists, current rules
     python scripts/portfolio_sim.py sim --prices /path/to/data/study_cache/prices_10y.pkl     # the simulation and report
 
+Earlier period with delisted stocks (BENCHMARK.md "Earlier period"): `build` takes the same `--last / --fin / --extra*` options
+as scripts/factor_report.py build plus `--lists`; `sim` takes `--extra-prices`, `--out` and `--universe-note`.
+
 `build` replays the code rules at each month end (narrativ/replay.py `_score`, via scripts/factor_report.py
 `replay_months`, the same run `factor_report.py build` makes, no look-ahead) and keeps, per month end, the candidates in
 readiness order with industry, sector and market cap (for the Top 10 caps, portfolio.top10) and every scored stock. Writes
@@ -47,7 +50,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 LISTS = ROOT / "data/replay/portfolio_lists.json.gz"
 OUT_JSON = ROOT / "data/replay/portfolio_sim.json"
-OUT_MD = ROOT / "data/replay/portfolio_sim.md"
 BENCH = "^NSEI"
 CAPITAL = 1e8
 
@@ -57,21 +59,23 @@ def log(*a):
 
 
 # ---- build ------------------------------------------------------------------------------------------------------------
-def build(ohlc: Path, first: str, workers: int | None) -> None:
+def build(ohlc: Path, first: str, workers: int | None, last: str | None = None, fin: str = "daily",
+          extra: Path | None = None, extra_fin: Path | None = None, extra_meta: Path | None = None, lists: Path = LISTS) -> None:
     spec = importlib.util.spec_from_file_location("factor_report", ROOT / "scripts/factor_report.py")
     assert spec and spec.loader
     fr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fr)
     from narrativ import replay as RP
-    res = fr.replay_months(ohlc, first, workers)
-    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ohlc": ohlc.name, "months": {}}
+    res = fr.replay_months(ohlc, first, workers, last, fin, extra, extra_fin, extra_meta)
+    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ohlc": ohlc.name, "fin": fin,
+           "extra": extra.name if extra else None, "months": {}}
     for r in res:
         rows = r["rows"]
         ranked = RP._ranked(rows, RP.CUR, RP.BASE_W)
         out["months"][r["T"]] = {"ranked": [[s, rows[s]["i"], rows[s]["sec"], rows[s]["mc"]] for s in ranked],
                                  "top10": RP._pick(rows, RP.CUR, RP.BASE_W), "scored": sorted(rows)}
-    LISTS.write_bytes(gzip.compress(json.dumps(out).encode()))
-    log(f"[build] {len(out['months'])} month ends -> {LISTS.relative_to(ROOT)}")
+    lists.write_bytes(gzip.compress(json.dumps(out).encode()))
+    log(f"[build] {len(out['months'])} month ends -> {lists.relative_to(ROOT)}")
 
 
 # ---- lists ------------------------------------------------------------------------------------------------------------
@@ -108,8 +112,11 @@ def selections(months: dict) -> dict[str, dict[str, list[str]]]:
 
 
 # ---- sim --------------------------------------------------------------------------------------------------------------
-def _prices(path: Path, syms: set[str]) -> pd.DataFrame:
+def _prices(path: Path, syms: set[str], extra: Path | None = None) -> pd.DataFrame:
+    """`extra`: a second store for symbols the first lacks (delisted stocks, scripts/delisted_history.py `prices`)."""
     store = pickle.loads(path.read_bytes())
+    if extra:
+        store = {**pickle.loads(extra.read_bytes()), **store}
     cal = pd.DatetimeIndex(store[BENCH].index).tz_localize(None)
     cols = {}
     for s in sorted(syms | {BENCH}):
@@ -182,11 +189,12 @@ def _stats(nav: pd.Series, bench: pd.Series, periods: list[tuple[pd.Timestamp, p
                         for a, b, p, b_ in pr]}
 
 
-def sim(prices: Path, lists: Path, cost: float, slippage: float, rf: float, lag: int, out: bool = True) -> dict:
+def sim(prices: Path, lists: Path, cost: float, slippage: float, rf: float, lag: int, out: bool = True,
+        extra_prices: Path | None = None, out_path: Path = OUT_JSON.with_suffix(""), universe_note: str | None = None) -> dict:
     months = json.loads(gzip.decompress(lists.read_bytes()))["months"]
     sel = selections(months)
     syms = {s for v in sel.values() for lst in v.values() for s in lst}
-    px = _prices(prices, syms)
+    px = _prices(prices, syms, extra_prices)
     cal = px.index
     td = _trade_dates(sorted(months), cal, lag)
     Ts = sorted(td)
@@ -196,7 +204,8 @@ def sim(prices: Path, lists: Path, cost: float, slippage: float, rf: float, lag:
     bench = px[BENCH].loc[td[starts[0]]:end]
     log(f"[sim] {len(starts)} rebalances {starts[0]} to {starts[-1]} (trade +{lag}d), stats to {end.date()}; "
         f"prices to {cal.max().date()}")
-    res = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prices": prices.name,
+    res = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "prices": prices.name + (f" + {extra_prices.name}" if extra_prices else ""), "universe_note": universe_note,
            "lists": str(lists.relative_to(ROOT)), "lists_generated": json.loads(gzip.decompress(lists.read_bytes()))["generated"],
            "prices_last": str(cal.max().date()), "first_list": starts[0], "last_list": starts[-1],
            "first_trade": str(td[starts[0]].date()), "end": str(end.date()), "lag_days": lag, "rf_pct": 100 * rf,
@@ -249,9 +258,10 @@ def sim(prices: Path, lists: Path, cost: float, slippage: float, rf: float, lag:
                                "note": "equal weight, no costs, not in the stats above"}
     res["top10_lists"] = {T: sel["Top 10"][T] for T in Ts}
     if out:
-        OUT_JSON.write_text(json.dumps(res, indent=1))
-        OUT_MD.write_text(markdown(res))
-        log(f"[sim] -> {OUT_JSON.relative_to(ROOT)}, {OUT_MD.relative_to(ROOT)}")
+        oj, om = out_path.with_name(out_path.name + ".json"), out_path.with_name(out_path.name + ".md")
+        oj.write_text(json.dumps(res, indent=1))
+        om.write_text(markdown(res))
+        log(f"[sim] -> {oj.relative_to(ROOT)}, {om.relative_to(ROOT)}")
     return res
 
 
@@ -298,8 +308,10 @@ def markdown(res: dict) -> str:
     for i, p in enumerate(m["Top 10"]["periods"]):
         L.append(f"| {p['from']} | {p['to']} | {p['ret_pct']:+.2f}% | {m['All candidates']['periods'][i]['ret_pct']:+.2f}% | "
                  f"{m['All scored']['periods'][i]['ret_pct']:+.2f}% | {p['nifty_pct']:+.2f}% |")
-    L += ["", "Caveats: today's listed stocks only (delisted stocks are missing: survivor bias, which flatters every "
-              "equal-weight portfolio here, likely the all-scored universe most, since the gates screen for quality); one market phase of under two years; Yahoo prices, not exchange "
+    uni = res.get("universe_note") or ("today's listed stocks only (delisted stocks are missing: survivor bias, which flatters "
+                                       "every equal-weight portfolio here, likely the all-scored universe most, since the gates "
+                                       "screen for quality)")
+    L += ["", f"Caveats: {uni}; one market phase of about two years; Yahoo prices, not exchange "
               "closes; costs are a flat share of traded value with no market-impact model (small caps in a list of 10 may cost "
               "more to trade); the replay rebuilds the code rules only, not Claude's review, so this is not the live Top 10; "
               "equal weight, not the live conviction sizing.", ""]
@@ -313,6 +325,13 @@ def main():
     b.add_argument("--ohlc", type=Path, default=ROOT / "data/study_cache/ohlc_winners.pkl")
     b.add_argument("--first", default="2025-01-31", help="first month end (narrativ/replay.py START)")
     b.add_argument("--workers", type=int, default=None)
+    b.add_argument("--last", default=None, help="last month end (default: the last month that is over)")
+    b.add_argument("--fin", choices=("daily", "merged"), default="daily",
+                   help="merged: add the history backfill (data/financials_hist) for month ends before 2025")
+    b.add_argument("--extra", type=Path, default=None, help="OHLC store of stocks outside today's universe (delisted)")
+    b.add_argument("--extra-fin", type=Path, default=None, help="their quarterly results, gzip JSON {symbol: record}")
+    b.add_argument("--extra-meta", type=Path, default=None, help="their industry and sector, JSON {symbol: {i, sec}}")
+    b.add_argument("--lists", type=Path, default=LISTS)
     s = sub.add_parser("sim")
     s.add_argument("--prices", type=Path, default=ROOT / "data/study_cache/prices_10y.pkl")
     s.add_argument("--lists", type=Path, default=LISTS)
@@ -320,11 +339,18 @@ def main():
     s.add_argument("--slippage", type=float, default=0.0, help="extra slippage per side, share of traded value")
     s.add_argument("--rf", type=float, default=0.065, help="risk-free rate for the Sharpe ratio (0.065 = 6.5%%)")
     s.add_argument("--lag", type=int, default=1, help="trading days from the month-end close to the trade")
+    s.add_argument("--extra-prices", type=Path, default=None, help="price store for symbols missing from --prices (delisted)")
+    s.add_argument("--out", type=Path, default=OUT_JSON.with_suffix(""), help="output path without extension (.json and .md)")
+    s.add_argument("--universe-note", default=None, help="replaces the survivor-bias caveat in the .md")
     a = ap.parse_args()
+    for k, v in vars(a).items():  # outputs are logged relative to the repo root
+        if isinstance(v, Path):
+            setattr(a, k, v.resolve())
     if a.cmd == "build":
-        build(a.ohlc, a.first, a.workers)
+        build(a.ohlc, a.first, a.workers, a.last, a.fin, a.extra, a.extra_fin, a.extra_meta, a.lists)
     else:
-        sim(a.prices, a.lists, a.cost, a.slippage, a.rf, a.lag)
+        sim(a.prices, a.lists, a.cost, a.slippage, a.rf, a.lag, extra_prices=a.extra_prices, out_path=a.out,
+            universe_note=a.universe_note)
 
 
 if __name__ == "__main__":

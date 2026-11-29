@@ -179,6 +179,12 @@ fun sentenceBlanks(f: Filt, names: (Int) -> List<String>): List<SBlank> {
 /** Blanks the sentence shows: the decision always, every blank that narrows the list, and blanks added with "+" this visit. */
 fun visibleBlanks(all: List<SBlank>, extra: Set<String>): List<SBlank> = all.filter { it.id == "dec" || it.isSet || it.id in extra }
 
+/** The sentence as it reads on screen, as plain text without the "+": "Show me all stocks" (the Stocks export prints it). */
+fun sentenceLine(f: Filt, extra: Set<String>, names: (Int) -> List<String>): String =
+    sentenceTokens(visibleBlanks(sentenceBlanks(f, names), extra)).mapNotNull { t ->
+        when (t) { is Word -> t.text; is Gap -> t.blank.text + t.after; else -> null }
+    }.joinToString(" ")
+
 /** The sentence in a short line for a saved card: "Verified Buys, high conviction, near the entry price". */
 fun sentenceSummary(f: Filt, names: (Int) -> List<String>): String {
     val parts = mutableListOf<String>()

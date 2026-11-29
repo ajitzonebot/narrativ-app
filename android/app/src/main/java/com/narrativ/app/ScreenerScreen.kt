@@ -143,6 +143,13 @@ private fun Filt.sorted(l: List<P>): List<P> = when (sort) {
     else -> l.sortedByDescending { it.pr }
 }
 
+/** The Stocks list for this filter: the stocks it matches, in the order of its sort (what the screen shows and exports). */
+fun Filt.results(picks: List<P>, researched: (P) -> Boolean): List<P> = sorted(picks.filter { match(it, researched) })
+
+/** The note under a row while a cross or price filter is on: "Golden cross 3 trading days ago · In the entry zone"; null otherwise. */
+fun stockRowNote(p: P, f: Filt): String? =
+    listOfNotNull(crossNote(p, f.cross), if (f.zone != "Any") zoneWhere(p) else null).joinToString(" · ").ifBlank { null }
+
 /** Filter a preset string opens with (Home Explore chips, Market, Search, quadrant list). Plain Stocks tab: the default
  *  sentence, "Show me all stocks" (feedback #317). */
 fun presetFilt(preset: String?, pf: PicksFile): Filt = when {
@@ -189,15 +196,23 @@ fun ScreenerScreen(st: AppState, preset: String?) {
     var limit by remember { mutableStateOf(60) }
     val researched: (P) -> Boolean = { st.researched(it) }
     val names: (Int) -> List<String> = { i -> (1..5).map { tierName(st, i, it) } }
-    val res = remember(f, pf, st.research) { f.sorted(pf.picks.filter { f.match(it, researched) }) }
+    val res = remember(f, pf, st.research) { f.results(pf.picks, researched) }
     // when few match: stocks that miss exactly one blank, with what they miss
     val misses = remember(f, pf, st.research) { if (res.size >= 3) emptyList() else nearMisses(st, f, pf.picks, researched, names) }
     // a search finds nothing in this sentence: how many stocks it finds outside it
     val outside = remember(f, pf, st.research) { if (f.q.isBlank() || res.isNotEmpty()) 0 else pf.picks.count { Filt(q = f.q).match(it, researched) } }
     val nLive = remember(pf) { pf.picks.count { it.out == null } }
     val load: (Filt) -> Unit = { g -> f = g; extra = emptySet(); open = null; limit = 60 }
+    // owner, 29 Nov 2026: the share icon exports this list (every matching stock, in this order) as CSV or PDF
+    var exportOpen by remember { mutableStateOf(false) }
+    val exported = remember(res, f) { exportRows(res) { stockRowNote(it, f) } }
+    val exporter = rememberStocksExporter(st, exported, PdfHead(sentenceLine(f, extra, names), exportAlsoLine(f), pdfCountLine(res.size, pf.date)))
     LazyColumn(Modifier.fillMaxSize().pageBackground(), contentPadding = PaddingValues(bottom = 110.dp)) {
-        item { TopBar(st, "Stocks", back = st.stack.size > 1, big = st.stack.size == 1) }
+        item {
+            TopBar(st, "Stocks", back = st.stack.size > 1, big = st.stack.size == 1) {
+                if (res.isNotEmpty()) StocksExportIcon(onClick = { exportOpen = true })
+            }
+        }
         item {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(rr(14.dp)).background(C.hi.copy(alpha = 0.07f))
                 .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,7 +268,7 @@ fun ScreenerScreen(st: AppState, preset: String?) {
         itemsIndexed(shown, key = { _, p -> p.s }) { k, p ->
             val zoneNote = if (f.zone != "Any") zoneWhere(p) else null
             val cross = crossNote(p, f.cross)
-            StockListRow(st, p, k, shown.lastIndex, listOfNotNull(cross, zoneNote).joinToString(" · ").ifBlank { null },
+            StockListRow(st, p, k, shown.lastIndex, stockRowNote(p, f),
                 if (cross == null && zoneNote != null) (if (zoneNote.startsWith("In ")) TierC.darkGreen else C.dim) else null)
         }
         if (res.size > limit) item {
@@ -268,6 +283,8 @@ fun ScreenerScreen(st: AppState, preset: String?) {
             itemsIndexed(misses, key = { _, m -> "miss:" + m.first.s }) { k, (p, miss) -> StockListRow(st, p, k, misses.lastIndex, miss, null) }
         }
     }
+    if (exportOpen && res.isNotEmpty()) StocksExportSheet(res.size, onCsv = { exportOpen = false; exporter.csv() },
+        onPdf = { exportOpen = false; exporter.pdf() }, onDismiss = { exportOpen = false })
     if (sheet) FilterSheet(st, f, saved, onDismiss = { sheet = false }, onApply = { f = it; limit = 60; sheet = false }) { nf ->
         store(saved + nf)
         st.toast = "Saved as ${nf.name}"
