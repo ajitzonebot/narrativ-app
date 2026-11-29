@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The filter sentence (owner, 28 Nov 2026): default "verified Buys with high conviction, priced near the entry price". */
+/** The filter sentence (owner, 28 Nov 2026); the Stocks tab opens on "Show me all stocks" (feedback #317). */
 class SentenceFilterTest {
     private val names: (Int) -> List<String> = { i -> DEFAULT_TIERS[LEVELS[i]] ?: emptyList() }
     private val mps = P("MPSLTD.NS", dc = "Buy", vf = "pass", cv = "High", p = 2097.5, ez = listOf(2050.1, 2152.61))
@@ -14,13 +14,21 @@ class SentenceFilterTest {
     private val pending = P("THEJO.NS", dc = "Buy", vf = "pass", ic = 1, cv = "High", p = 1993.7, ez = listOf(1865.0, 1958.25))
     private val noZone = P("MACPOWER.NS", dc = "Buy", vf = "pass", cv = "High", p = 2082.2)
 
-    @Test fun defaultSentenceKeepsVerifiedBuysOfHighOrMediumConviction() {
-        assertTrue(DEFAULT_SENTENCE.match(mps))
-        assertTrue(DEFAULT_SENTENCE.match(talbro))
-        assertTrue(DEFAULT_SENTENCE.match(noZone))
-        assertFalse(DEFAULT_SENTENCE.match(suraksha))
-        assertFalse(DEFAULT_SENTENCE.match(pending))
-        assertTrue(DEFAULT_SENTENCE.match(P("ASAHISONG.NS", dc = "Buy", vf = "pass", cv = "Medium", p = 358.85)))
+    @Test fun defaultSentenceShowsAllStocks() {
+        listOf(mps, talbro, noZone, suraksha, pending, P("H.NS", dc = "Hold"), P("S.NS", dc = "Sell"), P("N.NS")).forEach { assertTrue(it.s, DEFAULT_SENTENCE.match(it)) }
+        assertFalse(DEFAULT_SENTENCE.match(P("OUT.NS", dc = "Buy", out = Out(2, "Debt too high"))))  // removed stocks stay behind More filters
+        assertEquals("all stocks", decText(DEFAULT_SENTENCE))
+        assertEquals("All stocks", sentenceSummary(DEFAULT_SENTENCE, names))
+        assertEquals(listOf("dec"), visibleBlanks(sentenceBlanks(DEFAULT_SENTENCE, names), emptySet()).map { it.id })
+    }
+
+    @Test fun readyToBuyKeepsVerifiedBuysOfHighOrMediumConviction() {
+        assertTrue(READY_TO_BUY.match(mps))
+        assertTrue(READY_TO_BUY.match(talbro))
+        assertTrue(READY_TO_BUY.match(noZone))
+        assertFalse(READY_TO_BUY.match(suraksha))
+        assertFalse(READY_TO_BUY.match(pending))
+        assertTrue(READY_TO_BUY.match(P("ASAHISONG.NS", dc = "Buy", vf = "pass", cv = "Medium", p = 358.85)))
     }
 
     @Test fun sellsBlankKeepsSellsAndStrongSells() {
@@ -54,7 +62,7 @@ class SentenceFilterTest {
     @Test fun sentenceReadsInPlainWords() {
         val ready = Filt(call = "Verified Buys", cv = "High", zone = "Near")
         assertEquals("Verified Buys, high conviction, near the entry price", sentenceSummary(ready, names))
-        assertEquals("Verified Buys, high or medium conviction", sentenceSummary(DEFAULT_SENTENCE, names))
+        assertEquals("Verified Buys, high or medium conviction", sentenceSummary(READY_TO_BUY, names))
         val more = ready.copy(minTier = listOf(0, 2, 2, 0, 0, 0, 0), disc = listOf(1, 2))
         assertEquals("Verified Buys, high conviction, near the entry price, good quality, good valuation, a good discovery stage",
             sentenceSummary(more, names))
@@ -64,7 +72,7 @@ class SentenceFilterTest {
     }
 
     @Test fun everyBlankCanBeRemoved() {
-        val f = DEFAULT_SENTENCE.copy(setup = "Breakout", industry = "Chemicals", industryExact = true, turnaround = true)
+        val f = READY_TO_BUY.copy(setup = "Breakout", industry = "Chemicals", industryExact = true, turnaround = true)
         val cleared = sentenceBlanks(f, names).fold(f) { g, b -> b.clear(g) }
         assertEquals(Filt(), cleared)
     }

@@ -144,7 +144,7 @@ private fun Filt.sorted(l: List<P>): List<P> = when (sort) {
 }
 
 /** Filter a preset string opens with (Home Explore chips, Market, Search, quadrant list). Plain Stocks tab: the default
- *  sentence, "Show me verified Buys with high conviction, priced near the entry price" (owner, 28 Nov 2026). */
+ *  sentence, "Show me all stocks" (feedback #317). */
 fun presetFilt(preset: String?, pf: PicksFile): Filt = when {
     preset == null -> DEFAULT_SENTENCE
     preset.startsWith("v:") -> Filt(verdict = preset.removePrefix("v:"))

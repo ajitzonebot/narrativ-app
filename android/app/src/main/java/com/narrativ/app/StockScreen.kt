@@ -1,5 +1,8 @@
 package com.narrativ.app
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
@@ -27,15 +31,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /*
  * Stock page (redesign, mockups s01..s11 in scratchpad/mock/out_stock): header with code, name and the watch heart
@@ -63,19 +74,65 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
     }
     val code = p?.c ?: sym.substringBeforeLast(".")
     // the company name only; never the industry in its place (that is under the price)
-    val name = (p?.n ?: "").removeSuffix(" Limited").removeSuffix(" Ltd.").removeSuffix(" Ltd")
+    val name = companyName(p?.n)
     val pager = rememberPagerState(initialPage = startTab.coerceIn(0, STOCK_TABS.lastIndex)) { STOCK_TABS.size }
     val scope = rememberCoroutineScope()
     var narrativOpen by remember(sym) { mutableStateOf(false) }
     val tabs = STOCK_TABS.mapIndexed { i, t ->
         TabSpec(t, if (i in 1..LEVEL_SHORT.size && (p != null || det != null)) tierColor(det?.levels?.get(LEVELS[i - 1])?.t ?: p?.tier(i - 1) ?: 0) else null)
     }
-    Column(Modifier.fillMaxSize().background(C.bg).pageBackground()) {
+    // feedback #316: the screen is recorded into a graphics layer as it draws, so "Share as image" / "Save as PDF" take what is on it
+    val layer = rememberGraphicsLayer()
+    val ctx = LocalContext.current
+    val statusTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+    var shareOpen by remember(sym) { mutableStateOf(false) }
+    var pdfShot by remember(sym) { mutableStateOf<Bitmap?>(null) }
+    val fileName = shareFileName(code, st.picks?.date)
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val shot = pdfShot
+        pdfShot = null
+        if (uri != null && shot != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { writePdf(ctx, shot, uri) }
+            st.toast = if (ok) "Saved as PDF" else "Could not save the PDF"
+        }
+    }
+    Column(Modifier.fillMaxSize().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }
+        .background(C.bg).pageBackground()) {
         TopBar(st, code, "Stock · $code · ${STOCK_TABS[pager.currentPage]}", subtitle = name.ifBlank { null },
             link = det?.stock?.website?.takeIf { it.startsWith("http") }) {
             val on = sym in st.watch
             IconBtn(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from watchlist" else "Add to watchlist",
                 tint = if (on) C.red else C.white) { st.toggleWatch(sym) }
+            if (p != null || det != null) IconBtn(Icons.Rounded.Share, "Share") { shareOpen = true }
+        }
+        if (shareOpen) {
+            val story = shareStoryText(sym, p, det?.narrativ)
+            val subject = "$code on Narrativ"
+            ShareOptionsSheet(code, story != null,
+                onSummary = {
+                    shareOpen = false
+                    shareText(ctx, subject, shareSummaryText(sym, p, det, reviewState(st, sym), topTenRank(st, sym), st.picks?.date, Look.paper))
+                },
+                onStory = { shareOpen = false; story?.let { shareText(ctx, "$code's Narrativ", it) } },
+                onImage = {
+                    shareOpen = false
+                    scope.launch {
+                        val shot = captureLayer(layer, statusTop)
+                        val file = shot?.let { withContext(Dispatchers.IO) { writeSharePng(ctx, it, fileName) } }
+                        if (file == null) st.toast = "Could not make the picture"
+                        else shareFile(ctx, file, "image/png", subject, listOfNotNull(subject, st.picks?.date?.let { "Data of ${skDay(it, true)}" }).joinToString(", ") +
+                            ". $SHARE_DISCLAIMER")
+                    }
+                },
+                onPdf = {
+                    shareOpen = false
+                    scope.launch {
+                        val shot = captureLayer(layer, statusTop)
+                        if (shot == null) st.toast = "Could not make the PDF"
+                        else { pdfShot = shot; runCatching { savePdf.launch("$fileName.pdf") }.onFailure { pdfShot = null; st.toast = "Could not save the PDF" } }
+                    }
+                },
+                onDismiss = { shareOpen = false })
         }
         val narr = det?.narrativ
         if (pager.currentPage == 0 && p != null) PriceBlock(p, if (narr != null) ({ narrativOpen = true }) else null)
@@ -146,7 +203,7 @@ private fun NarrativButton(onClick: () -> Unit) {
 private val NARR_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /** "2030-03-31" -> "Mar 2030"; null when it doesn't parse. */
-private fun narrDue(due: String?): String? {
+internal fun narrDue(due: String?): String? {
     val parts = due?.split("-") ?: return null
     val y = parts.getOrNull(0)?.toIntOrNull() ?: return null
     val m = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return "$y"

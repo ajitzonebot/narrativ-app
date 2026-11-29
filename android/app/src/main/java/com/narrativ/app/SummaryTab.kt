@@ -242,6 +242,25 @@ private fun Setup.trendBroken(): Boolean = note?.startsWith("No entry: trend bro
 /** Plain setup name (Look.kt setupName, the same words as every list). */
 fun planName(s: Setup): String = setupName(s.type, s.trendBroken())
 
+/** The reasons the decision box lists: management's own lines (Paper three, Classic two) or else our first two lines, Classic
+ *  then the tier words, and the first thing still missing. The share text (Share.kt) reads the same list. */
+fun decisionReasons(p: P?, det: Detail?, paper: Boolean): List<String> {
+    val dd = det?.decision ?: p?.dc?.let { Decision(it) }
+    val why = dd?.why.orEmpty()
+    val fwd = why.filter { isMgmtLine(it) }.map { mgmtText(it) }.take(if (paper) 3 else 2)
+    val head = if (fwd.isNotEmpty()) fwd else why.filter { !it.startsWith("Verified") }.take(2)
+    return head + listOfNotNull(if (paper) null else tierWords(p, det)) + dd?.missing.orEmpty().take(1)
+}
+
+/** Tier words as the level tabs name them (a quality turnaround is "turnaround watch", P.levelTierName / LevelTab). */
+private fun tierWords(p: P?, det: Detail?): String? {
+    val lv = det?.levels
+    fun tierWord(k: String, pre: String) = lv?.get(k)?.takeIf { it.t != 0 }?.let { l ->
+        if (k == "qual" && (l.turn || p?.turn == true)) "Turnaround watch" else l.name.ifBlank { null }
+    }?.let { if (pre.isEmpty()) it else "$pre ${it.lowercase()}" }
+    return listOfNotNull(tierWord("val", ""), tierWord("surv", "stability"), tierWord("qual", "quality")).joinToString(" · ").ifBlank { null }?.let { cap(it) }
+}
+
 @Composable
 fun SummaryTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, loaded: Boolean = true, chartLoaded: Boolean = true, openTab: (Int) -> Unit) {
     var formula by remember { mutableStateOf<Triple<String, String, Metric>?>(null) }
@@ -476,9 +495,8 @@ private fun PaperDecisionBox(st: AppState, sym: String, p: P?, det: Detail?, onO
         }
         val lead = p?.why ?: dd?.why?.firstOrNull()
         lead?.let { Text(it, fontSize = 15.sp, lineHeight = 20.sp, color = C.white, fontFamily = PaperFonts.headline, fontWeight = FontWeight.Bold) }  // feedback #150: upright, not italic
-        val why = dd?.why.orEmpty(); val missing = dd?.missing.orEmpty()
-        val fwd = why.filter { isMgmtLine(it) }.map { mgmtText(it) }.take(3)
-        val reasons = (if (fwd.isNotEmpty()) fwd else why.filter { !it.startsWith("Verified") }.take(2)) + missing.take(1)
+        val missing = dd?.missing.orEmpty()
+        val reasons = decisionReasons(p, det, paper = true)
         if (reasons.isNotEmpty()) {
             HLineDivider()
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -524,16 +542,8 @@ private fun DecisionCard(st: AppState, sym: String, p: P?, det: Detail?, onOpen:
                 topTenRank(st, sym)?.let { T("#$it in today's Top 10", 13.sp, C.dim, maxLines = 1) }
             }
         }
-        val why = dd?.why.orEmpty()
         val missing = dd?.missing.orEmpty()
-        val fwd = why.filter { isMgmtLine(it) }.map { mgmtText(it) }.take(2)
-        val lv = det?.levels
-        // tier words as the level tabs name them (a quality turnaround is "turnaround watch", P.levelTierName / LevelTab)
-        fun tierWord(k: String, pre: String) = lv?.get(k)?.takeIf { it.t != 0 }?.let { l ->
-            if (k == "qual" && (l.turn || p?.turn == true)) "Turnaround watch" else l.name.ifBlank { null }
-        }?.let { if (pre.isEmpty()) it else "$pre ${it.lowercase()}" }
-        val tiers = listOfNotNull(tierWord("val", ""), tierWord("surv", "stability"), tierWord("qual", "quality")).joinToString(" · ")
-        val reasons = (if (fwd.isNotEmpty()) fwd else why.filter { !it.startsWith("Verified") }.take(2)) + listOfNotNull(tiers.ifBlank { null }?.let { cap(it) }) + missing.take(1)
+        val reasons = decisionReasons(p, det, paper = false)
         if (reasons.isNotEmpty()) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             reasons.forEach { r ->
                 Row { T("•", 14.sp, C.white, modifier = Modifier.width(14.dp)); T(r, 14.sp, if (r in missing) C.amber else C.white, lineHeight = 20.sp) }

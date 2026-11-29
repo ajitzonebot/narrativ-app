@@ -37,8 +37,11 @@ val CONVICTIONS = listOf("Any", "High", "High or medium", "Medium", "Low")
 val ZONES = listOf("Any", "In zone", "Near", "Below")
 const val NEAR_PCT = 3.0
 
-/** What the Stocks tab opens on. */
-val DEFAULT_SENTENCE = Filt(call = "Verified Buys", cv = "High or medium")
+/** What the Stocks tab opens on: "Show me all stocks" (feedback #317; it was verified Buys of high or medium conviction).
+ *  Not saved anywhere: the sentence on screen is never stored, only the sentences someone saves by name (prefs "filters"). */
+val DEFAULT_SENTENCE = Filt()
+/** The old default, "verified Buys with high or medium conviction": "Save this sentence" still suggests "Ready to buy" for it. */
+val READY_TO_BUY = Filt(call = "Verified Buys", cv = "High or medium")
 
 fun callMatch(p: P, c: String): Boolean = when (c) {
     "Verified Buys" -> isBuy(p) && p.verified()
@@ -386,7 +389,7 @@ private fun SaveSentence(f: Filt, savedAlready: Boolean, names: (Int) -> List<St
     val current = naming
     if (current == null) {
         MoreLink("Save this sentence", Modifier.padding(top = 4.dp)) {
-            naming = if (f.copy(sort = "Score", q = "") == DEFAULT_SENTENCE) "Ready to buy" else sentenceSummary(f, names).take(40)
+            naming = if (f.copy(sort = "Score", q = "") == READY_TO_BUY) "Ready to buy" else sentenceSummary(f, names).take(40)
         }
         return
     }
