@@ -39,6 +39,7 @@ def download(symbols: list[str], period: str = "2y", chunk: int = 80, min_rows: 
 STORE = Path("data/source_cache/prices.pkl")  # kept in the Actions cache, never in git
 META = Path("data/source_cache/prices_meta.json")  # {"miss": {symbol: last Yahoo try}, "adj": [recent adjustments]}
 MISS_RETRY_DAYS = 7
+SHORT_HISTORY = 210   # bars technicals need; a shorter history started from the exchange files keeps asking Yahoo weekly
 WINDOW_DAYS = 10      # calendar days of exchange files re-read each run (fills missed days, picks up corrections)
 TOL = 0.005           # stored close vs exchange previous close; beyond this the history is re-based
 
@@ -116,14 +117,24 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
             return n.get(sym[:-3])
         return b.get(str(codes.get(sym))) if sym.endswith(".BO") else None
 
-    need_yahoo = []
+    need_yahoo, short, started = [], set(), []
     cols4 = ["Open", "High", "Low", "Close"]
     for sym in syms:
         df = store.get(sym)
-        if df is None or not len(df) or w0 is None or df.index[-1] < w0 - pd.Timedelta(days=WINDOW_DAYS):
-            if (today - date.fromisoformat(miss.get(sym, "2000-01-01"))).days >= MISS_RETRY_DAYS:
+        due = (today - date.fromisoformat(miss.get(sym, "2000-01-01"))).days >= MISS_RETRY_DAYS
+        empty = df is None or not len(df)
+        if w0 is None or (not empty and df.index[-1] < w0 - pd.Timedelta(days=WINDOW_DAYS)):
+            if due:
                 need_yahoo.append(sym)
             continue
+        if empty or (sym in miss and len(df) < SHORT_HISTORY):
+            # no Yahoo history: start it from the exchange files and keep asking Yahoo weekly for the longer one. HINDMOTORS.BO
+            # (29 Nov 2026) traded every day in BSE's file but Yahoo's 5-year series held one row, so it never had a price
+            if due:
+                need_yahoo.append(sym)
+                short.add(sym)
+            if empty:
+                df = pd.DataFrame(columns=cols4 + ["Volume"], index=pd.DatetimeIndex([]), dtype="float64")
         raw = {d: bar(sym, *files[d]) for d in sorted(files)}
         raw = {d: x for d, x in raw.items() if x and x[3]}
         if not raw:
@@ -160,32 +171,39 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
                     k *= r
             rows.append([(o or c) * k, (h or c) * k, (lo or c) * k, c * k, v / k])
         new = pd.DataFrame(rows, columns=cols4 + ["Volume"], index=pd.DatetimeIndex([pd.Timestamp(d) for d in wd]))
-        store[sym] = pd.concat([old, new])
+        store[sym] = pd.concat([old, new]) if len(old) else new
         written += len(rows)
+        if empty:
+            started.append(sym)
     meta.setdefault("since", min(files).isoformat() if files else None)
     meta["applied"] = sorted(applied)[-5000:]
     if need_yahoo:
         got = download(need_yahoo, period=period)
         for sym in need_yahoo:
-            if sym in got:
+            if sym in got and (sym not in short or len(got[sym]) > len(store.get(sym, ()))):  # never a shorter series
                 store[sym] = got[sym]
                 miss.pop(sym, None)
                 seeded.append(sym)
             else:
                 miss[sym] = today.isoformat()
-    try:  # splits and bonus issues the previous-close check missed (feedback #281): from NSE's corporate actions list
+    try:  # splits and bonus issues the previous-close check missed (feedback #281): from NSE's and BSE's corporate actions lists
         from . import corpfil as _cf
         st_cf = _cf._load()
         if ns and not (st_cf.get("sb") or {}).get("asof"):  # first run with the split list: load it now, not one run later
             _cf._splits(ns, st_cf, today)
             _cf.STORE.parent.mkdir(parents=True, exist_ok=True)
             _cf.STORE.write_text(json.dumps(st_cf, separators=(",", ":")))
+        relisted = cut_relisted(store, _cf.relistings())
         acts = _cf.splits()
         fixed = repair_splits(store, acts, applied)
-        LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed, "skipped": dict(SPLIT_SKIPS)})
+        LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed, "skipped": dict(SPLIT_SKIPS),
+                            "relisted": relisted, "candidates": list(SPLIT_CANDIDATES)})
         meta["applied"] = sorted(applied)[-5000:]
         if fixed:
             print(f"[prices] splits / bonus repaired: {', '.join(f'{a} {b} x{c}' for a, b, c in fixed[:20])}")
+        if relisted:
+            print(f"[prices] history before trading recommenced after a resolution plan dropped: "
+                  f"{', '.join(f'{a} (plan {b}, trading from {c})' for a, b, c in relisted[:20])}")
     except Exception as e:  # noqa: BLE001
         LAST_SPLITS["error"] = str(e)[:200]
         print(f"[prices] split repair failed: {e}")
@@ -199,7 +217,8 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
     print(f"[prices] exchange files for {len(files)} days (latest {max(files) if files else '–'}), {written} bars written, "
           f"{len(actions)} re-based for corporate actions{(': ' + ', '.join(f'{a[0]} {a[1]} x{a[2]}' for a in actions[:10])) if actions else ''}, "
           f"{len(aligned)} aligned to the exchange at the first switch, "
-          f"{len(seeded)} seeded from Yahoo, {sum(1 for s in need_yahoo if s not in seeded)} without data (retried weekly), {time.time() - t0:.0f}s")
+          f"{len(seeded)} seeded from Yahoo, {sum(1 for s in need_yahoo if s not in seeded)} without data (retried weekly), "
+          f"{len(started)} started from the exchange files{(': ' + ', '.join(started[:10])) if started else ''}, {time.time() - t0:.0f}s")
     if not files or (max(files) < today and today.weekday() < 5):
         print(f"[prices] today's exchange file not published yet (latest {max(files) if files else '–'})")
     return {s: d.astype("float64") for s, d in out.items()}
@@ -216,10 +235,12 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
     still in pre-split prices: prices / ratio, volume x ratio. The jump itself decides: adjusted history shows no such
     jump, so a repair is never applied twice. `applied` only records it (BANSALWIRE, 29 Nov 2026: an action marked applied
     while the stored history still held the 323 -> 65 fall was skipped every run). Returns [[symbol, ex date, ratio]];
-    SPLIT_SKIPS counts why the others were left alone, for the health report."""
+    SPLIT_SKIPS counts why the others were left alone, for the health report.
+    A consolidation is a ratio below 1 (1 -> 10 face value: 0.1) and shows as a rise of 1/ratio; the same test and re-base apply."""
     cols4 = ["Open", "High", "Low", "Close"]
     out = []
     SPLIT_SKIPS.clear()
+    SPLIT_CANDIDATES.clear()
 
     def skip(why):
         SPLIT_SKIPS[why] = SPLIT_SKIPS.get(why, 0) + 1
@@ -232,7 +253,7 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
         df = df[~df.index.duplicated(keep="last")]
         for ex, k in acts:
             key = f"{sym}|{ex}|ca"
-            if not k or k <= 1:
+            if not k or k <= 0 or k == 1:
                 skip("no ratio")
                 continue
             t = pd.Timestamp(ex)
@@ -242,8 +263,10 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
                 continue
             c0, c1 = float(before["Close"].iloc[-1]), float(after["Close"].iloc[0])
             if c1 <= 0 or abs((c0 / c1) / k - 1) > SPLIT_TOL:
-                skip("already adjusted")
-                continue
+                t = _seam(df, t, k, sym)
+                if t is None:
+                    skip("already adjusted")
+                    continue
             df = df.astype("float64")
             m = df.index < t
             df.loc[m, cols4] = df.loc[m, cols4] / k
@@ -251,6 +274,64 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
             store[sym] = df
             applied.add(key)
             out.append([sym, ex, round(k, 4)])
+    return out
+
+
+def _seam(df: pd.DataFrame, ex: pd.Timestamp, k: float, sym: str = "") -> pd.Timestamp | None:
+    """The unadjusted jump can sit before the ex-date, where the exchange-file window of the run that saw the action began: the
+    bars in that window were re-based, the older history was not. BANSALWIRE.NS (29 Nov 2026; NSE ex-date 16 Oct 2026, Rs 5 to
+    Re 1): the stored closes fell 323.05 -> 65.14 on 5 -> 6 Oct and 63.12 -> 61.65 on the ex-date, so the check on the ex-date
+    passed it as adjusted (eod2_data's adjusted closes match the stored ones from 6 Oct). Looks for the jump on bars from
+    WINDOW_DAYS before the ex-date to it, newest first; returns the first bar after the jump.
+    Further back a matching one-day move is NOT repaired by itself: a real crash of 25-40% in five years matches a bonus 1:2 as
+    well as an unadjusted seam does. Such a move outside SEAM_BAND is listed in SPLIT_CANDIDATES (health report) to be checked
+    (e.g. scripts/split_crosscheck.py against eod2_data); only a move listed in VERIFIED_SEAMS for that stock is repaired."""
+    c = df["Close"]
+    lo = ex - pd.Timedelta(days=WINDOW_DAYS + 1)
+    ok = {pd.Timestamp(d) for d, r in VERIFIED_SEAMS.get(sym, []) if abs(r / k - 1) <= SPLIT_TOL}
+    for i in range(len(c) - 1, 0, -1):
+        d = c.index[i]
+        if d > ex or c.iloc[i] <= 0:
+            continue
+        r = float(c.iloc[i - 1]) / float(c.iloc[i])
+        if abs(r / k - 1) > SPLIT_TOL:
+            continue
+        if d >= lo or d in ok:
+            return d
+        if not SEAM_BAND[0] <= r <= SEAM_BAND[1]:
+            SPLIT_CANDIDATES.append(f"{sym} {d.date()} x{round(r, 2)} (ex {ex.date()})")
+    return None
+
+
+# One-day falls before the exchange window, checked by hand against eod2_data's adjusted closes and the exchange's corporate
+# actions (29 Nov 2026): {symbol: [(first bar after the fall, ratio)]}. Applied only while the fall is still in the history.
+VERIFIED_SEAMS = {
+    "TRENT.NS": [("2026-01-01", 1.5)],       # bonus 1:2, NSE ex 4 Jun 2026; stored 4272.69 -> 2860.71 on 31 Dec -> 1 Jan, eod2 level
+    "SILVERTUC.NS": [("2026-01-01", 10.0)],  # bonus 1:1 + Rs 10 to Rs 2 split, NSE ex 6 Mar 2026; 1094.73 -> 110.30, eod2 level
+}
+SPLIT_CANDIDATES: list = []  # older matching moves left alone this run, for the health report
+SEAM_BAND = (0.75, 1.33)  # previous close / close; a one-day move outside it, older than the window, is taken as unadjusted
+
+
+def cut_relisted(store: dict, relists: dict) -> list:
+    """Drop the history before trading recommenced after an IBC resolution plan (relists {symbol: [ex date]}). No ratio links
+    the old price to the new one: LORDSMARK.BO (BSE 501261, 29 Nov 2026) was Kratos Energy, whose plan (NCLT order 28 Jul 2025,
+    BSE 'Resolution Plan -Suspension' ex 20 Nov 2025) extinguished the promoters' shares, cut each public holding to 5% and allotted
+    42.66 crore new shares to Lord's Mark Industries' holders (new ISIN INE567L01025); the stored history kept a frozen 13354 that
+    trading resumed from at about 63 on 10 Jul 2026 (hi52 13354, ret_6m -99.5%). Recommencement is the first bar on or after the
+    ex-date with volume (Yahoo fills a suspension with flat zero-volume bars). Returns [[symbol, ex date, first traded date]]."""
+    out = []
+    for sym, exs in relists.items():
+        df = store.get(sym)
+        if df is None or not len(df):
+            continue
+        for ex in sorted(exs):
+            traded = df[(df.index >= pd.Timestamp(ex)) & (df["Volume"] > 0)]
+            if not len(traded) or not (df.index < traded.index[0]).any():
+                continue  # still suspended, or already cut
+            df = df[df.index >= traded.index[0]]
+            store[sym] = df
+            out.append([sym, ex, traded.index[0].date().isoformat()])
     return out
 
 

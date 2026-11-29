@@ -6,6 +6,7 @@
 - insider     : api/corporates-pit?symbol= (per stock, weekly)                                       -> C3
 Statement of deviation (G7) has no machine-readable NSE source found yet (probed 2026-11-14)."""
 import json
+import math
 import re
 import time
 from datetime import date, datetime, timedelta
@@ -55,8 +56,11 @@ def _ranges(start: date, end: date, days: int):
 
 # ------------------------------------------------------------------ splits and bonus issues (corporate actions)
 # feedback #281 (28 Nov 2026): BANSALWIRE's chart kept a 5-for-1 split as a fall from 323 to 65. Kept for narrativ/prices.py
-# repair_splits(): {symbol: [[ex date, subject]]} for face-value splits and bonus issues
-_SPLIT_BONUS = re.compile(r"face\s*value\s*split|sub-?division|\bbonus\b", re.I)
+# repair_splits(): {symbol: [[ex date, subject]]} for face-value splits and bonus issues. Also consolidations (NSE VERTOZ, 25 Jun 2025:
+# "Consolidation Of Equity Shares From Re 1 Per Share To Rs 10 Per Share") and BSE's wording ("Stock  Split From Rs.10/- to Rs.2/-",
+# "Bonus issue 1:1", "Consolidation of Shares", "Resolution Plan -Suspension"), kept for BSE-only stocks under their .BO symbol
+_SPLIT_BONUS = re.compile(r"face\s*value\s*split|sub-?division|stock\s*split|\bbonus\b|consolidat|resolution\s*plan", re.I)
+_RESOLUTION = re.compile(r"resolution\s*plan", re.I)
 
 
 def _splits(ns, st, today):
@@ -82,10 +86,16 @@ def _splits(ns, st, today):
 
 def split_ratio(subject: str) -> float | None:
     """How many shares one old share becomes: 'Face Value Split (Sub-Division) - From Rs 5/- Per Share To Re 1/- Per Share'
-    -> 5; 'Bonus 1:1' -> 2; 'Bonus 2:5' -> 1.4. None when the subject gives no ratio."""
+    -> 5; 'Bonus 1:1' -> 2; 'Bonus 2:5' -> 1.4; a consolidation 'From Re 1 Per Share To Rs 10 Per Share' -> 0.1. None when the
+    subject gives no ratio (BSE's 'Consolidation of Shares'), and for bonus preference shares, which leave the equity count unchanged
+    (NSE 2025-26: 'Scheme Of Arrangement - Bonus NCRPS 1:1')."""
     t = str(subject or "")
+    if re.search(r"ncrps|preference|debenture", t, re.I):
+        return None
     m = re.search(r"from\s*(?:rs\.?|re\.?|inr|₹)\s*(\d+(?:\.\d+)?)\D{0,30}?to\s*(?:rs\.?|re\.?|inr|₹)\s*(\d+(?:\.\d+)?)", t, re.I)
     if m and float(m.group(2)) > 0 and float(m.group(1)) > float(m.group(2)):
+        return float(m.group(1)) / float(m.group(2))
+    if m and float(m.group(1)) > 0 and float(m.group(2)) > float(m.group(1)) and re.search(r"consolidat", t, re.I):
         return float(m.group(1)) / float(m.group(2))
     m = re.search(r"bonus\D{0,20}?(\d+)\s*:\s*(\d+)", t, re.I)
     if m and int(m.group(2)) > 0:
@@ -94,9 +104,25 @@ def split_ratio(subject: str) -> float | None:
 
 
 def splits() -> dict:
-    """{symbol: [[ex date, ratio]]} from the stored corporate actions (the previous run's, before this run's refresh)."""
+    """{symbol: [[ex date, ratio]]} from the stored corporate actions (the previous run's, before this run's refresh).
+    A bonus and a split on the same ex-date are one move of both ratios: SILVERTUC.NS, ex 6 Mar 2026, 'Bonus 1:1' and 'Rs 10 to
+    Rs 2' = 10 shares for 1 (repaired one at a time, neither 2 nor 5 matched the fall)."""
     rows = ((_load().get("sb") or {}).get("rows")) or {}
-    return {k: [[ex, r] for ex, sub in v if (r := split_ratio(sub))] for k, v in rows.items()}
+    out = {}
+    for k, v in rows.items():
+        day = {}  # ex date -> {kind: ratio}; one ratio per kind, so a repeated listing of the same action is not counted twice
+        for ex, sub in v:
+            if r := split_ratio(sub):
+                day.setdefault(ex, {}).setdefault("bonus" if re.search(r"\bbonus\b", sub, re.I) else "split", r)
+        if day:
+            out[k] = [[ex, round(math.prod(d.values()), 6)] for ex, d in sorted(day.items())]
+    return out
+
+
+def relistings() -> dict:
+    """{symbol: [ex date]} of IBC resolution plans (BSE purpose 'Resolution Plan -Suspension'), for narrativ/prices.py cut_relisted()."""
+    rows = ((_load().get("sb") or {}).get("rows")) or {}
+    return {k: ex for k, v in rows.items() if (ex := [e for e, sub in v if _RESOLUTION.search(sub)])}
 
 
 # ------------------------------------------------------------------ dividends (corporate actions)
@@ -125,19 +151,30 @@ def _dividends(ns, st, today):
 def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
     """BSE-only stocks: dividends from BSE corporate actions (bse library). First load per stock (full history, one call
     each, within the time budget); every run, BSE's current list of upcoming actions for all companies (one call) adds
-    new ones. BSE's all-company call ignores dates, so it is used only for that daily list."""
+    new ones. BSE's all-company call ignores dates, so it is used only for that daily list.
+    The same calls keep splits, bonus issues, consolidations and resolution plans in st["sb"] under the .BO symbol, the key
+    narrativ/prices.py stores BSE-only prices under (LORDSMARK.BO, 29 Nov 2026: only NSE's list was read, so no .BO stock was
+    ever repaired). Stocks loaded before that ("loaded" but not "loaded_sb") are read once more for their history."""
     if not bse_codes:
         return
     from bse import BSE
     s = st.setdefault("ca_bse", {"loaded": []})
     rows = st.setdefault("ca", {"asof": None, "rows": {}})["rows"]
+    sb = st.setdefault("sb", {"asof": None, "rows": {}})["rows"]
     by_code = {str(c).lstrip("0"): sym for sym, c in bse_codes.items() if c}
     loaded, t0, n, first = set(s.get("loaded") or []), time.time(), 0, 0
+    loaded_sb = set(s.get("loaded_sb") or [])
     cut = (today - timedelta(days=4 * 365)).isoformat()
+    cut_sb = (today - timedelta(days=5 * 365 + 30)).isoformat()  # the price history's span, as for NSE
 
     def add(sym, r):
         nonlocal n
         sub, ex = r.get("Purpose") or "", _d(str(r.get("Ex_date") or "").replace(" ", "-"))
+        if sym and ex and ex >= cut_sb and _SPLIT_BONUS.search(sub):
+            rs = sb.setdefault(sym, [])
+            if [ex, sub.strip()[:160]] not in rs:
+                rs.append([ex, sub.strip()[:160]])
+                rs.sort()
         if sym and ex and ex >= cut and re.search(r"dividend", sub, re.I):
             rs = rows.setdefault(sym, [])
             if [ex, sub[:80]] not in rs:
@@ -153,18 +190,19 @@ def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
         except TimeoutError as e:
             slow = f"upcoming actions: {e}"
         for sym, code in bse_codes.items():
-            if slow or sym in loaded or not code or time.time() - t0 > max_minutes * 60:
+            if slow or (sym in loaded and sym in loaded_sb) or not code or time.time() - t0 > max_minutes * 60:
                 continue
             try:
                 for r in b.actions(scripcode=str(code)) or []:
                     add(sym, r)
                 loaded.add(sym)
+                loaded_sb.add(sym)
                 first += 1
             except TimeoutError as e:
                 slow = f"actions {sym}: {e}"
             except Exception as e:  # noqa: BLE001
                 print(f"[corp] BSE actions {sym}: {e}")
-    s["loaded"] = sorted(loaded)
+    s["loaded"], s["loaded_sb"] = sorted(loaded), sorted(loaded_sb)
     if slow:
         print(f"[corp] BSE dividends: BSE did not answer ({slow}); stored dividends kept, the rest is tried next run")
     else:

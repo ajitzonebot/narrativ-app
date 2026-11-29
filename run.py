@@ -250,6 +250,8 @@ def main(limit: int | None) -> None:
     H.source("price splits / bonus", actions=prices.LAST_SPLITS.get("actions"), repaired=len(prices.LAST_SPLITS.get("repaired") or []),
              examples=", ".join(f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("repaired") or [])[:10]) or None,
              skipped=", ".join(f"{k} {v}" for k, v in (prices.LAST_SPLITS.get("skipped") or {}).items()) or None,
+             to_check=", ".join((prices.LAST_SPLITS.get("candidates") or [])[:10]) or None,
+             relisted=", ".join(f"{a} from {c}" for a, _b, c in (prices.LAST_SPLITS.get("relisted") or [])[:10]) or None,
              error=prices.LAST_SPLITS.get("error"))  # scalars only: the app reads each source as {key: JsonPrimitive}
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)

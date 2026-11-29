@@ -345,6 +345,21 @@ def _growth(cur, prev):
     return g
 
 
+def _rev_growth(cur, prev):
+    """Revenue growth; None when the quarter's revenue is negative. SILINV.NS (29 Nov 2026): Q4 FY26 revenue from operations was
+    -₹5.64 cr (a ₹10.23 cr fair-value loss, NSE XBRL 12 May 2026) against ₹0.58 cr a year earlier: 'growth' -1072.4%, which says
+    nothing. A fall to zero (-100%) is still a growth figure; a base at or below zero is None in _growth."""
+    return None if cur is not None and cur < 0 else _growth(cur, prev)
+
+
+def _capped(m: dict, g: float) -> dict:
+    """Growth outside GROWTH_CAP is shown as n/m and kept out of scores (SPARC.NS Q4 FY26: a one-off ₹1,853 cr quarter against ₹27 cr,
+    +6715.8%, real in the filing but not a growth rate)."""
+    if not GROWTH_CAP[0] <= g <= GROWTH_CAP[1]:
+        m["nm"] = True
+    return m
+
+
 def _fy_values(s: dict, key: str) -> dict:
     """Full-year values: the March filing's year-to-date figure, else the sum of the year's 4 quarters (P&L only)."""
     out = {}
@@ -422,7 +437,7 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
     s = series(fin)
     M = {}
     if not s or not s["q"]:
-        return _bse_overlay(_yahoo_fallback(yahoo, price, promoter_pct), bse, yahoo)
+        return _neg_revenue(_bse_overlay(_yahoo_fallback(yahoo, price, promoter_pct), bse, yahoo))
     basis = s["basis"]
     latest = next(iter(s["q"]))
     lp = s["q"][latest]
@@ -458,6 +473,7 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
         shares, mcap = None, None
 
     rev_ttm, pat_ttm = _ttm(s, "rev", latest), _ttm(s, "pat_owners", latest)
+    rev_pos = rev_ttm if rev_ttm and rev_ttm > 0 else None  # ratios on revenue need it above zero (see _neg_revenue)
     oi_ttm, pbt_ttm = _ttm(s, "oi", latest), _ttm(s, "pbt", latest)
     fin_ttm, dep_ttm = _ttm(s, "fin", latest), _ttm(s, "dep", latest)
     exc_ttm = _ttm0(s, "exceptional", latest)
@@ -478,10 +494,10 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
     M["pat_ttm_cr"] = _m(_cr(pat_ttm), "Sum of profit attributable to owners, last 4 quarters", {}, ttm_src, url, 1, "₹ cr")
     if mcap and pat_ttm and pat_ttm > 0:
         M["pe"] = _m(mcap / _cr(pat_ttm), "Market cap ÷ profit (last 4 quarters)", {"mcap_cr": mcap, "pat_ttm_cr": _cr(pat_ttm)}, ttm_src, url)
-    if ebitda_ttm is not None and rev_ttm:
-        M["ebitda_margin_pct"] = _m(ebitda_ttm / rev_ttm * 100, "(Revenue − expenses + finance cost + depreciation) ÷ revenue, last 4 quarters",
-                                    {"ebitda_ttm_cr": _cr(ebitda_ttm), "revenue_ttm_cr": _cr(rev_ttm)}, ttm_src, url)
-    if q.get("rev") and not lender:
+    if ebitda_ttm is not None and rev_pos:
+        M["ebitda_margin_pct"] = _m(ebitda_ttm / rev_pos * 100, "(Revenue − expenses + finance cost + depreciation) ÷ revenue, last 4 quarters",
+                                    {"ebitda_ttm_cr": _cr(ebitda_ttm), "revenue_ttm_cr": _cr(rev_pos)}, ttm_src, url)
+    if (q.get("rev") or 0) > 0 and not lender:
         opq = q["rev"] - q["exp"] + (q.get("fin") or 0) + (q.get("dep") or 0) if q.get("exp") is not None else None
         if opq is not None:
             M["ebitda_margin_q_pct"] = _m(opq / q["rev"] * 100, "Quarter EBITDA ÷ quarter revenue", {"ebitda_cr": _cr(opq), "revenue_cr": _cr(q["rev"])}, src, url)
@@ -496,7 +512,7 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
     yago = _prev_q(_q_end(latest), 4)
     pq = (s["q"].get(yago) or {}).get("q") or {}
     for key, name in (("rev", "revenue"), ("pat_owners", "profit")):
-        g = _growth(q.get(key), pq.get(key))
+        g = (_rev_growth if key == "rev" else _growth)(q.get(key), pq.get(key))
         if g is not None:
             nm = not GROWTH_CAP[0] <= g <= GROWTH_CAP[1]
             m = _m(g, f"Quarter {name} ÷ same quarter last year − 1", {"this_q_cr": _cr(q.get(key)), "year_ago_cr": _cr(pq.get(key))},
@@ -507,7 +523,7 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
     prev_ttm_end = yago
     for key, name in (("rev", "revenue"), ("pat_owners", "profit")):
         cur, prev = _ttm(s, key, latest), _ttm(s, key, prev_ttm_end) if prev_ttm_end in s["q"] else None
-        g = _growth(cur, prev)
+        g = (_rev_growth if key == "rev" else _growth)(cur, prev)
         if g is not None:
             m = _m(g, f"Last-4-quarter {name} ÷ previous 4 quarters − 1", {"ttm_cr": _cr(cur), "prev_ttm_cr": _cr(prev)}, ttm_src, url)
             if not GROWTH_CAP[0] <= g <= GROWTH_CAP[1]:
@@ -586,18 +602,18 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
         if mcap and not lender:
             M["net_cash_pct_mcap"] = _m((_cr(cash) - _cr(debt)) / mcap * 100, "(Cash + bank balances − borrowings − lease liabilities) ÷ market cap",
                                         {"cash_cr": _cr(cash), "debt_cr": _cr(debt), "mcap_cr": mcap}, bsrc, burl)
-        if rev_ttm and bs.get("recv") is not None and not lender:
-            M["receivable_days"] = _m(bs["recv"] / rev_ttm * 365, "Trade receivables ÷ revenue (last 4 quarters) × 365",
-                                      {"receivables_cr": _cr(bs["recv"]), "revenue_ttm_cr": _cr(rev_ttm)}, bsrc, burl, 0)
-        if rev_ttm and bs.get("inventory") and not lender:
-            M["inventory_days"] = _m(bs["inventory"] / rev_ttm * 365, "Inventories ÷ revenue (last 4 quarters) × 365",
-                                     {"inventory_cr": _cr(bs["inventory"]), "revenue_ttm_cr": _cr(rev_ttm)}, bsrc, burl, 0)
+        if rev_pos and bs.get("recv") is not None and not lender:
+            M["receivable_days"] = _m(bs["recv"] / rev_pos * 365, "Trade receivables ÷ revenue (last 4 quarters) × 365",
+                                      {"receivables_cr": _cr(bs["recv"]), "revenue_ttm_cr": _cr(rev_pos)}, bsrc, burl, 0)
+        if rev_pos and bs.get("inventory") and not lender:
+            M["inventory_days"] = _m(bs["inventory"] / rev_pos * 365, "Inventories ÷ revenue (last 4 quarters) × 365",
+                                     {"inventory_cr": _cr(bs["inventory"]), "revenue_ttm_cr": _cr(rev_pos)}, bsrc, burl, 0)
         if bs.get("cwip") is not None and bs.get("ppe") and not lender:
             M["cwip_pct_ppe"] = _m(bs["cwip"] / bs["ppe"] * 100, "Capital work in progress ÷ property, plant and equipment",
                                    {"cwip_cr": _cr(bs["cwip"]), "ppe_cr": _cr(bs["ppe"])}, bsrc, burl)
-        if bs.get("ppe") and rev_ttm and not lender:
-            M["asset_turnover"] = _m(rev_ttm / bs["ppe"], "Revenue (last 4 quarters) ÷ property, plant and equipment",
-                                     {"revenue_ttm_cr": _cr(rev_ttm), "ppe_cr": _cr(bs["ppe"])}, bsrc, burl, 2)
+        if bs.get("ppe") and rev_pos and not lender:
+            M["asset_turnover"] = _m(rev_pos / bs["ppe"], "Revenue (last 4 quarters) ÷ property, plant and equipment",
+                                     {"revenue_ttm_cr": _cr(rev_pos), "ppe_cr": _cr(bs["ppe"])}, bsrc, burl, 2)
 
     # cash conversion: full-year cash from operations ÷ full-year EBITDA, last 3 years
     fy_cfo = _fy_values(s, "cfo")
@@ -629,6 +645,18 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
         M["free_float_mcap_cr"] = _m(mcap * (1 - promoter_pct / 100), "Market cap × (1 − promoter holding)",
                                      {"mcap_cr": mcap, "promoter_pct": promoter_pct}, "NSE shareholding filing", None, 0, "₹ cr")
     M["quarters_available"] = len(s["q"])
+    return _neg_revenue(M)
+
+
+def _neg_revenue(M: dict) -> dict:
+    """Revenue over the last 4 quarters below zero is shown as n/m, kept out of scores and of every ratio on revenue, and flagged.
+    DHENUBUILD.BO (29 Nov 2026): -₹0.4 cr from Yahoo's quarters; the filed Q4 FY26 revenue is -₹93.90 lakh (a reversal, BSE filing
+    of 30 May 2026), but Yahoo also has ₹0 for Q3 FY26 (filed ₹84.25 lakh) and Q1 FY27 (BSE ₹1.19 cr)."""
+    m = M.get("revenue_ttm_cr")
+    if isinstance(m, dict) and m.get("v") is not None and m["v"] < 0:
+        why = "revenue over the last 4 quarters is below zero (a reversal in the filing, or a data error): not used in ratios"
+        m.update({"nm": True, "nm_why": why})
+        M.setdefault("flags", []).append(f"Revenue, last 4 quarters ₹{m['v']} cr: {why}")
     return M
 
 
@@ -656,7 +684,7 @@ def _yahoo_fallback(y: dict | None, price: float, promoter_pct: float | None) ->
             if mcap and pat > 0:
                 M["pe"] = _m(mcap / _cr(pat), "Market cap ÷ profit (last 4 quarters)", {"mcap_cr": mcap, "pat_ttm_cr": _cr(pat)}, src)
     if len(qs) >= 5 and qs[-5]["revenue"]:
-        g = _growth(qs[-1]["revenue"], qs[-5]["revenue"])
+        g = _rev_growth(qs[-1]["revenue"], qs[-5]["revenue"])
         if g is not None:
             m = _m(g, "Quarter revenue ÷ same quarter last year − 1", {"this_q_cr": _cr(qs[-1]["revenue"]), "year_ago_cr": _cr(qs[-5]["revenue"])}, src)
             if not GROWTH_CAP[0] <= g <= GROWTH_CAP[1]:
@@ -692,7 +720,7 @@ def _bse_overlay(M: dict, b: dict | None, y: dict | None) -> dict:
                 M["pe"] = _m(mc / pat, "Market cap ÷ profit (last 4 quarters)", {"mcap_cr": mc, "pat_ttm_cr": pat}, src, url)
     yago = _prev_q(_q_end(latest), 4)
     cur, old = qs[latest].get("rev"), (qs.get(yago) or {}).get("rev")
-    g = _growth(cur, old)
+    g = _rev_growth(cur, old)
     if g is not None:
         m = _m(g, "Quarter revenue ÷ same quarter last year − 1", {"this_q_cr": cur, "year_ago_cr": old}, src, url)
         if not GROWTH_CAP[0] <= g <= GROWTH_CAP[1]:
@@ -701,7 +729,7 @@ def _bse_overlay(M: dict, b: dict | None, y: dict | None) -> dict:
     for yq in (y or {}).get("quarters") or []:  # cross-check Yahoo against the exchange where both have the quarter
         d, r = str(yq.get("date") or "")[:10], yq.get("revenue")
         bq = (qs.get(d) or {}).get("rev")
-        if r and bq and abs(_cr(r) / bq - 1) > 0.05:
+        if r is not None and bq and abs(_cr(r) / bq - 1) > 0.05:  # Yahoo's 0 is a disagreement too (DHENUBUILD Q1 FY27: 0 vs BSE ₹1.19 cr)
             M["flags"].append(f"Yahoo revenue for the quarter to {d} differs from BSE by {(_cr(r) / bq - 1) * 100:+.0f}%: BSE figure used")
     return M
 
@@ -727,7 +755,7 @@ def inflection(fin: dict, roe_pct: float | None = None) -> tuple[float, dict] | 
         return ((s["q"].get(end) or {}).get("q") or {}).get(key)
 
     def yoy(end, key):
-        return _growth(qv(end, key), qv(_prev_q(_q_end(end), 4), key))
+        return (_rev_growth if key == "rev" else _growth)(qv(end, key), qv(_prev_q(_q_end(end), 4), key))
 
     m = {"rev_yoy": yoy(latest, "rev"), "rev_yoy_prev": yoy(_prev_q(d, 1), "rev")}
     m = {k: (v / 100 if v is not None else None) for k, v in m.items()}
@@ -852,17 +880,20 @@ def _funnel_inputs(M: dict, s: dict, latest: str, lender: bool, mcap, shares, ur
             M[mk] = _m(((fy[y1] / fy[y0]) ** (1 / n) - 1) * 100, f"(FY{y1 % 100} {name} ÷ FY{y0 % 100} {name})^(1/{n}) − 1 ({n}-year growth)",
                        {f"fy{y1 % 100}_cr": _cr(fy[y1]), f"fy{y0 % 100}_cr": _cr(fy[y0]), "years": n}, "NSE full-year filings", url)
     r_now, r_then, r_then2 = _ttm(s, "rev", latest), _ttm(s, "rev", yago) if yago in s["q"] else None, _ttm(s, "rev", y2ago) if y2ago in s["q"] else None
-    g = _growth(r_then, r_then2)
+    g = _rev_growth(r_then, r_then2)
     if g is not None:
-        M["rev_ttm_growth_prev_pct"] = _m(g, "Revenue growth of the 4 quarters to a year ago vs the 4 quarters before",
-                                          {"ttm_year_ago_cr": _cr(r_then), "ttm_two_years_ago_cr": _cr(r_then2)}, ttm_src, url)
-    g = _growth(_qv(s, _prev_q(d, 1), "rev"), _qv(s, _prev_q(d, 5), "rev"))
+        M["rev_ttm_growth_prev_pct"] = _capped(_m(g, "Revenue growth of the 4 quarters to a year ago vs the 4 quarters before",
+                                                  {"ttm_year_ago_cr": _cr(r_then), "ttm_two_years_ago_cr": _cr(r_then2)}, ttm_src, url), g)
+    g = _rev_growth(_qv(s, _prev_q(d, 1), "rev"), _qv(s, _prev_q(d, 5), "rev"))
     if g is not None:
-        M["rev_yoy_prev_pct"] = _m(g, "Previous quarter revenue ÷ same quarter a year earlier − 1",
-                                   {"quarter": _prev_q(d, 1), "this_q_cr": _cr(_qv(s, _prev_q(d, 1), "rev")), "year_ago_cr": _cr(_qv(s, _prev_q(d, 5), "rev"))}, ttm_src, url)
-    g2 = _growth(_qv(s, _prev_q(d, 2), "rev"), _qv(s, _prev_q(d, 6), "rev"))
-    if g2 is not None:
-        M["rev_yoy_prev2_pct"] = _m(g2, "Revenue YoY two quarters ago", {"quarter": _prev_q(d, 2)}, ttm_src, url)
+        M["rev_yoy_prev_pct"] = _capped(_m(g, "Previous quarter revenue ÷ same quarter a year earlier − 1",
+                                           {"quarter": _prev_q(d, 1), "this_q_cr": _cr(_qv(s, _prev_q(d, 1), "rev")),
+                                            "year_ago_cr": _cr(_qv(s, _prev_q(d, 5), "rev"))}, ttm_src, url), g)
+    g2 = _rev_growth(_qv(s, _prev_q(d, 2), "rev"), _qv(s, _prev_q(d, 6), "rev"))
+    if g2 is not None:  # the quarters and their revenue are kept, as for the other YoY metrics, so a check can trace the figure
+        M["rev_yoy_prev2_pct"] = _capped(_m(g2, "Revenue YoY two quarters ago",
+                                            {"quarter": _prev_q(d, 2), "this_q_cr": _cr(_qv(s, _prev_q(d, 2), "rev")),
+                                             "year_ago_cr": _cr(_qv(s, _prev_q(d, 6), "rev"))}, ttm_src, url), g2)
     pats = [_qv(s, _prev_q(d, i) if i else latest, "pat_owners") for i in range(4)]
     if None not in pats:
         # judged on the figure shown (₹ cr, 1 decimal): a −₹0.9 lakh quarter shows as 0.0 and is break-even, not a loss
@@ -900,7 +931,7 @@ def _funnel_inputs(M: dict, s: dict, latest: str, lender: bool, mcap, shares, ur
     if bs and e_ttm and e_ttm > 0:
         M["net_debt_ebitda"] = _m((debt - cash) / e_ttm, "(Borrowings + lease liabilities − cash and bank) ÷ EBITDA (last 4 quarters)",
                                   {"debt_cr": _cr(debt), "cash_cr": _cr(cash), "ebitda_ttm_cr": _cr(e_ttm)}, ttm_src, url, 2)
-    if bs and mcap and r_now:
+    if bs and mcap and (r_now or 0) > 0:
         M["ev_sales"] = _m((mcap + _cr(debt) - _cr(cash)) / _cr(r_now), "(Market cap + borrowings + lease liabilities − cash) ÷ revenue (last 4 quarters)",
                            {"mcap_cr": mcap, "debt_cr": _cr(debt), "cash_cr": _cr(cash), "revenue_ttm_cr": _cr(r_now)}, ttm_src, url, 2)
     e_then = _ttm_ebitda(s, yago) if yago in s["q"] else None
@@ -928,7 +959,7 @@ def _funnel_inputs(M: dict, s: dict, latest: str, lender: bool, mcap, shares, ur
                                         {f"fy{y1 % 100}_pct": m1, f"fy{y0 % 100}_pct": m0, "years": y1 - y0}, "NSE full-year filings", url)
         last3 = years[-3:]
         avg_m = sum(fy_e[y] / fy_rev[y] for y in last3) / len(last3)
-        if bs and mcap and r_now and avg_m > 0:
+        if bs and mcap and (r_now or 0) > 0 and avg_m > 0:
             mid = avg_m * r_now
             M["ev_midcycle_ebitda"] = _m((mcap + _cr(debt) - _cr(cash)) / _cr(mid), f"EV ÷ (average FY{last3[0] % 100}–FY{last3[-1] % 100} EBITDA margin × revenue, last 4 quarters)",
                                          {"avg_margin_pct": avg_m * 100, "revenue_ttm_cr": _cr(r_now), "midcycle_ebitda_cr": _cr(mid)}, ttm_src, url)
