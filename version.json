@@ -1,11 +1,41 @@
 {
- "versionCode": 108,
- "versionName": "2.33.5",
+ "versionCode": 109,
+ "versionName": "2.33.6",
  "date": "2026-11-29",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.5-b108/narrativ-v2.33.5-b108.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.6-b109/narrativ-v2.33.6-b109.apk",
  "sizeMb": 12.4,
- "sha256": "6ce65c9f011f81f548e0b568e04014d7b8e1f0908b466f9b68cbbc0f007c2d14",
+ "sha256": "aeac31211c1fdf6b16f3bb219a6f28c622f85fdc38435ffe74cdc2acd9ba4853",
  "changelog": [
+  {
+   "version": "2.33.6",
+   "date": "2026-11-29",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Stock page: the Narrativ button is now Story. Today (what they do, how it's going) and Next (what's changing, why it matters, can we trust it, price, watch), built only from checked data"
+    },
+    {
+     "type": "new",
+     "text": "Story: recent serious exchange filings shown in red under Watch; tap a quote or a filing to open its source; share icon on the sheet"
+    },
+    {
+     "type": "new",
+     "text": "Stock page share button: share summary, share the story, share as image, save as PDF, export as CSV, export as JSON (feedback #316)"
+    },
+    {
+     "type": "new",
+     "text": "Stocks tab: export the list on screen as CSV or PDF"
+    },
+    {
+     "type": "improved",
+     "text": "Stocks tab opens on all stocks (feedback #317)"
+    },
+    {
+     "type": "fixed",
+     "text": "A memory leak on the main screen, a chart crash on short price histories, and \"(null)\" in a Summary line"
+    }
+   ]
+  },
   {
    "version": "2.33.5",
    "date": "2026-11-29",
