@@ -42,3 +42,16 @@ def test_setup_tier_matches_the_live_readiness():
     rows = _rows(A={"setup": 2, "setup_old": 1, "rs": 90}, B={"setup": 1, "setup_old": 1})
     assert R._pick(rows, R.CUR, R.BASE_W) == ["B", "A"]  # a broken-trend "No setup" ranks last, as live
     assert R._pick(rows, R.CUR, {**R.BASE_W, "_oldsetup": 1}) == ["A", "B"]  # the replay before 25 Nov 2026
+
+
+def test_scores_table_has_every_scored_stock_with_readiness_rank():
+    rows = _rows(A={"rs": 90}, B={"rs": 10})
+    rows["C"] = {**rows["B"], "i": "C", "sec": "C", "R2": False, "pr": 61.5}  # blocked by a gate: scored, not a candidate
+    t = {r["s"]: r for r in R.scores_table([{"T": "2025-01-31", "rows": rows}])}
+    assert set(t) == {"A", "B", "C"} and all(r["date"] == "2025-01-31" for r in t.values())
+    assert (t["A"]["rk"], t["B"]["rk"], t["C"]["rk"]) == (1, 2, None)
+    assert (t["A"]["cand"], t["C"]["cand"]) == (1, 0)
+    assert t["A"]["top10"] == 1 and t["C"]["top10"] is None
+    assert t["A"]["blend"] == round(R._blend(rows["A"], R.BASE_W), 2) and t["A"]["blend"] > t["B"]["blend"]
+    assert t["C"]["pr"] == 61.5 and t["C"]["sec"] == "C"
+    assert R._ranked(rows, R.CUR, R.BASE_W) == ["A", "B"]

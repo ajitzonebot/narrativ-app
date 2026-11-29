@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       quick: { description: "Quick test (300 stocks, 3 months)", default: "false" }
+      factor_report: { description: "Also run the alphalens factor report (scripts/factor_report.py) on the replay scores", default: "false" }
   schedule:
     - cron: "15 7 1 * *"   # 12:45 IST on the 1st of each month: one more month of history
 
@@ -56,6 +57,13 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: python -m narrativ.replay ${{ inputs.quick == 'true' && '--quick' || '' }}
+      - name: Factor report (alphalens; research only, not in requirements.txt)
+        if: inputs.factor_report == 'true'
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          pip install alphalens-reloaded
+          python scripts/factor_report.py report --prices data/source_cache/prices.pkl
       - name: Commit
         if: inputs.quick != 'true'
         env:

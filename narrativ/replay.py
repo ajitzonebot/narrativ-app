@@ -20,7 +20,8 @@ every variant equally).
 Measures, per variant, for each Top 10 stock at each T: return over the next 3 / 6 / 12 months (63 / 126 / 252 trading
 days) vs the Nifty over the same days. `win_pct` = share of Top 10 picks that beat the Nifty. Baselines: all candidates,
 and every stock. Variants switch one gate or one ranking input off, to show which raise the win rate.
-Output docs/data/replay.json (summary) and data/replay/top10.json (each month's Top 10).
+Output docs/data/replay.json (summary), data/replay/top10.json (each month's Top 10) and data/replay/scores.csv.gz (every
+scored stock's scores at each month end, for scripts/factor_report.py).
 python -m narrativ.replay [--quick]
 """
 import json
@@ -38,6 +39,7 @@ from narrativ import portfolio as PF
 from narrativ import upside as UP
 
 OUT, DETAIL = Path("docs/data/replay.json"), Path("data/replay/top10.json")
+SCORES = Path("data/replay/scores.csv.gz")  # scores_table: every scored stock at every month end
 H = {"3m": 63, "6m": 126, "12m": 252}
 START = "2025-01-31"  # filings start Mar 2023; the quality level needs ~3 years of quarters, so earlier months have no candidates
 DIAG = "--quick" in sys.argv
@@ -306,21 +308,47 @@ for rs_, nr_, vs_ in ((0.6, 0.2, 0.2), (0.5, 0.3, 0.2), (0.7, 0.3, 0.0), (0.45, 
     VARIANTS[f"weights {round(rs_ * 100)}/{round(nr_ * 100)}/{round(vs_ * 100)}"] = (CUR, {"rs": rs_, "near": nr_, "vs": vs_})
 
 
-def _pick(rows: dict, gates: list[str], w: dict) -> list[str]:
-    cand = [s for s, r in rows.items() if all(r[g] for g in gates)]
+def _blend(r: dict, w: dict) -> float:
+    """The readiness blend inside a setup tier: weighted momentum percentile, nearness to the 52-week high and valuation
+    score (missing = 50), +5 for a multibagger, plus any variant boosts."""
+    blend = sum(wt * (r[k] if r[k] is not None else 50) for k, wt in w.items() if not k.startswith("_")) + (5 if r["mb"] else 0)
+    return blend + sum(pts for u, pts in (w.get("_boost") or {}).items() if r.get(u))
 
-    def key(s):
-        r = rows[s]
-        blend = sum(wt * (r[k] if r[k] is not None else 50) for k, wt in w.items() if not k.startswith("_")) + (5 if r["mb"] else 0)
-        blend += sum(pts for u, pts in (w.get("_boost") or {}).items() if r.get(u))
-        tier = 0 if w.get("_nosetup") else r.get("setup_old", r["setup"]) if w.get("_oldsetup") else r["setup"]
-        if w.get("_cbfirst") and r.get("cb"):
-            tier = -1  # confirmed breakouts ahead of every setup tier
-        return (tier, -blend)
-    ranked = sorted(cand, key=key)
+
+def _rank_key(r: dict, w: dict) -> tuple:
+    """Readiness order (RULES.md Ranking): setup tier first, then the blend, highest first."""
+    tier = 0 if w.get("_nosetup") else r.get("setup_old", r["setup"]) if w.get("_oldsetup") else r["setup"]
+    if w.get("_cbfirst") and r.get("cb"):
+        tier = -1  # confirmed breakouts ahead of every setup tier
+    return (tier, -_blend(r, w))
+
+
+def _ranked(rows: dict, gates: list[str], w: dict) -> list[str]:
+    """Candidates (every gate passes) in readiness order, before the Top 10 caps."""
+    return sorted([s for s, r in rows.items() if all(r[g] for g in gates)], key=lambda s: _rank_key(rows[s], w))
+
+
+def _pick(rows: dict, gates: list[str], w: dict) -> list[str]:
     out = [{"s": s, "dc": "Buy", "vf": "pass", "rk": i + 1, "i": rows[s]["i"], "sec": rows[s]["sec"], "mc": rows[s]["mc"]}
-           for i, s in enumerate(ranked)]
+           for i, s in enumerate(_ranked(rows, gates, w))]
     return PF.top10(out)
+
+
+def scores_table(res: list[dict]) -> list[dict]:
+    """Per stock per month end, the current rules' scores as a flat table (date x symbol), for factor tests
+    (scripts/factor_report.py, alphalens): `pr` overall priority (funnel.priority), `blend` the readiness blend, `setup`
+    tier, `cand` 1 when every current gate passes, `rk` readiness rank among the candidates (1 = first), `top10` Top 10
+    place, `liq1` turnover of Rs 1 crore a day or more, sector and industry. No forward returns: those come from prices."""
+    out = []
+    for r in res:
+        rows = r["rows"]
+        rk = {s: n + 1 for n, s in enumerate(_ranked(rows, CUR, BASE_W))}
+        top = {s: n + 1 for n, s in enumerate(_pick(rows, CUR, BASE_W))}
+        for s, rw in rows.items():
+            out.append({"date": r["T"], "s": s, "pr": rw["pr"], "blend": round(_blend(rw, BASE_W), 2), "setup": rw["setup"],
+                        "cand": int(s in rk), "rk": rk.get(s), "top10": top.get(s), "liq1": int(bool(rw.get("liq1"))),
+                        "sec": rw.get("sec"), "i": rw.get("i")})
+    return out
 
 
 def _stats(picks: list[tuple], k: str) -> dict:
@@ -436,6 +464,7 @@ def run(quick: bool = False) -> dict:
     OUT.write_text(json.dumps(out, indent=1))
     DETAIL.parent.mkdir(parents=True, exist_ok=True)
     DETAIL.write_text(json.dumps(detail, indent=0))
+    pd.DataFrame(scores_table(res)).to_csv(SCORES, index=False)
     for name, v in out["variants"].items():
         print(f"[replay] {name}: " + ", ".join(f"{k} win {v[k].get('win_pct')}% vs Nifty {v[k].get('avg_vs_nifty')} (n {v[k].get('n')})" for k in H))
     for name, v in out["baselines"].items():
