@@ -19,7 +19,7 @@ RUN_REPO = "ajitzonebot/narrativ-app"
 DATA_REF = "main"
 
 # One trigger every 10 minutes: worker.js SCHEDULE starts each job in its slot (daily run, retries, publish, filings, news,
-# reader, history backfill, story, factors, replay, mirror, IPO) and runs the daily watchdog. The free plan allows 5 cron
+# reader, history backfill, story, factors, split check, replay, mirror, IPO) and runs the daily watchdog. The free plan allows 5 cron
 # triggers per account; this uses 1 (owner, 27 Nov 2026).
 [triggers]
 crons = ["*/10 * * * *"]

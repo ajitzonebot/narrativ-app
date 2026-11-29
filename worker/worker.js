@@ -61,6 +61,7 @@ const SCHEDULE = [
   { wf: "histfin.yml", every: 120, offset: 40 },                     // benchmark history backfill, resumable; exits when done
   { wf: "story.yml", at: ["01:00", "04:00"], maxH: 26 },             // 06:30 and 09:30 IST
   { wf: "factors.yml", at: ["06:50"], days: [6], maxH: 8 * 24 },     // 12:20 IST Saturday, before the Sunday review
+  { wf: "split-check.yml", at: ["07:50"], days: [6], maxH: 8 * 24 }, // 13:20 IST Saturday: charts vs eod2's adjusted closes
   { wf: "replay.yml", at: ["07:20"], monthDay: 1, maxH: 32 * 24 },   // 12:50 IST on the 1st
   { wf: "mirror.yml", at: ["14:30"] },                               // 20:00 IST code copy (also run by hand on each release)
   { wf: "ipo.yml", at: ["03:00", "10:00"], days: WEEKDAYS },         // 08:30 and 15:30 IST (not critical)

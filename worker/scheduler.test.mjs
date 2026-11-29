@@ -31,6 +31,8 @@ test("weekend, weekly and monthly jobs", () => {
   assert.ok(dueJobs(at("2026-11-28T09:20:00Z")).includes("reader.yml"));   // Saturday
   assert.ok(!dueJobs(at("2026-11-27T09:20:00Z")).includes("reader.yml"));  // Friday: the reader follows the daily run
   assert.ok(dueJobs(at("2026-11-28T06:50:00Z")).includes("factors.yml"));
+  assert.ok(dueJobs(at("2026-11-28T07:50:00Z")).includes("split-check.yml"));   // Saturday 13:20 IST
+  assert.ok(!dueJobs(at("2026-11-27T07:50:00Z")).includes("split-check.yml"));  // Friday
   assert.ok(dueJobs(at("2026-12-01T07:20:00Z")).includes("replay.yml"));
   assert.ok(!dueJobs(at("2026-12-02T07:20:00Z")).includes("replay.yml"));
   assert.deepEqual(dueJobs(at("2026-11-27T03:00:00Z")).filter((w) => w === "ipo.yml"), ["ipo.yml"]);

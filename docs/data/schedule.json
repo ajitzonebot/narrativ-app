@@ -68,6 +68,12 @@
    "by": "GitHub"
   },
   {
+   "time": "13:20",
+   "days": "Saturday",
+   "name": "Split check: price charts against split- and bonus-adjusted prices (eod2), unadjusted ones flagged for a fix",
+   "by": "GitHub"
+  },
+  {
    "time": "11:47",
    "days": "Sunday",
    "name": "Weekly review: data-fix and rule-change pull requests (you merge)",
