@@ -498,7 +498,7 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
         M["ebitda_margin_pct"] = _m(ebitda_ttm / rev_pos * 100, "(Revenue − expenses + finance cost + depreciation) ÷ revenue, last 4 quarters",
                                     {"ebitda_ttm_cr": _cr(ebitda_ttm), "revenue_ttm_cr": _cr(rev_pos)}, ttm_src, url)
     if (q.get("rev") or 0) > 0 and not lender:
-        opq = q["rev"] - q["exp"] + (q.get("fin") or 0) + (q.get("dep") or 0) if q.get("exp") is not None else None
+        opq = _ebitda_q(lp)
         if opq is not None:
             M["ebitda_margin_q_pct"] = _m(opq / q["rev"] * 100, "Quarter EBITDA ÷ quarter revenue", {"ebitda_cr": _cr(opq), "revenue_cr": _cr(q["rev"])}, src, url)
     if oi_ttm is not None and pbt_core and pbt_core > 0 and not lender:
@@ -764,9 +764,8 @@ def inflection(fin: dict, roe_pct: float | None = None) -> tuple[float, dict] | 
 
     def opm(end):
         q = (s["q"].get(end) or {}).get("q") or {}
-        if q.get("rev") and q.get("exp") is not None:
-            return (q["rev"] - q["exp"] + (q.get("fin") or 0) + (q.get("dep") or 0)) / q["rev"]
-        return None
+        e = _ebitda_q(s["q"].get(end))
+        return e / q["rev"] if e is not None and q.get("rev") else None
     m["opm"], m["opm_ref"] = opm(latest), opm(_prev_q(d, 4))
     p_now, p_then = qv(latest, "pat_owners"), qv(_prev_q(d, 4), "pat_owners")
     m["turnaround"] = bool(p_now is not None and p_then is not None and p_then <= 0 < p_now)
@@ -829,10 +828,14 @@ def _qv(s: dict, end: str, key: str):
 
 
 def _ebitda_q(p: dict | None):
+    """Quarter EBITDA = revenue - expenses + finance cost + depreciation, or None when any of the four is not filed.
+    Expenses include finance cost and depreciation, so a missing line is not zero: companies with none file 0 (137
+    quarters file depreciation 0; 16 have no depreciation line at all, e.g. GICL Jun-Dec 2025, RUCHIRA Mar-Jun 2025),
+    and adding 0 for it understated EBITDA (net debt / EBITDA, margin range) while the TTM margin was already a dash."""
     q = (p or {}).get("q") or {}
-    if q.get("rev") is None or q.get("exp") is None:
+    if any(q.get(k) is None for k in ("rev", "exp", "fin", "dep")):
         return None
-    return q["rev"] - q["exp"] + (q.get("fin") or 0) + (q.get("dep") or 0)
+    return q["rev"] - q["exp"] + q["fin"] + q["dep"]
 
 
 def _ttm_ebitda(s: dict, end: str):

@@ -337,7 +337,8 @@ def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dic
                 for qe, bases in (rec.get("quarters") or {}).items():
                     for basis, p in bases.items():
                         q, bs = p.get("q") or {}, p.get("bs") or {}
-                        eb = q["rev"] - q["exp"] + (q.get("fin") or 0) + (q.get("dep") or 0) if q.get("rev") is not None and q.get("exp") is not None else None
+                        # EBITDA as metrics._ebitda_q: unknown (None) when finance cost or depreciation is not filed
+                        eb = q["rev"] - q["exp"] + q["fin"] + q["dep"] if all(q.get(k) is not None for k in ("rev", "exp", "fin", "dep")) else None
                         rows.append([i, qe, basis, p.get("kind"), _cr(q.get("rev")), _cr(eb), _cr(q.get("pat")), _cr(q.get("pat_owners")), q.get("eps"),
                                      _cr(bs.get("equity")), _cr((bs.get("borr_cur") or 0) + (bs.get("borr_ncur") or 0)) if bs.get("borr_cur") is not None or bs.get("borr_ncur") is not None else None,
                                      _cr(bs.get("cash")), {"q": q, "ytd": p.get("ytd"), "bs": bs, "flags": p.get("flags"), "shares": p.get("shares")},

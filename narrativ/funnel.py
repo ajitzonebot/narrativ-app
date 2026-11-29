@@ -477,7 +477,8 @@ def business_type(Mx, industry, kind, basic=None):
 def primary(Mx, btype):
     k = METRIC_OF[btype]
     x = v(Mx, k)
-    if (x is None or x <= 0) and btype not in ("Loss-making / early",) and v(Mx, "ev_sales") and (v(Mx, "pat_ttm_cr") or 0) <= 0:
+    pat = v(Mx, "pat_ttm_cr")  # unknown profit (a quarter's owners' line not filed) is not a loss: no switch to EV / sales
+    if (x is None or x <= 0) and btype not in ("Loss-making / early",) and v(Mx, "ev_sales") and pat is not None and pat <= 0:
         return "Loss-making / early", "ev_sales", v(Mx, "ev_sales")
     return btype, k, (x if x is not None and x > 0 else None)
 

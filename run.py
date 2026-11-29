@@ -105,7 +105,9 @@ def scan_view(th: dict, f: dict, price: float, band: dict | None, credibility: d
 
     def leg(x):
         return "off" if x is None else "on" if x >= 0.6 else "half" if x >= 0.3 else "off"
-    fund_leg = None if F is None and Mg is None else ((F or 0) + (Mg if Mg is not None else (F or 0))) / 2
+    # the mean of the two lenses that have marks; one lens unmarked -> the other alone (an unmarked lens is not a 0 share)
+    marked = [x for x in (F, Mg) if x is not None]
+    fund_leg = sum(marked) / len(marked) if marked else None
     inst, an = f.get("inst_pct"), f.get("analysts") or 0
     arc = None if inst is None else "Early" if inst < 10 and an <= 2 else "Confirming" if inst < 25 or an <= 6 else "Late"
     out = {"date": raw.get("date"), "label": label, "legs": {"fundamentals": leg(fund_leg), "narrative": leg(O), "flow": leg(Fl)},
