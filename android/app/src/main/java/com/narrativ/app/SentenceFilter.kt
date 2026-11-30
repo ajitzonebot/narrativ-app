@@ -37,7 +37,8 @@ val CONVICTIONS = listOf("Any", "High", "High or medium", "Medium", "Low")
 val ZONES = listOf("Any", "In zone", "Near", "Below")
 const val NEAR_PCT = 3.0
 
-/** What the Stocks tab opens on: "Show me all stocks" (feedback #317; it was verified Buys of high or medium conviction).
+/** What the Stocks tab opens on: "Show me all stocks" (feedback #317; it was verified Buys of high or medium conviction),
+ *  every stock in the file, removed ones last (feedback #331, Filt.allStocks).
  *  Not saved anywhere: the sentence on screen is never stored, only the sentences someone saves by name (prefs "filters"). */
 val DEFAULT_SENTENCE = Filt()
 /** The old default, "verified Buys with high or medium conviction": "Save this sentence" still suggests "Ready to buy" for it. */
@@ -227,7 +228,8 @@ fun missText(st: AppState, id: String, p: P): String = when (id) {
 fun nearMisses(st: AppState, f: Filt, picks: List<P>, researched: (P) -> Boolean, names: (Int) -> List<String>, max: Int = 5): List<Pair<P, String>> {
     val groups = sentenceBlanks(f, names).filter { it.isSet }.map { b ->
         val g = b.clear(f)
-        val hits = picks.filter { g.match(it, researched) && !f.match(it, researched) }.sortedByDescending { it.pr }
+        // a blank cleared down to all stocks would list removed stocks as close misses: only the ones this sentence shows
+        val hits = picks.filter { (it.out == null || f.showRemoved) && g.match(it, researched) && !f.match(it, researched) }.sortedByDescending { it.pr }
         // closest first where "close" has a meaning: Medium before Low conviction, the smallest gap to the entry zone
         when (b.id) {
             "cv" -> hits.sortedBy { listOf("High", "Medium", "Low").indexOf(it.cv).let { k -> if (k < 0) 9 else k } }

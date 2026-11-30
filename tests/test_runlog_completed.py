@@ -34,3 +34,29 @@ def test_ampersand_inside_a_symbol_is_kept(tmp_path):
                              "done": ["J&KBANK.NS:pass", "M&M:enrich", "TCS & INFY:pass"]}))
     out = runlog.completed(7, now=datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc), path=f, out_path=tmp_path / "done.json")
     assert [i["s"] for i in out["runs"][0]["items"]] == ["J&KBANK.NS", "M&M.NS", "TCS.NS", "INFY.NS"]
+
+
+def test_detail_lists_each_warning_filing_once_newest_first():
+    # feedback #326: "news false alarm" on the Completed row; the expanded row says which filing and why
+    a = "https://nsearchives.nseindia.com/corporate/ANUP_06112026_ChangeinCFO.pdf"
+    th = {"news_reviews": [
+        {"date": "2026-11-20", "filed": "2026-11-01", "url": "https://x/OLD.pdf", "verdict": "real", "why": "older", "quote": "q0"},
+        {"date": "2026-11-29", "filed": "2026-11-06", "url": a, "verdict": "false_alarm", "why": "Planned internal move", "quote": "a larger role", "source": a},
+        {"date": "2026-11-29", "filed": "2026-11-06", "url": a.replace(".com", ".in"), "verdict": "false_alarm", "why": "Planned internal move"},
+        {"date": "2026-11-29", "filed": "2026-11-06", "url": "https://x/ANUP_KMP_Doc.zip", "verdict": "false_alarm", "why": "Same filing", "source": a}]}
+    d = runlog.detail(th)
+    assert d["news"] == [
+        {"v": "false_alarm", "filed": "2026-11-06", "why": "Planned internal move", "quote": "a larger role", "src": a},
+        {"v": "real", "filed": "2026-11-01", "why": "older", "quote": "q0", "src": "https://x/OLD.pdf"}]
+    assert "news" not in (runlog.detail({"story": {"status": "intact", "text": "x"}}) or {})
+
+
+def test_news_one_per_filing_not_per_reason():
+    """Two filings explained with the same short reason stay two rows; one file on both NSE hosts is one row."""
+    from narrativ.runlog import detail
+    th = {"news_reviews": [
+        {"verdict": "false_alarm", "why": "Planned internal move", "source": "https://nsearchives.nseindia.com/c/a.pdf", "date": "2026-11-01"},
+        {"verdict": "real", "why": "Planned internal move", "source": "https://nsearchives.nseindia.com/c/b.pdf", "date": "2026-11-02"},
+        {"verdict": "real", "why": "same file, other host", "source": "https://nsearchives.nseindia.in/c/b.pdf", "date": "2026-11-02"}]}
+    news = detail(th)["news"]
+    assert [n["v"] for n in news] == ["real", "false_alarm"]

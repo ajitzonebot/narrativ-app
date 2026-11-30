@@ -1223,6 +1223,14 @@
 "s": "Financial Services",
 "src": "BSE"
 },
+"INE03K401026": {
+"b": "Coal",
+"d": "2026-11-30",
+"i": "Consumable Fuels",
+"m": "Energy",
+"s": "Oil, Gas & Consumable Fuels",
+"src": "BSE"
+},
 "INE03NU01014": {
 "b": "Hotels & Resorts",
 "d": "2026-11-16",
@@ -4543,6 +4551,14 @@
 "s": "Healthcare",
 "src": "BSE"
 },
+"INE0Y9J01020": {
+"b": "Electrodes & Refractories",
+"d": "2026-11-30",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "BSE"
+},
 "INE0YD401026": {
 "b": "Diversified Metals",
 "d": "2026-11-16",
@@ -4613,6 +4629,14 @@
 "i": "Construction",
 "m": "Industrials",
 "s": "Construction",
+"src": "BSE"
+},
+"INE101P01016": {
+"b": "Pesticides & Agrochemicals",
+"d": "2026-11-30",
+"i": "Fertilizers & Agrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
 "src": "BSE"
 },
 "INE102A01024": {
@@ -8047,6 +8071,14 @@
 "s": "Textiles",
 "src": "BSE"
 },
+"INE273D01035": {
+"b": "Other Textile Products",
+"d": "2026-11-30",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
+"src": "BSE"
+},
 "INE274C01019": {
 "b": "Abrasives & Bearings",
 "d": "2026-11-16",
@@ -8957,6 +8989,14 @@
 "i": "Agricultural Food & other Products",
 "m": "Fast Moving Consumer Goods",
 "s": "Fast Moving Consumer Goods",
+"src": "BSE"
+},
+"INE315N01017": {
+"b": "Other Financial Services",
+"d": "2026-11-30",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
 "src": "BSE"
 },
 "INE316A01038": {
@@ -12197,6 +12237,14 @@
 "i": "Transport Services",
 "m": "Services",
 "s": "Services",
+"src": "BSE"
+},
+"INE524U01019": {
+"b": "Other Financial Services",
+"d": "2026-11-30",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
 "src": "BSE"
 },
 "INE525F01025": {

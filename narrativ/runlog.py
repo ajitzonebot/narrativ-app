@@ -136,7 +136,8 @@ DONE = Path("docs/data/research_done.json")
 def detail(th: dict | None) -> dict | None:
     """What the research holds now, for the expandable Completed row (owner, 28 Nov 2026: "clicking ... shows what happened
     in detail, e.g. dated record found: what that dated record is"): the dated drivers (text, kind, due, said on), the latest
-    full review (verdict, date, checks, summary), red-flag reviews, the story check and what R8 still needs."""
+    full review (verdict, date, checks, summary), red-flag reviews, the warning filings read (news_reviews: real or false
+    alarm, why, the filing's words), the story check and what R8 still needs."""
     th = th or {}
     if not th:
         return None
@@ -154,6 +155,20 @@ def detail(th: dict | None) -> dict | None:
     fl = {k: {"v": v.get("verdict"), "note": str(v.get("note") or "")[:160]} for k, v in (th.get("flag_reviews") or {}).items() if isinstance(v, dict)}
     if fl:
         out["flags"] = fl
+    # feedback #326 (29 Nov 2026, "don't know what is false alarm here"): the warning filings the research read, newest
+    # first, one per filing (the same file is often listed on both NSE archive hosts, or under two events with one review),
+    # with why and the filing's words
+    news, seen = [], set()
+    for n in sorted((x for x in th.get("news_reviews") or [] if isinstance(x, dict)), key=lambda x: str(x.get("date") or ""), reverse=True):
+        f = str(n.get("source") or n.get("url") or "").rsplit("/", 1)[-1]  # the file name: one per filing, on either NSE host
+        key = f or f"{n.get('filed')}|{n.get('why')}"  # no link: the filed date and why together, never why alone
+        if key in seen:
+            continue
+        seen.add(key)
+        news.append({"v": n.get("verdict"), "filed": str(n.get("filed") or "")[:10] or None, "why": str(n.get("why") or "")[:200] or None,
+                     "quote": str(n.get("quote") or "")[:200] or None, "src": n.get("source") or n.get("url")})
+    if news:
+        out["news"] = news[:4]
     st = th.get("story") or {}
     if st.get("status"):
         out["story"] = {"status": st["status"], "t": str(st.get("text") or "")[:160]}

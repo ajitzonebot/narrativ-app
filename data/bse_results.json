@@ -2175,6 +2175,13 @@
 },
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=511571&qtr=378&Rtype=P&Company=Crescentis-Capital-Ltd"
 },
+"CRYSTALCP.NS": {
+"checked": "2026-11-27",
+"code": "545031",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "CTL.BO": {
 "checked": "2026-11-16",
 "code": "538476",
@@ -4112,6 +4119,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=505358&Company=Integra-Engineering-India-Ltd&qtr=131.00&RType="
 },
+"INTERARCH.BO": {
+"checked": "2026-11-27",
+"code": "544232",
+"fy": {
+"2026-03-31": {
+"eps": 80.41,
+"pat": 134.53,
+"rev": 1898.0
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 16.84,
+"pat": 28.25,
+"rev": 459.65
+},
+"2026-09-30": {
+"eps": 18.27,
+"pat": 30.69,
+"rev": 505.38
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=544232&Company=Interarch-Building-Solutions-Ltd&qtr=131.00&RType="
+},
 "INVPRECQ.NS": {
 "checked": "2026-11-16",
 "code": "504786",
@@ -4532,6 +4563,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=532468&qtr=378&Rtype=P&Company=Kama-Holdings-Ltd-$"
+},
+"KARTKIN.BO": {
+"checked": "2026-11-27",
+"code": "501151",
+"fy": {
+"2026-03-31": {
+"eps": 208.99,
+"pat": 5.1,
+"rev": 5.87
+}
+},
+"q": {
+"2026-06-30": {
+"eps": null,
+"pat": 0.06,
+"rev": null
+},
+"2026-09-30": {
+"eps": 3.75,
+"pat": 0.09,
+"rev": 0.01
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=501151&Company=Kartik-Investments-Trust-Ltd&qtr=131.00&RType="
 },
 "KAYCEEI.BO": {
 "checked": "2026-11-16",
@@ -5228,6 +5283,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517449&Company=Magna-Electro-Castings-Ltd-$&qtr=131.00&RType="
+},
+"MAHACOAL.NS": {
+"checked": "2026-11-27",
+"code": "545032",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "MAJESAUT.NS": {
 "checked": "2026-11-16",
@@ -7359,6 +7421,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539112&Company=SAB-Industries-Ltd&qtr=131.00&RType="
+},
+"SALSAIN.BO": {
+"checked": "2026-11-27",
+"code": "503635",
+"fy": {
+"2026-03-31": {
+"eps": 1.55,
+"pat": 1.08,
+"rev": 1.53
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 0.57,
+"pat": 0.4,
+"rev": 0.53
+},
+"2026-09-30": {
+"eps": 0.22,
+"pat": 0.15,
+"rev": 0.3
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=503635&Company=Shree-Salasar-Investments-Ltd&qtr=131.00&RType="
 },
 "SAMOR.BO": {
 "checked": "2026-11-16",

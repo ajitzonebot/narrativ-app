@@ -73,7 +73,7 @@ fun HomeScreen(st: AppState) {
     // feedback #213 (owner, 27 Nov 2026): the Stocks screen's quick-filter chips, same pattern and counts, each opening Stocks with
     // that filter: Verified only, High conviction Buy, then the decisions
     val quick = remember(pf) {
-        val live = pf.picks.filter { Filt().match(it) }
+        val live = pf.picks.filter { it.out == null }
         Triple(live.count { it.verified() }, live.count { Filt(cv = "High").match(it) },
             DECISION_ORDER.associateWith { d -> live.count { (it.dc ?: "Not rated") == d } })
     }

@@ -109,7 +109,11 @@ class DecodeTest {
 
     private companion object {
         /** narrativ/requeue.py: requested only on an owner-requested review; overdue / targets only on items with such entries. */
-        val SOMETIMES_ABSENT = setOf("QItem.requested", "QItem.overdue", "QItem.targets")
+        val SOMETIMES_ABSENT = setOf("QItem.requested", "QItem.overdue", "QItem.targets",
+            // run.py: events only on recheck items for a new filing (bad news, watch, news), none in some queues
+            "QItem.events",
+            // narrativ/runlog.detail: news only for a stock whose research read a warning filing (feedback #326)
+            "DoneDetail.news")
         /** Declared by a model but in no file by design, and shown by no screen from the file: IpoOpen.key_risk / missing / rating
          *  (IPO rules v1, not written since rules v2 of 2026-11-23); IpoOpen.upcoming (the app sets it on IPOs that are not open
          *  yet, HomeScreen / DiscoveryScreens); Chart.ohlc (narrativ/ writes no ohlc). */

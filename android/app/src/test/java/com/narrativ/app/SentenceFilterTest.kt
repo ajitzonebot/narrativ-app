@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** The filter sentence (owner, 28 Nov 2026); the Stocks tab opens on "Show me all stocks" (feedback #317). */
 class SentenceFilterTest {
@@ -16,7 +17,8 @@ class SentenceFilterTest {
 
     @Test fun defaultSentenceShowsAllStocks() {
         listOf(mps, talbro, noZone, suraksha, pending, P("H.NS", dc = "Hold"), P("S.NS", dc = "Sell"), P("N.NS")).forEach { assertTrue(it.s, DEFAULT_SENTENCE.match(it)) }
-        assertFalse(DEFAULT_SENTENCE.match(P("OUT.NS", dc = "Buy", out = Out(2, "Debt too high"))))  // removed stocks stay behind More filters
+        // feedback #331: all stocks means every stock in the file, the ones the rules removed too
+        assertTrue(DEFAULT_SENTENCE.match(P("OUT.NS", dc = "Sell", out = Out(2, "Debt too high"))))
         assertEquals("all stocks", decText(DEFAULT_SENTENCE))
         assertEquals("All stocks", sentenceSummary(DEFAULT_SENTENCE, names))
         assertEquals(listOf("dec"), visibleBlanks(sentenceBlanks(DEFAULT_SENTENCE, names), emptySet()).map { it.id })
@@ -75,5 +77,44 @@ class SentenceFilterTest {
         val f = READY_TO_BUY.copy(setup = "Breakout", industry = "Chemicals", industryExact = true, turnaround = true)
         val cleared = sentenceBlanks(f, names).fold(f) { g, b -> b.clear(g) }
         assertEquals(Filt(), cleared)
+    }
+
+    /** Feedback #331: "Show me all stocks" lists every stock in the file (removed ones last); other sentences hide removed
+     *  stocks unless "Show removed stocks" is on, as before. */
+    @Test fun allStocksMeansEveryStock() {
+        val live = P("LIVE.NS", c = "LIVE", dc = "Sell", pr = 10.0)
+        val gone = P("GONE.NS", c = "GONE", dc = "Sell", pr = 90.0, out = Out(3, "overvalued"))
+        val grey = P("GREY.NS", c = "GREY", dc = "Not rated", t = List(7) { 0 }, pr = 50.0)
+        val all = listOf(gone, live, grey)
+        assertEquals(listOf("GREY.NS", "LIVE.NS", "GONE.NS"), DEFAULT_SENTENCE.results(all) { false }.map { it.s })
+        assertEquals(listOf("GONE.NS"), Filt(q = "gone").results(all) { false }.map { it.s })  // a search in all stocks finds it too
+        assertEquals(listOf("LIVE.NS"), Filt(call = "Sells").results(all) { false }.map { it.s })
+        assertEquals(listOf("GONE.NS", "LIVE.NS"), Filt(call = "Sells", showRemoved = true).results(all) { false }.map { it.s })
+        assertEquals(emptyList<String>(), Filt(minTier = listOf(0, 3, 0, 0, 0, 0, 0)).results(listOf(gone, grey)) { false }.map { it.s })
+        assertTrue(DEFAULT_SENTENCE.copy(sort = "Market cap", includeGrey = true).allStocks())
+        assertFalse(Filt(call = "Holds").allStocks())
+        assertFalse(Filt(syms = listOf("A.NS")).allStocks())
+        assertEquals("Removed · Valuation failed: overvalued", removedRowLine(gone))
+    }
+
+    /** The real file (docs/data/picks.json): all stocks = every row, the same as Search's "All N results" and the export. */
+    @Test fun allStocksCountOnRealData() {
+        val docs = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "docs/data") }.first { it.exists() || it.path == "/docs/data" }
+        val f = File(docs, "picks.json").takeIf { it.exists() } ?: return
+        val pf = json.decodeFromString(PicksFile.serializer(), f.readText())
+        val researched: (P) -> Boolean = { it.vf in setOf("pass", "caution", "fail") }
+        val res = presetFilt(null, pf).results(pf.picks, researched)
+        assertEquals(pf.picks.size, res.size)
+        assertEquals(pf.picks.map { it.s }.toSet(), res.map { it.s }.toSet())
+        assertEquals(res.size, exportRows(res) { stockRowNote(it, DEFAULT_SENTENCE) }.size)
+        val firstRemoved = res.indexOfFirst { it.out != null }
+        if (firstRemoved >= 0) assertTrue(res.drop(firstRemoved).all { it.out != null })
+        // Search counts every stock whose code, name or industry has the text; Stocks opened from it lists the same ones
+        listOf("ltd", "bank", "a").forEach { q ->
+            assertEquals(searchHits(pf.picks, q).size, presetFilt("q:$q", pf).results(pf.picks, researched).size)
+            assertEquals(searchHits(pf.picks, q).size, DEFAULT_SENTENCE.copy(q = q).results(pf.picks, researched).size)
+        }
+        val removed = pf.picks.count { it.out != null }
+        println("All stocks (data of ${pf.date}): ${res.size} = ${pf.picks.size - removed} live + $removed removed")
     }
 }

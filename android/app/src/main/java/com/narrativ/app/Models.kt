@@ -369,9 +369,12 @@ import kotlinx.serialization.json.JsonPrimitive
 @Serializable data class DoneReview(val v: String? = null, val date: String? = null, val checks: Int = 0, val ok: Int = 0, val summary: String? = null)
 @Serializable data class DoneFlag(val v: String? = null, val note: String? = null)
 @Serializable data class DoneStory(val status: String? = null, val t: String? = null)
+/** A warning filing the research read (runlog.detail from news_reviews, feedback #326): v "real" or "false_alarm". */
+@Serializable data class DoneNews(val v: String? = null, val filed: String? = null, val why: String? = null, val quote: String? = null, val src: String? = null)
 @Serializable data class DoneDetail(val drivers: List<DoneDriver> = emptyList(), val review: DoneReview? = null,
                                     val flags: Map<String, DoneFlag> = emptyMap(), val story: DoneStory? = null,
-                                    val scan: Boolean = false, val pending: List<String> = emptyList())
+                                    val scan: Boolean = false, val pending: List<String> = emptyList(),
+                                    val news: List<DoneNews> = emptyList())
 @Serializable data class DoneRun(val task: String? = null, val start: String = "", val items: List<DoneItem> = emptyList())
 @Serializable data class DoneFile(val since: String? = null, val days: Int = 7, val runs: List<DoneRun> = emptyList())
 @Serializable data class ReplayStat(val n: Int = 0, val months: Int? = null, @SerialName("win_pct") val winPct: Int? = null,

@@ -103,9 +103,15 @@ fun crossNote(p: P, c: String): String? {
     return (if (p.ma == 1) "Golden cross " else "Death cross ") + when (g) { 0 -> "today"; 1 -> "1 trading day ago"; else -> "$g trading days ago" }
 }
 
+/** "Show me all stocks" (feedback #331, 30 Nov 2026: "this screen doesn't show full list of stocks"): the default sentence,
+ *  with or without search text, narrows nothing, so it lists every stock in the file, the ones the rules removed too (last),
+ *  and its count matches Search's "All N results" and the export. Any other sentence hides removed stocks unless "Show
+ *  removed stocks" is on, as before. */
+fun Filt.allStocks(): Boolean = copy(name = "", sort = "Score", q = "", showRemoved = false, includeGrey = false) == DEFAULT_SENTENCE
+
 /** [researched] tells whether Claude has research on a stock (AppState.researched); only the "Researched" filter uses it. */
 fun Filt.match(p: P, researched: (P) -> Boolean = { it.vf in setOf("pass", "caution", "fail") }): Boolean {
-    if (p.out != null && !showRemoved) return false
+    if (p.out != null && !showRemoved && !allStocks()) return false
     if (q.isNotBlank() && !"${p.c} ${p.n} ${p.i ?: ""}".contains(q.trim(), true)) return false
     if (research == "Verified" && !p.verified()) return false
     if (research == "Researched" && !researched(p)) return false
@@ -144,7 +150,11 @@ private fun Filt.sorted(l: List<P>): List<P> = when (sort) {
 }
 
 /** The Stocks list for this filter: the stocks it matches, in the order of its sort (what the screen shows and exports). */
-fun Filt.results(picks: List<P>, researched: (P) -> Boolean): List<P> = sorted(picks.filter { match(it, researched) })
+fun Filt.results(picks: List<P>, researched: (P) -> Boolean): List<P> =
+    sorted(picks.filter { match(it, researched) }).let { l -> if (allStocks()) l.sortedBy { it.out != null } else l }  // all stocks: removed ones last
+
+/** The second line of a removed stock's row, under its grey "Not rated" tag: "Removed · Valuation failed: overvalued ...". */
+fun removedRowLine(p: P): String? = removalReason(p)?.replace("Removed by the rules", "Removed")?.replaceFirst(": ", " · ")
 
 /** The note under a row while a cross or price filter is on: "Golden cross 3 trading days ago · In the entry zone"; null otherwise. */
 fun stockRowNote(p: P, f: Filt): String? =
@@ -210,7 +220,6 @@ fun ScreenerScreen(st: AppState, preset: String?) {
     var extra by remember(preset) { mutableStateOf(setOf<String>()) }
     var sheet by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    var limit by remember { mutableStateOf(60) }
     val researched: (P) -> Boolean = { st.researched(it) }
     val names: (Int) -> List<String> = { i -> (1..5).map { tierName(st, i, it) } }
     val res = remember(f, pf, st.research) { f.results(pf.picks, researched) }
@@ -218,8 +227,7 @@ fun ScreenerScreen(st: AppState, preset: String?) {
     val misses = remember(f, pf, st.research) { if (res.size >= 3) emptyList() else nearMisses(st, f, pf.picks, researched, names) }
     // a search finds nothing in this sentence: how many stocks it finds outside it
     val outside = remember(f, pf, st.research) { if (f.q.isBlank() || res.isNotEmpty()) 0 else pf.picks.count { Filt(q = f.q).match(it, researched) } }
-    val nLive = remember(pf) { pf.picks.count { it.out == null } }
-    val load: (Filt) -> Unit = { g -> f = g; extra = emptySet(); open = null; limit = 60 }
+    val load: (Filt) -> Unit = { g -> f = g; extra = emptySet(); open = null }
     // owner, 29 Nov 2026: the share icon exports this list (every matching stock, in this order) as CSV or PDF
     var exportOpen by remember { mutableStateOf(false) }
     val exported = remember(res, f) { exportRows(res) { stockRowNote(it, f) } }
@@ -234,9 +242,9 @@ fun ScreenerScreen(st: AppState, preset: String?) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(rr(14.dp)).background(C.hi.copy(alpha = 0.07f))
                 .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, tint = C.dim, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                BasicTextField(f.q, { f = f.copy(q = it); limit = 60 }, singleLine = true, textStyle = TextStyle(color = C.white, fontSize = 15.sp), cursorBrush = SolidColor(C.blue),
+                BasicTextField(f.q, { f = f.copy(q = it) }, singleLine = true, textStyle = TextStyle(color = C.white, fontSize = 15.sp), cursorBrush = SolidColor(C.blue),
                     modifier = Modifier.weight(1f),
-                    decorationBox = { inner -> if (f.q.isEmpty()) T("Search ${fmt(nLive.toDouble(), 0)} stocks", 15.sp, C.dim); inner() })
+                    decorationBox = { inner -> if (f.q.isEmpty()) T("Search ${fmt(pf.picks.size.toDouble(), 0)} stocks", 15.sp, C.dim); inner() })
                 if (f.q.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = C.dim, modifier = Modifier.clickable { f = f.copy(q = "") }.size(20.dp))
             }
         }
@@ -247,7 +255,7 @@ fun ScreenerScreen(st: AppState, preset: String?) {
         }
         item {
             SentenceBlock(st, f, open, extra, researched, savedAlready = saved.any { it.sameSentence(f) },
-                onFilt = { f = it; limit = 60 }, onOpen = { open = it }, onExtra = { extra = it }) { name ->
+                onFilt = { f = it }, onOpen = { open = it }, onExtra = { extra = it }) { name ->
                 val nf = f.copy(name = name, q = "")
                 store(saved + nf)
                 st.toast = "Saved as ${nf.name}"
@@ -281,15 +289,13 @@ fun ScreenerScreen(st: AppState, preset: String?) {
                 MoreLink("Search all stocks ($outside)", Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) { load(Filt(q = f.q, sort = f.sort)) }
             } else Empty(if (misses.isEmpty()) "No stock matches this sentence today. Tap a blank to change it." else "No stock matches this sentence today.")
         }
-        val shown = res.take(limit)
+        // feedback #331: every row, no "Show more" (the list is lazy, so 2,000+ rows cost no more than the ones on screen)
+        val shown = res
         itemsIndexed(shown, key = { _, p -> p.s }) { k, p ->
             val zoneNote = if (f.zone != "Any") zoneWhere(p) else null
             val cross = crossNote(p, f.cross)
             StockListRow(st, p, k, shown.lastIndex, stockRowNote(p, f),
                 if (cross == null && zoneNote != null) (if (zoneNote.startsWith("In ")) TierC.darkGreen else C.dim) else null)
-        }
-        if (res.size > limit) item {
-            MoreLink("Show more (${res.size - limit})", Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { limit += 60 }
         }
         if (misses.isNotEmpty()) {
             item {
@@ -302,7 +308,7 @@ fun ScreenerScreen(st: AppState, preset: String?) {
     }
     if (exportOpen && res.isNotEmpty()) StocksExportSheet(res.size, onCsv = { exportOpen = false; exporter.csv() },
         onPdf = { exportOpen = false; exporter.pdf() }, onDismiss = { exportOpen = false })
-    if (sheet) FilterSheet(st, f, saved, onDismiss = { sheet = false }, onApply = { f = it; limit = 60; sheet = false }) { nf ->
+    if (sheet) FilterSheet(st, f, saved, onDismiss = { sheet = false }, onApply = { f = it; sheet = false }) { nf ->
         store(saved + nf)
         st.toast = "Saved as ${nf.name}"
     }
@@ -341,9 +347,9 @@ fun StockRow(st: AppState, p: P, note: String? = null, noteColor: Color? = null)
                 T(p.c, 16.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, false))
                 StockTick(st, p)
                 Spacer(Modifier.width(6.dp))
-                if (p.out != null) TierChip("Removed: ${removedLevel(p.out)}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 11.sp) }
+                if (p.out != null) TierChip("Not rated", TierC.grey, 10.sp) else p.dc?.let { DecisionChip(it, 11.sp) }
             }
-            if (p.out != null) T(p.out.w ?: p.n, 12.sp, TierC.lightRed, maxLines = 1)
+            if (p.out != null) T(removedRowLine(p) ?: p.n, 12.sp, TierC.lightRed, maxLines = 1)
             else Text(androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = C.white)); append(setupName(p.su, p.tb == 1)); pop(); append(" · " + (p.i ?: p.n))
             }, fontSize = 13.sp, color = C.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -363,7 +369,8 @@ fun StockRow(st: AppState, p: P, note: String? = null, noteColor: Color? = null)
 @Composable
 fun androidx.compose.foundation.layout.RowScope.CallTags(p: P) {
     if (p.verified()) VerifiedSeal(17.dp)
-    if (p.out != null) TierChip("Removed: ${removedLevel(p.out)}", TierC.red, 10.sp) else p.dc?.let { DecisionChip(it, 10.sp) }
+    // a removed stock: the grey "Not rated" tag, as on its page and in Search (owner, 29 Nov 2026); the row's next line says why
+    if (p.out != null) TierChip("Not rated", TierC.grey, 10.sp) else p.dc?.let { DecisionChip(it, 10.sp) }
     if (p.out == null && p.dc in setOf("Buy", "Strong Buy")) p.cv?.let { cv ->
         // owner, 27 Nov 2026: when a long code leaves too little room, the word scrolls right to left instead of being cut
         Text(cv, fontSize = 10.5.sp, fontFamily = PaperFonts.label, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
@@ -384,7 +391,7 @@ fun PaperStockRow(st: AppState, p: P, note: String? = null, noteColor: Color? = 
                 Text(p.c, fontSize = 15.sp, fontFamily = PaperFonts.headline, fontWeight = FontWeight.Bold, color = C.white, maxLines = 1, softWrap = false)
                 CallTags(p)
             }
-            if (p.out != null) T(p.out.w ?: p.n, 12.sp, TierC.lightRed, maxLines = 1)
+            if (p.out != null) T(removedRowLine(p) ?: p.n, 12.sp, TierC.lightRed, maxLines = 1)
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 InkDots(p.t, 6.dp, 2.dp)
                 Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -491,7 +498,9 @@ fun FilterSheet(st: AppState, start: Filt, saved: List<Filt>, onDismiss: () -> U
         }
         Spacer(Modifier.height(8.dp))
         listOf(Triple("Include stocks not checked at a level", d.includeGrey) { v: Boolean -> d = d.copy(includeGrey = v) },
-            Triple("Show removed stocks", d.showRemoved) { v: Boolean -> d = d.copy(showRemoved = v) },
+            // all stocks always lists removed ones (feedback #331): the switch shows on and does nothing there
+            Triple("Show removed stocks" + if (d.allStocks()) " (always on for all stocks)" else "", d.showRemoved || d.allStocks()) { v: Boolean ->
+                if (!d.allStocks()) d = d.copy(showRemoved = v) },
             Triple("Turnarounds only", d.turnaround) { v: Boolean -> d = d.copy(turnaround = v) }).forEachIndexed { k, (label, on, set) ->
             Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(label, 14.sp, modifier = Modifier.weight(1f))

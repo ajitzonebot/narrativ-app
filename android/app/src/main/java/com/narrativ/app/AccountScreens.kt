@@ -887,7 +887,7 @@ fun QueueInfoSheet(onDismiss: () -> Unit) {
         listOf(Triple("Pass", TierC.darkGreen, "Numbers confirmed, no issue that changes the case."),
             Triple("Caution", C.amber, "The case holds, but an issue needs watching."),
             Triple("Fail", C.red, "A number is materially wrong or an issue breaks the case."),
-            Triple("Flags checked", C.white, "Red flags from filings looked at: dismissed or confirmed.")).forEach { (n, c, d) ->
+            Triple("Flags checked", C.white, "A warning in a filing looked at: no issue found, or a real problem.")).forEach { (n, c, d) ->
             Row(Modifier.padding(vertical = 3.dp)) { T(n, 12.sp, c, FontWeight.SemiBold, modifier = Modifier.width(96.dp)); T(d, 12.sp, C.muted, lineHeight = 16.sp) }
         }
         T("Times are estimates: full reviews at most $REVIEW_PER_RUN a run (04:05 09:05 14:05 18:05 23:05), rechecks and catalysts at most $CATALYST_PER_RUN a run (07:05 12:05 16:05).",
@@ -1044,19 +1044,8 @@ fun FeedbackScreen(st: AppState) {
 }
 
 
-/** Research queue > Completed: what each research run finished (docs/data/research_done.json, last 7 days, newest first). */
-/** The filter group of a completed item (feedback #115). */
-fun doneGroup(r: String?): String {
-    val x = r ?: ""
-    return when {
-        x == "pass" -> "Pass"; x == "caution" -> "Caution"; x == "fail" -> "Fail"
-        x.startsWith("review_flag") || "flag" in x -> "Flags checked"
-        x.startsWith("first_study") || x.startsWith("story") || x.startsWith("no_story") -> "First studies"
-        x.startsWith("enrich") || x.startsWith("fund_use") -> "Catalyst"
-        x.startsWith("recheck") || x.startsWith("skipped") || "no change" in x -> "Recheck"
-        else -> "Other"
-    }
-}
+/** Research queue > Completed: what each research run finished (docs/data/research_done.json, last 7 days, newest first).
+ *  The colour of a filter group (doneGroup, DoneWords.kt). */
 fun doneGroupColor(g: String): Color = when (g) {
     "Pass" -> TierC.darkGreen; "Caution" -> C.amber; "Fail" -> C.red; "Recheck" -> C.grey; "Catalyst" -> TierC.lime; "Flags checked" -> C.white; "First studies" -> C.teal; else -> C.dim
 }
@@ -1131,8 +1120,22 @@ private fun DoneDetailCard(d: DoneDetail) {
         if (d.flags.isNotEmpty()) {
             T("RED FLAGS", 10.sp, C.dim, FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
             d.flags.forEach { (k, f) ->
-                T("${FLAG_NAMES[k] ?: k}: ${if (f.v == "dismissed") "false alarm" else f.v ?: "–"}" + (f.note?.takeIf { n -> n.isNotBlank() }?.let { n -> " · $n" } ?: ""),
-                    12.sp, lineHeight = 16.sp)
+                T((FLAG_NAMES[k] ?: k).replaceFirstChar { c -> c.uppercase() } + ": " + flagVerdictWords(f.v) +
+                    (f.note?.takeIf { n -> n.isNotBlank() }?.let { n -> " · $n" } ?: ""), 12.sp, if (f.v == "confirmed") C.amber else C.white,
+                    lineHeight = 16.sp)
+            }
+        }
+        // feedback #326: which warning filing was read, whether it is a real problem, why, and the filing's own words
+        if (d.news.isNotEmpty()) {
+            T("WARNING FILINGS READ", 10.sp, C.dim, FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+            d.news.forEach { n ->
+                Column {
+                    T(newsVerdictWords(n.v) + (n.filed?.let { f -> " · filed ${skDay(f)}" } ?: ""), 12.sp, if (n.v == "real") C.amber else C.white,
+                        FontWeight.SemiBold, lineHeight = 16.sp)
+                    n.why?.let { w -> T(w, 12.sp, lineHeight = 16.sp) }
+                    n.quote?.let { q -> T("“$q”", 11.sp, C.dim, lineHeight = 15.sp) }
+                    n.src?.let { s -> T("Filing ›", 11.sp, C.blue, maxLines = 1, modifier = Modifier.clickable { runCatching { uri.openUri(s) } }) }
+                }
             }
         }
         d.story?.let { s ->
@@ -1142,7 +1145,7 @@ private fun DoneDetailCard(d: DoneDetail) {
         }
         if (!d.scan) T("Outlook scan not written yet", 12.sp, C.amber)
         // feedback #296: research holding only the outlook scan ({"scan": true}) opened an empty card; say what is on record
-        else if (d.drivers.isEmpty() && d.review == null && d.flags.isEmpty() && d.story == null && d.pending.isEmpty()) {
+        else if (d.drivers.isEmpty() && d.review == null && d.flags.isEmpty() && d.news.isEmpty() && d.story == null && d.pending.isEmpty()) {
             T("Outlook scan written", 12.sp, lineHeight = 16.sp)
             T("No dated driver with a verified due date on record yet", 12.sp, C.dim, lineHeight = 16.sp)
         }
@@ -1153,74 +1156,15 @@ private fun DoneDetailCard(d: DoneDetail) {
     }
 }
 
-/** Names of the red-flag checks (funnel.py A / G items), for the Completed rows. */
-private val FLAG_NAMES = mapOf("A1" to "negative equity", "A2" to "loan default", "A3" to "audit qualification", "A4" to "insolvency",
-    "A5" to "rating downgrade", "A6" to "suspension", "G1" to "regulator order", "G2" to "fraud probe", "G3" to "auditor resignation",
-    "G4" to "CEO and CFO exits", "G5" to "promoter stake cut", "G6" to "loans to the promoter group", "G7" to "fund use deviation")
-
 private data class DoneOutcome(val what: String, val result: String, val color: Color, val open: Boolean = false)
 
-/** A run-log result ("fail (A5 confirmed)", "review_flag (G1 dismissed, G2 confirmed)", "recheck+driver", "enrich none found")
- *  in plain words: what was done and what came out of it (owner, 27 Nov 2026: "recheck" read like a task still waiting). */
+/** A run-log result in plain words (DoneWords.kt) with its colour. */
 private fun doneOutcome(it: DoneItem): DoneOutcome {
-    it.industries?.let { return DoneOutcome("Industry notes updated", it, C.blue) }
-    val raw = (it.r ?: "").trim()
-    val word = raw.lowercase().split(' ', '(', '+', ':').firstOrNull().orEmpty()
-    val inner = raw.substringAfter("(", "").substringBeforeLast(")", "")
-    val rest = raw.drop(word.length).trim()
-    fun names(codes: String) = Regex("[AG]\\d").findAll(codes).map { m -> FLAG_NAMES[m.value] ?: m.value }.toList()
-    return when (word) {
-        "pass" -> DoneOutcome("Full review done", "Pass", TierC.darkGreen)
-        "caution" -> DoneOutcome("Full review done", "Caution", C.amber)
-        "fail" -> {
-            val conf = names(inner)
-            DoneOutcome("Full review done", "Fail" + if (conf.isNotEmpty()) ": ${conf.joinToString(", ")} confirmed" else "", C.red)
-        }
-        "review_flag", "dismissed", "confirmed" -> {
-            val parts = inner.split(";").map { p -> p.trim() }.filter { p -> p.isNotEmpty() }
-            val confirmed = mutableListOf<String>(); val dismissed = mutableListOf<String>(); val open = mutableListOf<String>()
-            parts.forEach { p ->
-                // "A2, G2 confirmed" / "G1 dismissed, G2 confirmed" / "G3 not reviewed: filing is a zip"
-                p.split(Regex(",\\s*(?=[AG]\\d)")).forEach { seg ->
-                    when {
-                        seg.contains("not reviewed") -> open += names(seg)
-                        seg.contains("dismissed") -> dismissed += names(seg)
-                        seg.contains("confirmed") -> confirmed += names(seg)
-                    }
-                }
-            }
-            if (confirmed.isEmpty() && dismissed.isEmpty() && open.isNotEmpty())
-                return DoneOutcome("Red flag still open", "filing could not be read", C.amber, open = true)
-            val out = listOfNotNull(confirmed.takeIf { c -> c.isNotEmpty() }?.let { c -> "${c.joinToString(", ")} confirmed" },
-                dismissed.takeIf { d -> d.isNotEmpty() }?.let { d -> "${d.joinToString(", ")}: false alarm" },
-                open.takeIf { o -> o.isNotEmpty() }?.let { o -> "${o.joinToString(", ")} still open" })
-            DoneOutcome(if (confirmed.size + dismissed.size + open.size > 1) "Red flags checked" else "Red flag checked",
-                out.joinToString("; ").ifEmpty { "checked" }, if (confirmed.isNotEmpty()) C.red else TierC.darkGreen)
-        }
-        "recheck" -> DoneOutcome("Research refreshed", when {
-            raw.contains("+driver") && it.dated != 0 -> "new dated driver found"
-            rest.isNotEmpty() -> rest.trimStart('+', ' ')
-            else -> ""
-        }, C.blue)
-        // feedback #219: say "found" only when the stock has a verified dated driver on record (it.dated, from the pipeline)
-        "enrich" -> when {
-            raw.contains("no_concall") || raw.contains("no concall") -> DoneOutcome("Looked for a dated driver", "no earnings call to read", C.dim)
-            raw.contains("none found") || it.dated == 0 -> DoneOutcome("Looked for a dated driver", "none with a confirmed date", C.dim)
-            raw.contains("already had") -> DoneOutcome("Dated driver", "already on record", C.blue)
-            else -> DoneOutcome("Dated driver found", it.dated?.let { n -> "$n on record" } ?: "", TierC.darkGreen)
-        }
-        // feedback #282: the runs' other result words in plain words (no "first_study" or "no_dated_driver" on screen)
-        "first_study", "story", "no_story" -> {
-            val none = word == "no_story" || raw.contains("no story") || raw.contains("no_story")
-            DoneOutcome(if (word == "first_study") "First study" else "Quick check",
-                if (none) "no story yet" else if (word == "story" || raw.contains("story")) "story found" else rest.replace('_', ' '),
-                if (none) C.dim else TierC.darkGreen)
-        }
-        "scan" -> DoneOutcome("Outlook scan written", rest.trimStart('+', ' ').replace('_', ' '), C.blue)
-        "no_dated_driver" -> DoneOutcome("Looked for a dated driver", "none with a confirmed date", C.dim)
-        "researched" -> DoneOutcome("Research done", rest.replace('_', ' '), C.blue)
-        else -> DoneOutcome(QUEUE_TASKS[word]?.first ?: "Research done", rest.replace('_', ' '), C.blue)
+    val w = doneWords(it)
+    val color = if (it.industries != null) C.blue else when (w.tone) {
+        DoneTone.Good -> TierC.darkGreen; DoneTone.Watch -> C.amber; DoneTone.Bad -> C.red; DoneTone.Info -> C.blue; DoneTone.Quiet -> C.dim
     }
+    return DoneOutcome(w.what, w.result, color, w.open)
 }
 
 fun LazyListScope.completedList(st: AppState, d: DoneFile?, filter: String = "All", onFilter: (String) -> Unit = {}) {
@@ -1230,7 +1174,7 @@ fun LazyListScope.completedList(st: AppState, d: DoneFile?, filter: String = "Al
     val cnt = all.groupingBy { doneGroup(it.r) }.eachCount()
     item {
         // owner, 27 Nov 2026: one filter button (was a row of result chips)
-        FilterMenu(listOf(Triple("All", "All", all.size)) + listOf("Pass", "Caution", "Fail", "Flags checked", "Recheck", "Catalyst", "Other")
+        FilterMenu(listOf(Triple("All", "All", all.size)) + listOf("Pass", "Caution", "Fail", "Flags checked", "Recheck", "Catalyst", "First studies", "Other")
             .mapNotNull { g -> cnt[g]?.let { n -> Triple(g, g, n) } }, filter, { g -> doneGroupColor(g) }, onFilter)
     }
     d.runs.map { r -> r.copy(items = r.items.filter { filter == "All" || doneGroup(it.r) == filter }) }.filter { it.items.isNotEmpty() }.forEach { r ->
