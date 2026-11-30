@@ -393,11 +393,18 @@ def notes(text: str) -> list[str]:
     return res
 
 
+# an earnings-call outcome letter names "financial results" and so carries the results rule; it holds no statements
+# (issue log 0e2a35f14c: GULFOILLUB "The Company has conducted its Earnings Conference Call today ... financial results")
+CALL_HELD = re.compile(r"(?:has|have|had) (?:conducted|held|hosted)\b.{0,40}?(?:con\.? ?call|concall|conference call|earnings call|"
+                       r"investor call|analyst call|analysts? meet)", re.I)
+
+
 def _results_doc(sym: str, ann_st: dict, today: date, days: int = 150) -> dict | None:
-    """Latest results filing (PDF) announced on NSE: source of the notes and the auditor's review report."""
+    """Latest results filing (PDF) announced on NSE: source of the notes and the auditor's review report. A letter that
+    reports a call held (CALL_HELD) is not one, even when its text names the results."""
     since = str(today - timedelta(days=days))
     rows = [r for r in (ann_st.get("rows") or {}).get(sym, []) if len(r) > 5 and r[5] == RESULTS_RULE and r[3] and r[0] >= since
-            and str(r[3]).lower().endswith(".pdf")]
+            and str(r[3]).lower().endswith(".pdf") and not CALL_HELD.search(f"{r[1] or ''} {r[2] or ''}")]
     if not rows:
         return None
     d, cat, txt, url, *_ = max(rows, key=lambda r: r[0])

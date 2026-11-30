@@ -548,8 +548,9 @@ export function lastSlot(slot, ms) {
  *  (b) a research slot passed by RUN_GRACE_MIN with no run of its task started since (run log or claims file, `starts`):
  *      "research run missed: <task> <slot> IST", only once the status was written after the grace; closed when the task
  *      has run since.
- *  (c) the newest run of a task (last 24 h) stopped with "no work" while the status written before its start counted work
- *      for that task: "research run idle with work waiting"; closed when no newest run is such a run.
+ *  (c) the newest run of a task (last 24 h) did no item and stopped with "no work" while the status written before its start
+ *      counted work for that task: "research run idle with work waiting"; closed when no newest run is such a run. A run that
+ *      did items and then found the feed empty is not idle (the review and catalyst runs share items).
  *  (d) status older than STATUS_STALE_MIN or missing: "queue status stale"; closed when it is current. Not while `dailyBusy`
  *      (a daily run is queued or running: publish runs skip meanwhile, and the daily run writes the status itself).
  * Pure: tested. */
@@ -603,7 +604,7 @@ export function queueWatch(status, nowMs, st = {}, open = new Set(), dailyBusy =
   const hist = (status.history || []).map((h) => ({ ...h, t: Date.parse(h.at) })).filter((h) => isFinite(h.t)).sort((x, y) => x.t - y.t);
   for (const task of Object.keys(RESEARCH_SLOTS)) {
     const r = lr[task], s = r ? Date.parse(r.start) : NaN;
-    if (!isFinite(s) || nowMs - s > 24 * 3600000 || !/no work/i.test(r.stopped || "")) continue;
+    if (!isFinite(s) || nowMs - s > 24 * 3600000 || !/no work/i.test(r.stopped || "") || Number(r.done) > 0) continue;
     const h = hist.filter((x) => x.t <= s).pop();
     if (h && s - h.t <= IDLE_SAMPLE_MIN * 60000 && Number(h[task]) > 0)
       idle.push(`- ${task} run of ${fmtIST(s)} stopped "${r.stopped}" while the feed counted ${h[task]} item(s) for ${task} runs (status of ${fmtIST(h.t)})`);

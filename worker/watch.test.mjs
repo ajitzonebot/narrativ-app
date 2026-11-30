@@ -137,6 +137,13 @@ test("queue watch (c): a run that stopped with no work while the feed had work",
   assert.match(p.open[0].body, /review run of 30 Nov 14:06 IST .* 4 item\(s\)/);
   s.history[1].review = 0;  // the feed had nothing then either: fine
   assert.deepEqual(queueWatch(s, T0, {}, new Set(["research run idle with work waiting"])).close.map((c) => c.title), ["research run idle with work waiting"]);
+
+  s.history[1].review = 4;  // the run did items, then the feed ran out (the other task took the rest): not idle
+  s.last_runs.review.done = 17;
+  assert.deepEqual(queueWatch(s, T0).open, []);
+  assert.deepEqual(queueWatch(s, T0, {}, new Set(["research run idle with work waiting"])).close.map((c) => c.title), ["research run idle with work waiting"]);
+  s.last_runs.review.done = 0;  // did nothing: idle again
+  assert.deepEqual(queueWatch(s, T0).open.map((o) => o.title), ["research run idle with work waiting"]);
 });
 
 test("queue watch (d): stale or missing status", () => {
