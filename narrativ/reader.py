@@ -32,6 +32,8 @@ Lanes (owner, 26 Nov 2026; narrativ/quota.py guards the free allowance per model
           the database add those that are not the same statement as a reader row (lx_extra), after the reader's rows.
 OpenRouter (owner, 30 Nov 2026; narrativ/openrouter.py): free models named "openrouter/<id>:free" can be tested with --test
 against Claude's items (key OPENROUTER_API_KEY); they are not a daily lane until a test shows which model reads well.
+Groq (owner, 30 Nov 2026; narrativ/groq.py): free-plan models named "groq/<id>" likewise (key GROQ_API_KEY), read in chunks
+because the free plan allows 8,000 tokens a minute.
 Key: GEMINI_API_KEY (GitHub secret). Free-tier limits (owner's project, 19 Nov 2026): gemini-3.8-flash 5/min, 20/day;
 gemini-3.5-flash-lite 15/min, 500/day; 250K tokens a minute each; daily limits reset at midnight Pacific (~13:30 IST).
 """
@@ -48,7 +50,7 @@ from pathlib import Path
 
 import requests
 
-from narrativ import openrouter, packs
+from narrativ import groq, openrouter, packs
 from narrativ.quota import USAGE, Quota, reader_cap, resolve, tokens
 from narrativ.verify import nums, quoted_in
 
@@ -192,6 +194,16 @@ def test(model: str, limit: int) -> None:
             sys.exit(1)
         ctx = have_or[model.removeprefix(openrouter.PREFIX)].get("context")
         pace = openrouter.PACE
+    elif groq.is_groq(model):  # a Groq free-plan model (narrativ/groq.py), read in chunks
+        key = groq.key() or ""
+        if not key:
+            print("[reader] no GROQ_API_KEY")
+            sys.exit(1)
+        have_g = groq.models(key)
+        if model.removeprefix(groq.PREFIX) not in have_g:
+            print(f"[reader] {model} not available to this key; models: {', '.join(have_g)}")
+            sys.exit(1)
+        pace = groq.PACE
     else:
         key = os.environ["GEMINI_API_KEY"]
         have = models(key)
@@ -234,6 +246,7 @@ def test(model: str, limit: int) -> None:
                 break
         t0 = time.time()
         rows, meta = (openrouter.read(key, model, PROMPT, text[:MAX_DOC_CHARS], SCHEMA, ctx) if openrouter.is_or(model)
+                      else groq.read(key, model, PROMPT, text[:MAX_DOC_CHARS], SCHEMA) if groq.is_groq(model)
                       else read(key, model, text))
         n_req += 1
         if meta.get("refused"):
