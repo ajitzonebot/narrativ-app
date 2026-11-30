@@ -1118,6 +1118,14 @@ def main(limit: int | None) -> None:
         FX.record({"date": str(today), "level_names": FN.LEVEL_NAMES, "picks": picks})
     except Exception as e:  # noqa: BLE001
         print(f"[factors] history not written: {e}")
+    if not limit:  # forward shadow test of the Top 10 order (narrativ/shadow.py; owner, 30 Nov 2026): research only, changes nothing published
+        try:
+            from narrativ import shadow as SH
+            msg = SH.step(picks, today, readiness, lambda s: FN.setup_tier(ev[s]["setup"], ev[s]["L"]["mom"].get("extended")),
+                          lambda s: px[s]["Close"] if s in px else None, bench_close)
+            print(f"[shadow] {msg}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[shadow] failed: {e}")
     (OUT / "queue.json").write_text(json.dumps({"date": str(today), "items": queue}, indent=1, ensure_ascii=False))
     try:  # false alarms by rule for the weekly rule review (narrativ/falsealarms.py)
         from narrativ import falsealarms as FA
