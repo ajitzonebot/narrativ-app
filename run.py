@@ -445,6 +445,23 @@ def main(limit: int | None) -> None:
 
     def ann_rows(s):
         return (bse_ann.get("rows") or {}).get(s, []) if s.endswith(".BO") else (ann_st.get("rows") or {}).get(s, [])
+    # talking to investors (narrativ/comms.py; owner, 30 Nov 2026): earnings calls, transcripts, presentations -> C10, C11, D10
+    from narrativ import comms as CM
+    try:
+        cm_st = CM._load() if limit else CM.refresh(today)
+    except Exception as e:  # noqa: BLE001
+        print(f"[comms] refresh failed: {e}")
+        cm_st = CM._load()
+    comm = {}
+    for s in syms:
+        try:
+            ld = s0i.loc[s, "listed"] if "listed" in s0i.columns else None
+            rows_, cov_ = CM.rows_for(s, cm_st, ann_st, bse_ann, today)
+            comm[s] = CM.signals(rows_, today, mx[s].get("last_quarter"), mx[s].get("filed"), ld if isinstance(ld, str) and ld else None,
+                                 cov_, MX.val(mx[s], "pat_yoy_pct"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[comms] {s}: {type(e).__name__}: {e}")
+    H.source("investor communication", **CM.summary(comm), scored=config.COMM_SIGNALS_SCORE)
     nsed = NSED.load(today) if not limit else {}  # delivery %, GSM/ASM, index lists (NSE daily files)
     H.mark("announcements and NSE daily files")
     H.source("announcements", companies=len((ann_st or {}).get("rows") or {}))
@@ -495,6 +512,7 @@ def main(limit: int | None) -> None:
         L["mom"] = FN.momentum(t, d, float(rs_all.get(s, 0.5)) if s in rs_all.index else 0.5, ind_rank.get(s), bulk.get(s), Mx, av, ext(s))
         inst = f.get("heldPercentInstitutions")
         L["disc"] = FN.discovery(None if inst is None else round(inst * 100, 1), f.get("numberOfAnalystOpinions"), d, bulk.get(s), ext(s))
+        FN.comm_apply(L, comm.get(s))  # C10 / C11 / D10: information only until config.COMM_SIGNALS_SCORE (RULES.md)
         # RULES.md T11-T15: price-moving signals are dated triggers on the Outlook tab, counted before its removal is decided
         # buybacks (T14) from the stock's own exchange: BSE announcements for a BSE-only stock
         sig = FN.signal_triggers(d, bench_close, Mx, av, ext(s), ann_rows(s), today, MX.val(Mx, "mcap_cr"))

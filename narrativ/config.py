@@ -59,3 +59,8 @@ SNAPSHOTS_KEEP = 400
 CHECKPOINT_TOP_N = 40                  # auto results/shareholding checkpoints for top N + researched
 CHECKPOINT_EXPIRE_DAYS = 21            # unresolved past due by this many days -> expired
 THESIS_STALE_DAYS = 90
+
+# Investor communication (owner, 30 Nov 2026; RULES.md "Talking to investors", narrativ/comms.py, funnel.comm_apply):
+# C10 regular earnings calls, C11 calls stopped (caution), D10 started talking. False: the three checks are shown on the
+# Management and Discovery levels for information only and change no score, tier or text. True: they score as RULES.md says.
+COMM_SIGNALS_SCORE = False

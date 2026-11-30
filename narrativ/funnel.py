@@ -12,6 +12,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from . import config
 from . import metrics as MX
 
 LEVELS = ["surv", "qual", "val", "mgmt", "mom", "disc", "out"]
@@ -89,7 +90,8 @@ FACT = {"A1": "equity", "B1": "interest cover", "B2": "net debt/EBITDA", "B3": "
         "Q6": "industry", "Q7": "cash backing", "L1": "returns", "G5": "promoter stake", "V1": "vs own history", "V2": "vs peers",
         "V3": "growth priced in", "P1": "stage", "P2": "relative strength", "P4": "52-week high", "F1": "OBV", "F2": "up/down volume",
         "E1": "revenue growth", "E2": "results reaction", "E3": "EPS estimates", "T1": "order book", "T4": "capital work in progress",
-        "T7": "acceleration", "T8": "guidance", "T9": "debt cut"}
+        "T7": "acceleration", "T8": "guidance", "T9": "debt cut", "C10": "earnings calls:", "C11": "earnings calls:",
+        "D10": "investor communication:"}
 
 
 def fact(i):
@@ -151,7 +153,7 @@ def _rubric_score(items):
 
 def _first(items, mark):
     for i in items:
-        if i["m"] == mark and i.get("v"):
+        if i["m"] == mark and i.get("v") and not _comm_off(i):
             return i
     return None
 
@@ -932,6 +934,78 @@ def discovery(inst, analysts, df, bulk, nse=None):
     return _level("disc", items, tier, _rubric_score(items), why, vol_ratio=None if vr is None else round(vr, 2))
 
 
+# ------------------------------------------------------------------ talking to investors (owner, 30 Nov 2026)
+# RULES.md "Talking to investors": C10 regular earnings calls and C11 calls stopped (caution) on Management, D10 started
+# talking on Discovery, from narrativ.comms.signals. config.COMM_SIGNALS_SCORE off: shown for information only (no score,
+# tier, coverage, statement or key-risk change). On: C10 +5 points (5 of 5) when met, nothing when not met; C11 10 points
+# lost (15 when the latest results showed profit down year on year) when the calls stopped; the management tier moves at
+# most one step and never to removal (tier 4) by these checks; D10 joins the Discovery rubric only when met (mark 2).
+COMM_IDS = ("C10", "C11", "D10")
+C10N, C11N, D10N = "Holds earnings calls regularly", "Earnings calls not stopped", "Started talking to investors (12 months)"
+COMM_REGULAR_PTS = 5
+COMM_STOP_PTS, COMM_STOP_DOWN_PTS = 10, 15
+COMM_SRC = "NSE / BSE announcements (subject line)"
+COMM_INFO = "information only, not scored yet"
+
+
+def _comm_off(i) -> bool:
+    """A talking-to-investors item while config.COMM_SIGNALS_SCORE is off: shown, never read by scores, tiers or texts."""
+    return i.get("id") in COMM_IDS and not config.COMM_SIGNALS_SCORE
+
+
+def comm_items(sig: dict, score: bool) -> tuple[list[dict], list[dict]]:
+    """narrativ.comms.signals -> ([C10, C11], [D10]) in the level item shape (id, n, m, v, note, u)."""
+    def one(id_, name, x, on, off, na=None):
+        x = x or {}
+        m = None if x.get("on") is None or (x.get("na") and na is None) else on if x["on"] else (na if x.get("na") else off)
+        note = "; ".join(t for t in (COMM_SRC, x.get("why"), None if score else COMM_INFO) if t)
+        d = it(id_, name, m, x.get("v"), note=note)
+        if x.get("u"):
+            d["u"] = x["u"]
+        return d
+    return ([one("C10", C10N, sig.get("regular"), 2, 1), one("C11", C11N, sig.get("stopped"), 0, 2)],
+            [one("D10", D10N, sig.get("started"), 2, 1)])
+
+
+def comm_apply(L: dict, sig: dict | None, score: bool | None = None) -> None:
+    """Adds C10 / C11 to L["mgmt"] and D10 to L["disc"] (in place); with score on, re-scores them as RULES.md says."""
+    if not sig:
+        return
+    score = config.COMM_SIGNALS_SCORE if score is None else score
+    mi, di = comm_items(sig, score)
+    mg, dc = L["mgmt"], L["disc"]
+    base = mg["t"]
+    mg["items"] = mg["items"] + mi
+    dc["items"] = dc["items"] + di
+    if not score:
+        return
+    c10, c11 = mi
+    if base in (1, 2, 3):  # scored and not removed: a removal, a red flag or too little data stays as it was
+        sc = [i for i in mg["items"] if i.get("pts") and i.get("m") is not None and i["id"] not in COMM_IDS]
+        got, avail = sum(i["pts"][0] for i in sc), sum(i["pts"][1] for i in sc)
+        if c10["m"] == 2:
+            c10["pts"] = [COMM_REGULAR_PTS, COMM_REGULAR_PTS]
+            got, avail = got + COMM_REGULAR_PTS, avail + COMM_REGULAR_PTS
+        if c11["m"] == 0:
+            w = COMM_STOP_DOWN_PTS if (sig.get("stopped") or {}).get("down") else COMM_STOP_PTS
+            c11["pts"] = [0, w]
+            avail += w
+        if avail:
+            s = got / avail * 100
+            t = 1 if s >= 80 else 2 if s >= 65 else 3 if s >= 45 else 4
+            t = max(base - 1, min(t, base + 1, 3))
+            mg["s"] = round(s)
+            if t != base:
+                cause = c11 if t > base else c10
+                mg.update(t=t, name=TIERS["mgmt"][t - 1], why=f"{cause['n']}: {cause['v']}")
+    mg["cov"] = [sum(1 for i in mg["items"] if i.get("m") is not None), len(mg["items"])]
+    d10 = di[0]
+    ds = _rubric_score([i for i in dc["items"] if i["id"] != "D10" or i.get("m") == 2])
+    if dc["t"] and d10["m"] == 2 and ds is not None:
+        dc["s"] = round(ds)
+    dc["cov"] = [sum(1 for i in dc["items"] if i.get("m") is not None), len(dc["items"])]
+
+
 # ------------------------------------------------------------------ L7 Future outlook (needs research)
 def outlook(Mx, wind, rot_q, research, scan_raw, flags_text, l1, l2, l4, nse=None, signals=None):
     """`signals`: price-moving signals T11-T15 (`signal_triggers`), counted as live triggers before the tier, score and the
@@ -1017,7 +1091,7 @@ def outlook(Mx, wind, rot_q, research, scan_raw, flags_text, l1, l2, l4, nse=Non
     risks = []
     for lv in (l1, l2, l4):
         for i in lv["items"]:
-            if i["m"] == 0 and i.get("v"):
+            if i["m"] == 0 and i.get("v") and not _comm_off(i):
                 risks.append({"text": f"{i['n']}: {i['v']}", "src": "Computed from filings" if lv is not l4 else "NSE shareholding filings", "k": i.get("k")})
     rd = v(Mx, "receivable_days")
     if rd is not None and rd > 120:
@@ -1320,7 +1394,7 @@ def not_rated_reason(L: dict, vd: str | None, th: dict | None, qpos: int | None 
         for k in grey:
             for i in L[k]["items"]:
                 note = str(i.get("note") or "")
-                if i["m"] is None and note != PENDING and "research" not in note:
+                if i["m"] is None and note != PENDING and "research" not in note and i["id"] not in COMM_IDS:
                     f = FACT.get(i["id"], i["n"].lower())
                     if f not in gaps:
                         gaps.append(f)
