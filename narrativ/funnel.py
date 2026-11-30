@@ -1285,7 +1285,7 @@ LIVE_SETUPS = ("Breakout", "Pullback", "Base")
 
 
 def setup_tier(su: dict | None, extended) -> int:
-    """Entry-setup tier of the readiness ranking (RULES.md Ranking step 2), shared by run.py `readiness` and the history
+    """Entry-setup tier, ranking step 2 until 30 Nov 2026 (now only with config.RANK_SETUP_TIER), shared by run.py `readiness` and the history
     replay (narrativ/replay.py) so both rank alike: 0 live setup (breakout, pullback, base); 2 price extended, or no setup
     because the trend is broken ("No entry") or the price is extended; 1 everything else (wait)."""
     su = su or {}

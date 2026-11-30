@@ -64,3 +64,8 @@ THESIS_STALE_DAYS = 90
 # C10 regular earnings calls, C11 calls stopped (caution), D10 started talking. False: the three checks are shown on the
 # Management and Discovery levels for information only and change no score, tier or text. True: they score as RULES.md says.
 COMM_SIGNALS_SCORE = False
+
+# Readiness ranking (owner, 30 Nov 2026; RULES.md Ranking): the entry-setup tier no longer orders the review queue and the
+# Top 10. Top 10 order test (BENCHMARK.md, 30 Nov 2026): the readiness blend without the setup tier beat the order with it in
+# both periods (+124.9% vs +56.4%, Dec 2022-Feb 2025; +68.3% vs +39.7%, Feb 2025-Nov 2026). True: the order before 30 Nov 2026.
+RANK_SETUP_TIER = False

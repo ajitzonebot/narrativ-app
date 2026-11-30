@@ -285,7 +285,7 @@ VARIANTS = {  # name -> (gates and checks that must pass, ranking weights)
     "rank: valuation only": (CUR, {"vs": 1.0}),
     "rank: near 52-week high only": (CUR, {"near": 1.0}),
     "rank: overall priority": (CUR, {"pr": 1.0}),
-    "rank: no entry-setup tier": (CUR, {**BASE_W, "_nosetup": 1}),
+    "rank: entry-setup tier first (live until 30 Nov 2026)": (CUR, {**BASE_W, "_setup": 1}),
     "rank: setup tier as before 25 Nov 2026": (CUR, {**BASE_W, "_oldsetup": 1}),
 }
 # upside checks U1-U5 (narrativ/upside.py), tested before they become rules: as a required gate, and as a ranking boost
@@ -322,8 +322,10 @@ def _blend(r: dict, w: dict) -> float:
 
 
 def _rank_key(r: dict, w: dict) -> tuple:
-    """Readiness order (RULES.md Ranking): setup tier first, then the blend, highest first."""
-    tier = 0 if w.get("_nosetup") else r.get("setup_old", r["setup"]) if w.get("_oldsetup") else r["setup"]
+    """Readiness order (RULES.md Ranking): the blend, highest first; the setup tier first only with config.RANK_SETUP_TIER
+    (the live order before 30 Nov 2026) or a variant's "_setup" / "_oldsetup"."""
+    use = (w.get("_setup") or config.RANK_SETUP_TIER) and not w.get("_nosetup")
+    tier = r.get("setup_old", r["setup"]) if w.get("_oldsetup") else r["setup"] if use else 0
     if w.get("_cbfirst") and r.get("cb"):
         tier = -1  # confirmed breakouts ahead of every setup tier
     return (tier, -_blend(r, w))

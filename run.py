@@ -704,14 +704,14 @@ def main(limit: int | None) -> None:
 
     # ---------- Readiness ranking (review order and Top 10 order) ----------
     # 1 industry rotation: Leading/Improving > neutral/unknown > Weakening > Lagging
-    # 2 entry setup: live (breakout, pullback, base) > wait > extended / trend broken
+    # 2 entry setup: not used since 30 Nov 2026 (config.RANK_SETUP_TIER; Top 10 order test, BENCHMARK.md); shown on the stock only
     # 3 blend: 45% momentum (relative-strength percentile) + 15% nearness to the 52-week high (T13) + 40% valuation score;
     #   -15 institutions sold 3+ quarters (R5), +5 mutual funds entering (T15), +5 multibagger potential (MB)  [RULES.md Ranking]
     # 4 overall score
     def readiness(s):
         q = (rot_ind.get(ind_of.get(s)) or {}).get("q")
         ti = 0 if q in ("Leading", "Improving") else 2 if q == "Weakening" else 3 if q == "Lagging" else 1
-        ts = FN.setup_tier(ev[s]["setup"], ev[s]["L"]["mom"].get("extended"))  # shared with the replay (narrativ/replay.py)
+        ts = FN.setup_tier(ev[s]["setup"], ev[s]["L"]["mom"].get("extended")) if config.RANK_SETUP_TIER else 0  # as the replay
         rs = float(rs_all.get(s, 0.5)) * 100 if s in rs_all.index else 50.0
         vs = ev[s]["L"]["val"].get("s")
         t_ = tech.get(s) or {}

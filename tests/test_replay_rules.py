@@ -40,7 +40,7 @@ def test_setup_tier_matches_the_live_readiness():
     assert FN.setup_tier({"type": "No setup", "note": "Wait: not at a breakout, pullback or base level"}, False) == 1
     assert FN.setup_tier(None, False) == 1
     rows = _rows(A={"setup": 2, "setup_old": 1, "rs": 90}, B={"setup": 1, "setup_old": 1})
-    assert R._pick(rows, R.CUR, R.BASE_W) == ["B", "A"]  # a broken-trend "No setup" ranks last, as live
+    assert R._pick(rows, R.CUR, {**R.BASE_W, "_setup": 1}) == ["B", "A"]  # with the setup tier (before 30 Nov 2026) a broken-trend "No setup" ranks last
     assert R._pick(rows, R.CUR, {**R.BASE_W, "_oldsetup": 1}) == ["A", "B"]  # the replay before 25 Nov 2026
 
 
@@ -55,3 +55,16 @@ def test_scores_table_has_every_scored_stock_with_readiness_rank():
     assert t["A"]["blend"] == round(R._blend(rows["A"], R.BASE_W), 2) and t["A"]["blend"] > t["B"]["blend"]
     assert t["C"]["pr"] == 61.5 and t["C"]["sec"] == "C"
     assert R._ranked(rows, R.CUR, R.BASE_W) == ["A", "B"]
+
+
+def test_rank_ignores_setup_tier_unless_asked(monkeypatch):
+    """Owner, 30 Nov 2026: the entry-setup tier no longer orders the Top 10 (config.RANK_SETUP_TIER False)."""
+    from narrativ import config
+    from narrativ import replay as RP
+    rows = {"A": {"setup": 0, "rs": 40, "near": 40, "vs": 40, "mb": False, "ok": True},
+            "B": {"setup": 2, "rs": 90, "near": 90, "vs": 90, "mb": False, "ok": True}}
+    monkeypatch.setattr(config, "RANK_SETUP_TIER", False)
+    assert RP._ranked(rows, ["ok"], RP.BASE_W) == ["B", "A"]
+    assert RP._ranked(rows, ["ok"], {**RP.BASE_W, "_setup": 1}) == ["A", "B"]
+    monkeypatch.setattr(config, "RANK_SETUP_TIER", True)
+    assert RP._ranked(rows, ["ok"], RP.BASE_W) == ["A", "B"]
