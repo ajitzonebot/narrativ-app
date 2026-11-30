@@ -703,7 +703,7 @@ def main(limit: int | None) -> None:
     print(f"[run] U1 profit speeding up: {sum(1 for v in u1_of.values() if v[0])} stocks")
 
     # ---------- Readiness ranking (review order and Top 10 order) ----------
-    # 1 industry rotation: Leading/Improving > neutral/unknown > Weakening > Lagging
+    # 1 industry rotation: not used since 30 Nov 2026 (config.RANK_ROTATION_TIER; industry rotation test, BENCHMARK.md)
     # 2 entry setup: not used since 30 Nov 2026 (config.RANK_SETUP_TIER; Top 10 order test, BENCHMARK.md); shown on the stock only
     # 3 blend: 45% momentum (relative-strength percentile) + 15% nearness to the 52-week high (T13) + 40% valuation score;
     #   -15 institutions sold 3+ quarters (R5), +5 mutual funds entering (T15), +5 multibagger potential (MB)  [RULES.md Ranking]
@@ -711,6 +711,7 @@ def main(limit: int | None) -> None:
     def readiness(s):
         q = (rot_ind.get(ind_of.get(s)) or {}).get("q")
         ti = 0 if q in ("Leading", "Improving") else 2 if q == "Weakening" else 3 if q == "Lagging" else 1
+        ti = ti if config.RANK_ROTATION_TIER else 0  # step 1 off since 30 Nov 2026 (industry rotation test, BENCHMARK.md)
         ts = FN.setup_tier(ev[s]["setup"], ev[s]["L"]["mom"].get("extended")) if config.RANK_SETUP_TIER else 0  # as the replay
         rs = float(rs_all.get(s, 0.5)) * 100 if s in rs_all.index else 50.0
         vs = ev[s]["L"]["val"].get("s")

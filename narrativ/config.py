@@ -69,3 +69,7 @@ COMM_SIGNALS_SCORE = False
 # Top 10. Top 10 order test (BENCHMARK.md, 30 Nov 2026): the readiness blend without the setup tier beat the order with it in
 # both periods (+124.9% vs +56.4%, Dec 2022-Feb 2025; +68.3% vs +39.7%, Feb 2025-Nov 2026). True: the order before 30 Nov 2026.
 RANK_SETUP_TIER = False
+# Industry rotation tier, ranking step 1 (owner, 30 Nov 2026: "okay drop it"). Industry rotation test (BENCHMARK.md, 30 Nov
+# 2026): rotation first, then the blend, +142.9% vs +124.9% for the blend alone in Dec 2022-Feb 2025, +28.2% vs +68.3% in Feb
+# 2025-Nov 2026 (below holding every candidate, +33.4%); no difference significant. True: the order before 30 Nov 2026.
+RANK_ROTATION_TIER = False
