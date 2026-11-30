@@ -101,8 +101,12 @@ jobs:
       # (RULES.md R8) and new Buy candidates to the top, with a light pack; the daily run still builds the whole queue.
       # --refill (owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back"): below
       # config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST (150 each) servable items, backlog.json is topped up from the research
-      # on disk (narrativ/refill.py, no exchange calls); a task still below costs one NSE announcements call (queue_status
-      # `filings`), which the Worker reads to decide on one extra daily run a day. The Worker starts this job for a short queue.
+      # on disk (narrativ/refill.py, no exchange calls); still below, the queue-only rebuild (narrativ/queuebuild.py, owner
+      # 30 Nov 2026: "yes we can do 1 2 3") rebuilds queue.json / backlog.json with the daily run's queue rules on its stored
+      # state (data/queue_state.json.gz, no download; once per daily build and research state), then the light refill again;
+      # a task still below costs one NSE announcements call (queue_status `filings`), which the Worker reads to decide on one
+      # extra daily run a day (the last resort). The Worker starts this job for a short queue. Output `packs`: items the feed
+      # serves have no pack from the research packs job yet (data/packs_trigger.json): packs.yml is started below.
       - name: Re-sort the research queue
         id: rq
         if: steps.d.outputs.busy != 'true'
@@ -124,7 +128,21 @@ jobs:
           echo "${{ steps.n.outputs.head }}" > data/republish_base.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: research published $(TZ=Asia/Kolkata date '+%F %H:%M') IST" -- docs/data data/research_log.json data/republish_base.txt data/factor_history data/netlog/republish.jsonl
+          bash scripts/publish.sh -m "data: research published $(TZ=Asia/Kolkata date '+%F %H:%M') IST" -- docs/data data/research_log.json data/republish_base.txt data/factor_history data/netlog/republish.jsonl data/packs_trigger.json
+      # research packs for items the refill, the re-sort or the queue-only rebuild added (narrativ/packs.py run_job): one
+      # packs.yml run, unless one is already queued or running (it reads the queue when it starts)
+      - name: Research packs for new items
+        if: steps.d.outputs.busy != 'true' && steps.rq.outputs.packs == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          w=0
+          for st in queued in_progress pending waiting requested; do
+            c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/packs.yml/runs" -f status=$st --jq .total_count 2>/dev/null || echo 0)
+            w=$((w + ${c:-0}))
+          done
+          if [ "$w" != "0" ]; then echo "a packs run is already queued or running: it builds them"; exit 0; fi
+          gh workflow run packs.yml --ref main -R "$GITHUB_REPOSITORY" && echo "packs run started"
       # one code path for every stock (owner, 28 Nov 2026: "every information ties back to the stock"): when Claude's research
       # changed, the full daily pipeline rebuilds every stock from it (decision, Outlook, gates, conviction, ledger, queue,
       # consistency check) instead of this job patching a few fields; a run already waiting covers it

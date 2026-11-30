@@ -12,7 +12,7 @@ from pathlib import Path
 
 import requests
 
-from . import netlog
+from . import netlog, sameday
 
 DIR = Path("data/source_cache/bhav")
 ARCH = "https://nsearchives.nseindia.com"
@@ -28,20 +28,28 @@ def _f(x):
 
 
 def _get(name: str, url: str, sess=None) -> str | None:
-    """Cached text of one daily file; '' when not published (404 / HTML page)."""
+    """Cached text of one daily file; '' when not published (404 / HTML page). A "not published" answer of the last 3 days
+    is remembered for the day or a short window (narrativ/sameday.py missing(): a weekend or holiday for the rest of the
+    IST day, today's file or a past trading day's for sameday.MISSING_MINUTES), so a rerun does not ask again."""
     DIR.mkdir(parents=True, exist_ok=True)
     p = DIR / name
-    netlog.cache(url, reused=int(p.exists()), fetched=int(not p.exists()))  # one file per day (narrativ/netlog.py)
     if p.exists():
+        netlog.cache(url, reused=1)  # one file per day (narrativ/netlog.py)
         return p.read_text()
+    m = re.search(r"(\d{8})", name)
+    try:
+        d = datetime.strptime(m.group(1), "%Y%m%d").date() if m else None
+    except ValueError:
+        d = None
+    if d and sameday.missing(url, d):
+        return ""
+    netlog.cache(url, fetched=1)
     r = (sess or requests).get(url, headers=None if sess else BSE_H, timeout=60)
     if r.status_code == 404 or r.text.lstrip().startswith("<"):
-        try:  # no file for a day 3+ days back: remember it, so weekends and holidays are asked once
-            d = datetime.strptime(re.search(r"(\d{8})", name).group(1), "%Y%m%d").date()
-            if (date.today() - d).days >= 3:
-                p.write_text("")
-        except Exception:  # noqa: BLE001
-            pass
+        if d and (date.today() - d).days >= 3:  # no file for a day 3+ days back: remember it, so weekends and holidays are asked once
+            p.write_text("")
+        elif d:
+            sameday.mark_missing(url, d)
         return ""
     r.raise_for_status()
     p.write_text(r.text)

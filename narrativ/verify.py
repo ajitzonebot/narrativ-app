@@ -18,7 +18,7 @@ from pathlib import Path
 
 import requests
 
-from . import netlog
+from . import netlog, sameday
 
 CACHE = Path("data/source_cache")
 UA = {"User-Agent": "Mozilla/5.0 (research verifier)"}
@@ -243,6 +243,10 @@ def _fetch_text(url: str) -> str | None:
         return cached
     if url in DEAD:
         return cached
+    # failed in this job earlier today, less than sameday.FAILED_MINUTES ago (narrativ/sameday.py): not asked again
+    if sameday.failed(url):
+        DEAD.add(url)
+        return cached
     netlog.cache(url, fetched=1)
     try:
         r = _get(url)
@@ -252,6 +256,7 @@ def _fetch_text(url: str) -> str | None:
     except Exception as e:  # noqa: BLE001
         print(f"[verify] fetch failed {url}: {e}")
         DEAD.add(url)
+        sameday.mark_failed(url)
         return cached
     text = _doc_text(r.content, url, r.text if r.content[:4] != b"%PDF" and r.content[:2] != b"PK" else "")
     if text is None:

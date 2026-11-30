@@ -56,6 +56,12 @@
    "by": "GitHub"
   },
   {
+   "time": "after 17:10",
+   "days": "Daily run days; when the queue refill adds items",
+   "name": "Research packs: documents and checks for Narrativ.ai's next stocks, rebuilt only when their inputs changed",
+   "by": "GitHub"
+  },
+  {
    "time": "20:45",
    "days": "Daily",
    "name": "Results filings catch-up",

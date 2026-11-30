@@ -50,36 +50,64 @@ def _num(s):
 
 
 def results_calendar(today: date, back: int = 10, ahead: int = 45) -> dict:
-    """Yahoo-style symbol -> {date, purpose, source}. NSE event calendar (direct), BSE via BseIndiaApi."""
+    """Yahoo-style symbol -> {date, purpose, source}. NSE event calendar (direct), BSE via BseIndiaApi.
+    Each calendar read in full is kept for a rerun within sameday.LIST_MINUTES for the same window (narrativ/sameday.py)."""
+    from . import sameday
     out = {}
-    try:  # NSE event calendar, read directly (no wrapper library)
-        from .filings import NSESession
-        rows = NSESession().get("https://www.nseindia.com/api/event-calendar",
-                                params={"index": "equities", "from_date": _f(today - timedelta(days=back)), "to_date": _f(today + timedelta(days=ahead))})
-        for r in rows if isinstance(rows, list) else []:
-            if "result" not in str(r.get("purpose", "")).lower():
-                continue
-            d = _pdate(str(r.get("date", "")))
-            if d:
-                out[f"{r['symbol']}.NS"] = {"date": str(d), "purpose": r.get("purpose"), "source": "NSE event calendar"}
-    except Exception as e:  # noqa: BLE001
-        print(f"[exchange] nse calendar failed: {e}")
-    try:
-        from bse import BSE
-        DL.mkdir(parents=True, exist_ok=True)
-        with BSE(download_folder=DL) as b:
-            for r in _records(b.resultCalendar(from_date=datetime.combine(today - timedelta(days=back), datetime.min.time()),
-                                               to_date=datetime.combine(today + timedelta(days=ahead), datetime.min.time()))):
-                d = _pdate(str(r.get("meeting_date", "")))
-                if d and r.get("short_name"):
-                    out.setdefault(f"{r['short_name'].strip()}.BO", {"date": str(d), "purpose": "Financial Results",
-                                                                      "source": "BSE result calendar", "scrip": str(r.get("scrip_Code"))})
-    except Exception as e:  # noqa: BLE001
-        print(f"[exchange] bse calendar failed: {e}")
+    key = f"{today - timedelta(days=back)}..{today + timedelta(days=ahead)}"
+    nse = sameday.cached("nse_results_calendar", json.loads, key=key)
+    if nse is None:
+        try:  # NSE event calendar, read directly (no wrapper library)
+            from .filings import NSESession
+            rows = NSESession().get("https://www.nseindia.com/api/event-calendar",
+                                    params={"index": "equities", "from_date": _f(today - timedelta(days=back)), "to_date": _f(today + timedelta(days=ahead))})
+            nse = {}
+            for r in rows if isinstance(rows, list) else []:
+                if "result" not in str(r.get("purpose", "")).lower():
+                    continue
+                d = _pdate(str(r.get("date", "")))
+                if d:
+                    nse[f"{r['symbol']}.NS"] = {"date": str(d), "purpose": r.get("purpose"), "source": "NSE event calendar"}
+            if isinstance(rows, list) and rows:  # an empty answer is not kept: a rerun asks again
+                sameday.done("nse_results_calendar", key=key, data=json.dumps(nse))
+        except Exception as e:  # noqa: BLE001
+            print(f"[exchange] nse calendar failed: {e}")
+    out.update(nse or {})
+    bse = sameday.cached("bse_results_calendar", json.loads, key=key)
+    if bse is None:
+        bse = []
+        try:
+            from bse import BSE
+            DL.mkdir(parents=True, exist_ok=True)
+            with BSE(download_folder=DL) as b:
+                for r in _records(b.resultCalendar(from_date=datetime.combine(today - timedelta(days=back), datetime.min.time()),
+                                                   to_date=datetime.combine(today + timedelta(days=ahead), datetime.min.time()))):
+                    d = _pdate(str(r.get("meeting_date", "")))
+                    if d and r.get("short_name"):
+                        bse.append([f"{r['short_name'].strip()}.BO", {"date": str(d), "purpose": "Financial Results",
+                                                                     "source": "BSE result calendar", "scrip": str(r.get("scrip_Code"))}])
+            if bse:  # an empty answer is not kept: a rerun asks again
+                sameday.done("bse_results_calendar", key=key, data=json.dumps(bse))
+        except Exception as e:  # noqa: BLE001
+            print(f"[exchange] bse calendar failed: {e}")
+    for k, v in bse:
+        out.setdefault(k, v)
     return out
 
 
 BULK = Path("data/source_cache/bulk_deals.json")
+
+
+def _bulk_text(b: bytes) -> str | None:
+    t = b.decode()
+    return t if t.lstrip().startswith("Date") else None
+
+
+def _bulk_date(text: str) -> str | None:
+    """The newest deal date in NSE's bulk.csv (the trading day it covers), None for a file with no deals."""
+    ds = [d for x in csv.DictReader(io.StringIO(text))
+          if (d := _pdate(next((str(v or "").strip() for k, v in x.items() if k and k.strip() == "Date"), "")))]
+    return str(max(ds)) if ds else None
 
 
 def bulk_deals(days: int = 31) -> dict:
@@ -98,10 +126,18 @@ def bulk_deals(days: int = 31) -> dict:
         except Exception as e:  # noqa: BLE001
             print(f"[exchange] bulk deals seed skipped: {e}")
     try:
-        from .filings import NSESession
-        r = NSESession().s.get("https://nsearchives.nseindia.com/content/equities/bulk.csv", timeout=60)
-        if r.ok and r.text.lstrip().startswith("Date"):
-            for x in csv.DictReader(io.StringIO(r.text)):
+        # same-day reuse (narrativ/sameday.py, rule "day"): the copy read earlier today when its newest row is the latest
+        # trading date; merged again below (the merge skips deals already stored, so the store comes out the same)
+        from . import sameday
+        text = sameday.cached("nse_bulk", _bulk_text, expect=sameday.trading_date(sameday.ist_day()))
+        if text is None:
+            from .filings import NSESession
+            r = NSESession().s.get("https://nsearchives.nseindia.com/content/equities/bulk.csv", timeout=60)
+            text = r.text if r.ok and r.text.lstrip().startswith("Date") else None
+            if text is not None:
+                sameday.done("nse_bulk", covers=_bulk_date(text), data=text, resp=r)
+        if text is not None:
+            for x in csv.DictReader(io.StringIO(text)):
                 x = {k.strip(): (v or "").strip() for k, v in x.items() if k}  # noqa: PLW2901 strip keys and values
                 d = _pdate(x.get("Date", ""))
                 if not d or not x.get("Symbol"):

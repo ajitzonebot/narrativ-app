@@ -12,3 +12,15 @@ def _no_stage_env(monkeypatch):
     A test that needs one sets it itself."""
     monkeypatch.delenv("APP_REF", raising=False)
     monkeypatch.delenv("DATA_STAGE", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _sameday_isolated(monkeypatch, tmp_path):
+    """Same-day reuse (narrativ/sameday.py) keeps stamps under data/source_cache/fresh and warm-up cookies in memory: each
+    test starts with none, so no test reuses a copy from a real run or another test."""
+    from narrativ import filings, sameday
+    monkeypatch.setattr(sameday, "DIR", tmp_path / "sameday_fresh")
+    monkeypatch.delenv("NARRATIV_FRESH", raising=False)
+    filings._warm_jar.clear()
+    yield
+    filings._warm_jar.clear()

@@ -58,9 +58,16 @@ def _form(html: str) -> dict:
 
 
 def refresh(today: date, max_minutes: float = 3) -> dict:
+    """Latest day + this year's months (+ years not loaded yet). Same-day reuse (narrativ/sameday.py, rule "window"): a
+    complete read earlier today, less than sameday.DAILY_MINUTES ago, is used as stored."""
     import requests
+
+    from . import sameday
     st = json.loads(OUT.read_text()) if OUT.exists() else {"monthly": {}, "daily": {}, "years_loaded": []}
-    s, t0 = requests.Session(), time.time()
+    if sameday.recent("nsdl_fpi", key=today, file=OUT) and st.get("monthly"):
+        print(f"[nsdl] read earlier today (reused): {len(st['monthly'])} months, {len(st['daily'])} days")
+        return st
+    s, t0, whole = requests.Session(), time.time(), False
     s.headers.update(UA)
     try:
         d, net = parse_latest(s.get(BASE + "Latest.aspx", timeout=60).text)
@@ -69,9 +76,11 @@ def refresh(today: date, max_minutes: float = 3) -> dict:
         page = s.get(BASE + "Yearwise.aspx?RptType=6", timeout=60).text
         y, mo = parse_monthly(page)
         st["monthly"].update(mo)
+        whole = bool(d and net is not None and mo)
         want = [yr for yr in range(FIRST_YEAR, today.year) if yr not in st["years_loaded"] or yr == today.year - 1 and today.month == 1]
         for yr in want:
             if time.time() - t0 > max_minutes * 60:
+                whole = False
                 break
             f = _form(page)
             f.update({"__EVENTTARGET": "ddl", "__EVENTARGUMENT": "", "ddl": str(yr)})
@@ -80,11 +89,16 @@ def refresh(today: date, max_minutes: float = 3) -> dict:
             if y == yr and mo:
                 st["monthly"].update(mo)
                 st["years_loaded"] = sorted(set(st["years_loaded"]) | {yr})
+            else:
+                whole = False
             time.sleep(1.0)
     except Exception as e:  # noqa: BLE001
+        whole = False
         print(f"[nsdl] {str(e)[:150]}")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(st, indent=0, sort_keys=True))
+    if whole:
+        sameday.done("nsdl_fpi", key=today, file=OUT)
     print(f"[nsdl] {len(st['monthly'])} months ({min(st['monthly'], default='-')}..{max(st['monthly'], default='-')}), {len(st['daily'])} days")
     return st
 

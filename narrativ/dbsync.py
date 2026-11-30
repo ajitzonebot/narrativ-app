@@ -49,7 +49,8 @@ DURABLE_DIRS = (
 )
 # Not copied (re-creatable or scratch): alphastreet/lists (valid for one day), bse_deliv (download folder, emptied after
 # parsing into delivery.json), bhav/ (last 15 public exchange files), doctext/ and roid/ (text read from public PDFs),
-# pinksheet.xlsx (World Bank file). surveillance.json is archived as one dated object a day, not restored.
+# pinksheet.xlsx (World Bank file), fresh/ (same-day reuse stamps and copies, narrativ/sameday.py: valid for one IST day).
+# surveillance.json is archived as one dated object a day, not restored.
 
 SURVEILLANCE_DAYS = 90   # R2 nse/surveillance-<date>.json.gz kept this long
 BACKUPS_KEEP = 12        # R2 backups/memory-<monday>.json.gz: the latest 12 weekly copies

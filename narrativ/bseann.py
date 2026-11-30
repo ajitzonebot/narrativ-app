@@ -8,7 +8,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import docfunnel
+from . import docfunnel, sameday
 from .announcements import _KEEP_OLD, _ORDER, DEV, MONTHS, RECENT_DAYS
 
 STORE = Path("data/source_cache/bse_announcements.json.gz")
@@ -82,8 +82,12 @@ def refresh(codes: dict[str, str], today: date, max_minutes: float = 6) -> dict:
     try:
         from bse import BSE
         with BSE(download_folder=Path("data/exchange_tmp")) as b:
-            # daily: market-wide days since the last run, covered codes only
+            # daily: market-wide days since the last run, covered codes only; not read again when a run read them up to today
+            # less than sameday.LIST_MINUTES ago (narrativ/sameday.py)
+            reuse = st.get("last") == today.isoformat() and sameday.may_reuse("bse_announcements", key=today)
             if st.get("last"):
+                sameday.note("bse_announcements", reuse)
+            if st.get("last") and not reuse:
                 frm = date.fromisoformat(st["last"]) - timedelta(days=2)
                 rows = _pages(b, frm, today)
                 calls += max(1, len(rows) // 50 + 1)
@@ -94,6 +98,7 @@ def refresh(codes: dict[str, str], today: date, max_minutes: float = 6) -> dict:
                     rec = _row(a) if s and s in st["loaded"] else None
                     if rec and _keep(rec, today):
                         st["rows"].setdefault(s, []).append(rec)
+                sameday.done("bse_announcements", key=today)
             st["last"] = today.isoformat()
             # first load per stock (25 months), within the time budget
             for s, c in codes.items():

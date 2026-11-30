@@ -21,10 +21,14 @@ config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST, backlog.json is topped up from w
 A stock already in queue.json or backlog.json is not added again (one item per stock, as the daily run). A candidate is added
 only when the ladder would serve it now (not worked since the daily run, not claimed, not blocked, documents ready), and
 adding stops once both tasks are at their thresholds or nothing is left. queue.json (today's order of reviews and red flags)
-is never changed. Added items carry `refill` (IST time) and a `why_pos`; rechecks and enriches get a light pack
-(requeue.light_pack) when they have none.
+is never changed. Added items carry `refill` (IST time), `data_date` (the daily build) and a `why_pos`; rechecks and
+enriches get a light pack (requeue.light_pack) when they have none; the research packs job (packs.yml) builds the full one.
 
-Step 2 (the Worker, worker/worker.js `refillPlan`): when a task is still below its threshold after this refill and NSE has
+Step 1b (narrativ/requeue.py queue_only, since 30 Nov 2026): still below after step 1, the queue-only rebuild
+(narrativ/queuebuild.py) rewrites queue.json and backlog.json with the daily run's queue rules on its stored state, no
+download, and step 1 runs again on top.
+
+Step 2 (the Worker, worker/worker.js `refillPlan`): when a task is still below its threshold after steps 1 and 1b and NSE has
 new announcements of tracked stocks since the daily build (`new_filings`, written as queue_status.json `filings`), one extra
 daily run a day.
 """
@@ -148,7 +152,7 @@ def run(now: datetime | None = None, queue_in: dict | None = None, theses_in: di
         counts["review"] += 1
         if it.get("task") not in NX.REVIEW_TASKS:
             counts["catalyst"] += 1
-        it["refill"] = stamp
+        it["refill"], it["data_date"] = stamp, qd
         it["why_pos"] = ((RQ.why_pos(it) or "") + f" Added by the queue refill ({stamp[:16].replace('T', ' ')} IST): fewer than "
                          f"{mins['review']} review or {mins['catalyst']} catalyst items were waiting.").strip()
         added.append(it)
@@ -162,11 +166,8 @@ def run(now: datetime | None = None, queue_in: dict | None = None, theses_in: di
     if added and write:
         backlog["items"] = list(backlog.get("items") or []) + added
         (OUT / "backlog.json").write_text(json.dumps(backlog, indent=1, ensure_ascii=False))
-        RQ.PACKS.mkdir(parents=True, exist_ok=True)
-        for it in added:  # a run reads docs/data/packs/<symbol>.json; promise history and first studies need none built here
-            pk = RQ.PACKS / f"{it['symbol']}.json"
-            if it.get("task") != "promise_history" and it.get("pos") != "first_study" and not pk.exists():
-                pk.write_text(json.dumps(RQ.light_pack(it["symbol"], it, theses, research), ensure_ascii=False, indent=0, default=str))
+        # a run reads docs/data/packs/<symbol>.json: a light pack until the research packs job (packs.yml) builds the full one
+        RQ.light_packs(added, theses, research)
     return rep
 
 

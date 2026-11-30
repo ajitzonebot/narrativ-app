@@ -48,7 +48,8 @@
  *      Queue refill (`refillPlan`; owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it
  *      back ... we need a threshold"): when the items a run can take (`queued`) fall below 150 review or 150 catalyst
  *      (`refill_min`), republish.yml is started (its `requeue --refill` tops up backlog.json from the research on disk,
- *      narrativ/refill.py), at most every 30 minutes; when a task is still below after a refill, NSE filed new announcements
+ *      narrativ/refill.py, then, still below, rebuilds the queue with the daily run's rules on its stored state, no download:
+ *      narrativ/queuebuild.py, status `queue_only`), at most every 30 minutes; when a task is still below after both, NSE filed new announcements
  *      of tracked stocks since the daily build (`filings`), no daily run is queued or running, the IST time is outside 16:30
  *      to 18:00 and none was started today, one extra daily.yml (retry=false) a day: R2 state `queue.daily`, heartbeat `daily`.
  *   5. reruns: failed and timed-out runs of the last 24 h in RUN_REPO (`rerunPlan`): the newest run of each workflow is
@@ -625,8 +626,10 @@ const DAILY_QUIET = [16 * 60 + 30, 18 * 60];  // IST minutes: no extra daily run
 /** The refill rules. `status`: queue_status.json; `st`: the watch's saved state; `dailyBusy`: a daily.yml run is queued or
  * running (null: not known yet). Returns {refill, daily, check, below, why, state}.
  *  (e) a task's servable queue.json + backlog.json items (`queued`, else `waiting`) under its threshold: start
- *      republish.yml, whose requeue --refill tops up backlog.json from the research on disk (narrativ/refill.py), at most every
- *      REFILL_EVERY_MIN minutes, and not when the status was written by a refill less than REFILL_EVERY_MIN minutes ago.
+ *      republish.yml, whose requeue --refill tops up backlog.json from the research on disk (narrativ/refill.py) and, still
+ *      under, rebuilds queue.json / backlog.json from the daily build's stored state (narrativ/queuebuild.py, `queue_only`),
+ *      at most every REFILL_EVERY_MIN minutes, and not when the status was written by a refill less than REFILL_EVERY_MIN
+ *      minutes ago. `refill` carries the counts after both steps, so (f) is the last resort.
  *  (f) still under after a refill (the status carries `refill`, the counts after it) AND NSE filed announcements of tracked
  *      stocks since the daily build (`filings.new` > 0 for `filings.since` = `built`) AND the IST time is outside 16:30 to
  *      18:00 AND no extra daily run was started this IST day (st.daily) AND no daily run is queued or running: start

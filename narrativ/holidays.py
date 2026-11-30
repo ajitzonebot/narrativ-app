@@ -58,8 +58,20 @@ def nth_trading_day_after(d: date, n: int, hol: set[str]) -> date:
 
 
 def update(today: date | None = None, session=None, out: Path = OUT) -> dict | None:
-    """Fetch, merge and write. Returns the written record, or None when nothing could be fetched (file untouched)."""
+    """Fetch, merge and write. Returns the written record, or None when nothing could be fetched (file untouched).
+    Once a day (narrativ/sameday.py, rule "today"): when the file was updated for `today` by a fetch earlier the same IST
+    day, the stored record is returned without asking NSE again."""
+    from . import sameday
     today = today or date.today()
+    if sameday.enabled() and sameday.is_fresh("nse_holidays", sameday.stamp("nse_holidays"), key=today):
+        try:
+            rec = json.loads(out.read_text())
+            if rec.get("updated") == str(today) and rec.get("trading_holidays"):
+                sameday.note("nse_holidays", True)
+                return rec
+        except (OSError, ValueError):
+            pass
+    sameday.note("nse_holidays", False)
     try:
         if session is None:
             from .filings import NSESession
@@ -80,6 +92,7 @@ def update(today: date | None = None, session=None, out: Path = OUT) -> dict | N
     rec = {"source": URL, "updated": str(today), "trading_holidays": merge(old, new)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rec, indent=1))
+    sameday.done("nse_holidays", key=today)
     print(f"[holidays] {len(rec['trading_holidays'])} NSE trading holidays ({', '.join(sorted({d[:4] for d in rec['trading_holidays']}))})")
     return rec
 

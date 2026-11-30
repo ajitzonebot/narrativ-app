@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import config
 from . import netlog
+from . import sameday
 from .filings import NSESession
 
 SME_NSE = {"SM", "ST", "SZ"}
@@ -24,33 +25,58 @@ LAST = Path("data/universe_exchange.json")
 BSE_CACHE = Path("data/source_cache/bse_list.json")
 
 
+def _mcap_rows(content: bytes) -> list[dict]:
+    z = zipfile.ZipFile(io.BytesIO(content))
+    n = next(x for x in z.namelist() if x.lower().startswith("mcap"))
+    return [{k.strip(): (v or "").strip() for k, v in x.items() if k} for x in csv.DictReader(io.StringIO(z.read(n).decode("latin1")))]
+
+
 def _nse_mcap(ns, today: date):
+    """(date of the newest market-cap file, its rows). Same-day reuse (narrativ/sameday.py, rule "day"): the copy read
+    earlier today is used when it is the latest trading date's file; otherwise the files are probed as before."""
+    st = sameday.stamp("nse_mcap") or {}
+    hit = sameday.cached("nse_mcap", lambda b: _mcap_rows(b) if b[:2] == b"PK" else None, expect=sameday.trading_date(today))
+    if hit is not None and st.get("covers") and st["covers"] <= str(today):
+        return st["covers"], hit
     d = today
     for _ in range(8):
         r = ns.s.get(f"https://nsearchives.nseindia.com/archives/equities/bhavcopy/pr/PR{d.strftime('%d%m%y')}.zip", timeout=60)
         if r.ok and r.content[:2] == b"PK":
-            z = zipfile.ZipFile(io.BytesIO(r.content))
-            n = next(x for x in z.namelist() if x.lower().startswith("mcap"))
-            rows = [{k.strip(): (v or "").strip() for k, v in x.items() if k} for x in csv.DictReader(io.StringIO(z.read(n).decode("latin1")))]
+            rows = _mcap_rows(r.content)
+            sameday.done("nse_mcap", covers=d, data=r.content, resp=r)
             return str(d), rows
         d -= timedelta(days=1)
     return None, []
 
 
+MASTERS = (("nse_equity_list", "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"),
+           ("nse_sme_list", "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv"))
+
+
+def _master_text(b: bytes) -> str | None:
+    t = b.decode()
+    return t if t.lstrip().upper().startswith("SYMBOL") else None
+
+
 def _nse_master(ns) -> dict:
+    """Equity masters. Same-day reuse (narrativ/sameday.py, rule "window"): a copy read today within the window is used;
+    after it, one conditional GET (304: the copy) when NSE sent a validator; otherwise read as before."""
     out = {}
-    for u in ("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
-              "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv"):
-        for i in range(4):
-            r = ns.s.get(u, timeout=60)
-            if r.ok and r.text.lstrip().upper().startswith("SYMBOL"):
-                break
-            ns._warm()
-            netlog.retry(u, 5 * (i + 1), again=i < 3)
-            time.sleep(5 * (i + 1))
-        else:
-            raise RuntimeError(f"NSE master unavailable: {u}")
-        for x in csv.DictReader(io.StringIO(r.text)):
+    for name, u in MASTERS:
+        text = sameday.cached(name, _master_text, session=ns.s, url=u, text=True)
+        if text is None:
+            for i in range(4):
+                r = ns.s.get(u, timeout=60)
+                if r.ok and r.text.lstrip().upper().startswith("SYMBOL"):
+                    break
+                ns._warm()
+                netlog.retry(u, 5 * (i + 1), again=i < 3)
+                time.sleep(5 * (i + 1))
+            else:
+                raise RuntimeError(f"NSE master unavailable: {u}")
+            text = r.text
+            sameday.done(name, data=text, resp=r)
+        for x in csv.DictReader(io.StringIO(text)):
             x = {k.strip(): (v or "").strip() for k, v in x.items() if k}  # noqa: PLW2901 strip keys and values
             if x.get("SYMBOL"):
                 ld = None
@@ -109,8 +135,7 @@ def _f(v):
 def build(today: date) -> tuple[list[dict], dict]:
     """-> rows [{symbol, isin, name, exch, mcap_cr, close, bse_code}], stats."""
     ns = NSESession()
-    netlog.cache("nse_archives", fetched=3)  # market-cap file and the two equity lists: no cache, read every run
-    asof, rows = _nse_mcap(ns, today)
+    asof, rows = _nse_mcap(ns, today)  # market-cap file and the two equity lists: reused or fetched, counted by sameday
     master = _nse_master(ns)
     nse = {}
     for r in rows:

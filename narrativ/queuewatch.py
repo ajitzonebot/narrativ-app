@@ -12,6 +12,9 @@ docs/data/queue_status.json (worker/worker.js `queueWatch` reads it every 10 min
   queued     {review: n, catalyst: n}: the queue.json + backlog.json part of `waiting` (the ladder alone). The refill
              thresholds compare this (config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST, also written as `refill_min`)
   built      IST time of the daily build the queue comes from (picks.json `updated`)
+  data_date  the data date of that build (queue.json `date`; every item also carries it as `data_date`)
+  queue_only (written by the refill when it rebuilt the queue with the daily run's rules, narrativ/queuebuild.py) {rebuilt,
+             data_date, at, queue, backlog, history, seconds, research} or {rebuilt: false, note}
   refill     (written by `python3 -m narrativ.requeue --refill`, narrativ/refill.py) {before, after, added: {group: n},
              below: [tasks still under their threshold], note}: the counts before and after this refill
   filings    (written by the refill when a task stays below its threshold) {since: built, new: n, newest}: NSE
@@ -140,6 +143,7 @@ def build(now: datetime | None = None, queue: dict | None = None, theses: dict |
     hist = [h for h in (prev or {}).get("history") or [] if isinstance(h, dict) and str(h.get("at") or "") >= cut]
     hist.append({"at": at, **w["waiting"]})
     return {"at": at, "waiting": w["waiting"], "queued": w["queued"], "refill_min": thresholds(), "built": built_at(),
+            "data_date": (queue or {}).get("date"),
             "by_group": dict(sorted(w["by_group"].items())), "skipped": dict(sorted(w["skipped"].items())),
             "last_runs": last, "starts": starts, "history": hist, **(extra or {}),
             "source": "narrativ/queuewatch.py: the live research feed's counts (narrativ/next.py), read by the Worker's queue watch"}

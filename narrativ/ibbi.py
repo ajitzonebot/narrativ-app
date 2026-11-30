@@ -75,8 +75,12 @@ def refresh(max_minutes: float = 4) -> dict:
             st = json.loads(gzip.decompress(STORE.read_bytes()))
         except Exception as e:  # noqa: BLE001
             print(f"[ibbi] store unreadable, reloading: {e}")
+    from . import sameday
     t0, new = time.time(), 0
-    for n in range(1, 60):  # daily: newest pages until one holds only known notices
+    # daily: newest pages until one holds only known notices; not read again when a run read them less than
+    # sameday.LIST_MINUTES ago (narrativ/sameday.py)
+    reuse = bool(st["rows"]) and sameday.recent("ibbi")
+    for n in range(1, 1 if reuse else 60):
         rows = page(n)
         if not rows:
             break
@@ -86,6 +90,7 @@ def refresh(max_minutes: float = 4) -> dict:
         new += len(fresh)
         time.sleep(PAUSE)
         if not fresh or not st["done"] and n >= 2:
+            sameday.done("ibbi")
             break
     p = st.get("next_page", 1)
     while not st.get("done") and time.time() - t0 < max_minutes * 60 and p < st.get("next_page", 1) + BACKFILL_PAGES:

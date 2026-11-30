@@ -12,7 +12,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import netlog
+from . import netlog, sameday
 from .filings import NSESession
 
 ARCH = "https://nsearchives.nseindia.com"
@@ -145,14 +145,19 @@ def _stage(desc: str, key: str) -> int | None:
 
 
 def surveillance(ns) -> dict:
-    """{symbol: {"gsm": stage|None, "asm": stage|None, "susp": date|None, "desc": [...]}} from the current NSE lists."""
+    """{symbol: {"gsm": stage|None, "asm": stage|None, "susp": date|None, "desc": [...]}} from the current NSE lists.
+    Same-day reuse (narrativ/sameday.py, rule "window"): the three lists read in full earlier today, less than
+    sameday.DAILY_MINUTES ago, are used as they were; NSE changes them after market hours."""
+    hit = sameday.cached("nse_surveillance", json.loads)
+    if hit is not None:
+        print(f"[nse] surveillance: lists read earlier today (reused), {len(hit)} symbols")
+        return hit
     out = {}
+    whole = True  # all three lists answered: kept for a rerun
 
     def rec(sym):
         return out.setdefault(sym, {"gsm": None, "asm": None, "susp": None, "desc": []})
 
-    netlog.cache("nse_api", fetched=2)  # GSM and ASM lists: no cache, read every run
-    netlog.cache(ARCH, fetched=1)       # suspension list: the same
     gsm = ns.get("https://www.nseindia.com/api/reportGSM")
     for r in gsm if isinstance(gsm, list) else []:
         x = rec(r.get("symbol"))
@@ -173,17 +178,21 @@ def surveillance(ns) -> dict:
             x["asm"] = max(x["asm"] or 0, a)
     try:
         r = ns.s.get(f"{ARCH}/content/equities/suspension.csv", timeout=40)
+        whole = whole and r.ok
         if r.ok:
             for row in csv.DictReader(io.StringIO(r.text)):
                 row = {k.strip(): (v or "").strip() for k, v in row.items() if k}  # noqa: PLW2901 strip keys and values
                 if row.get("Symbol"):
                     rec(row["Symbol"])["susp"] = row.get("Date of Suspension") or "listed"
     except Exception as e:  # noqa: BLE001
+        whole = False
         print(f"[nse] suspension list: {e}")
     if gsm is None and asm is None:
         return {}
     CACHE.mkdir(parents=True, exist_ok=True)
     SURV.write_text(json.dumps(out, separators=(",", ":")))
+    if whole and isinstance(gsm, list) and isinstance(asm, dict):
+        sameday.done("nse_surveillance", data=json.dumps(out, separators=(",", ":")))
     print(f"[nse] surveillance: {sum(1 for x in out.values() if x['gsm'] is not None)} GSM, "
           f"{sum(1 for x in out.values() if x['asm'])} ASM, {sum(1 for x in out.values() if x['susp'])} suspended")
     return out

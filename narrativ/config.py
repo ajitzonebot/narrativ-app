@@ -45,6 +45,10 @@ SPILL_MAX = None  # was 60;                         # items that missed the 60 c
 # caps above are None (no cap); what limits the work is time: the research runs' time limits (tasks/*.md) and the daily
 # run's document search for the packs (PACK_MINUTES; items past it get a pack without documents and wait for the next day)
 PACK_MINUTES = 45
+# research packs job (packs.yml, narrativ/packs.py run_job; owner, 30 Nov 2026): packs for every review item and the first
+# PACKS_SERVE_N other items in the feed's serve order. A day of research runs took 379 to 491 items on 28-29 Nov 2026
+# (docs/data/research_runs.jsonl), promise history (no pack) among them
+PACKS_SERVE_N = 400
 FEED_SHOW = 200                        # feed.json lists the first 200 waiting items for the app (its `waiting` has the full count)
 CLAIM_MINUTES = 90                     # a stock taken by one research run is not served to another for this long
 # queue refill (owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back ... we need a

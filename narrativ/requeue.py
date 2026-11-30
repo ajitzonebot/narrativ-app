@@ -6,11 +6,15 @@ Runs every 30 minutes with the research publish (republish.yml), also when no re
      on, Buys whose research is incomplete (RULES.md R8: no verified badge) and Buy candidates waiting for a review;
   3. keeps the rest in the daily run's order and the queue at its cap (config.RESEARCH_PER_DAY), trimming from the end;
   4. writes each item's `why_pos` (its group, the groups around it and its place in the group; label_positions).
-New items get a light pack (no document excerpts: those need the NSE fetches of the daily run); the evening run replaces
-it with the full pack. The daily run still builds and sorts the whole queue.
+New items get a light pack (no document excerpts); the research packs job (packs.yml, narrativ/packs.py run_job) builds the
+full pack: republish.yml starts it when data/packs_trigger.json (written here) lists items with no pack from it. The daily
+run still builds and sorts the whole queue.
 With --refill (republish.yml, since 30 Nov 2026) it also tops up backlog.json when fewer than config.REFILL_MIN_REVIEW /
-REFILL_MIN_CATALYST items are servable (narrativ/refill.py; queue.json is not touched by it) and writes the result into
-docs/data/queue_status.json (`refill`, `filings`) for the Worker's queue watch.
+REFILL_MIN_CATALYST items are servable (narrativ/refill.py; queue.json is not touched by it); when that cannot reach the
+thresholds, the queue-only rebuild (narrativ/queuebuild.py: the daily run's queue rules on its stored state, no download;
+once per daily build and research state) rewrites queue.json and backlog.json, the done items are dropped and the top groups
+re-sorted again, and the light refill runs once more. The result goes into docs/data/queue_status.json (`refill`,
+`queue_only`, `filings`) for the Worker's queue watch, whose extra daily run stays the last resort.
 """
 import json
 from pathlib import Path
@@ -163,14 +167,32 @@ def light_pack(sym: str, item: dict, theses: dict, research: dict | None = None)
     return {"symbol": sym, "task": item["task"], "light": True,
             "note": "Built between daily runs: no document excerpts yet. Read the dossier (docs/data/fin/<symbol>.json: events and "
                     "announcements list the latest results, transcript and presentation) and open those filings yourself. "
-                    "The evening run replaces this with the full pack.",
+                    "The research packs job replaces this with the full pack.",
             "dossier": f"docs/data/fin/{sym}.json", "machine_checked": mc,
             "claude_checks": need + [f"consistency flag [{i}]: {t} (explain it in audit.flag_notes with flag '{i}', note, quote, source)"
                                      for i, t in ids],
             "consistency_flag_ids": [{"flag": i, "text": t} for i, t in ids],
             "complete_record": FN.research_missing({**((research or {}).get(sym) or {}), "scan_raw": (theses.get(sym) or {}).get("scan")
                                                     or ((research or {}).get(sym) or {}).get("scan_raw")}) or ["complete: keep it current"],
-            "decision_reasons": (d.get("decision") or {}).get("why"), "requested": bool(item.get("requested"))}
+            "decision_reasons": (d.get("decision") or {}).get("why"), "requested": bool(item.get("requested")),
+            "data_date": item.get("data_date")}
+
+
+def light_packs(items: list[dict], theses: dict, research: dict | None = None) -> int:
+    """A light pack for every item that has no pack file (promise history and first studies need none: the item lists the
+    past calls; a first study waits for a pack whose documents were checked). The research packs job (narrativ/packs.py
+    `build`, packs.yml) replaces them. -> how many were written."""
+    PACKS.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for it in items:
+        s = it.get("symbol")
+        if not s or it.get("task") == "promise_history" or it.get("pos") == "first_study":
+            continue
+        pk = PACKS / f"{s}.json"
+        if not pk.exists():
+            pk.write_text(json.dumps(light_pack(s, it, theses, research), ensure_ascii=False, indent=0, default=str))
+            n += 1
+    return n
 
 
 def resort(queue: dict, picks: dict, theses: dict, requests: list[dict], cap: int = config.RESEARCH_PER_DAY,
@@ -238,15 +260,38 @@ def resort(queue: dict, picks: dict, theses: dict, requests: list[dict], cap: in
             if i is None:
                 break
             out.pop(i)
+    for x in out:  # the daily build the item's data comes from (owner, 30 Nov 2026)
+        x.setdefault("data_date", queue.get("date"))
     queue["items"] = label_positions(out)
     kept = {x["symbol"] for x in queue["items"]}
     return [s for s in dict.fromkeys(added) if s in kept]
 
 
+def queue_only(now, q: dict, theses: dict) -> dict:
+    """The refill's second step (owner, 30 Nov 2026): rebuild queue.json and backlog.json with the daily run's queue rules
+    on its stored state (narrativ/queuebuild.py, no download). Once per daily build and state of the research: a rebuild
+    from the same research adds nothing new. -> the queue-only report ({rebuilt, data_date, queue, backlog, history,
+    seconds, research} or {rebuilt: false, note})."""
+    from . import queuebuild as QB
+    from . import queuewatch as QW
+    key = QB.thesis_hash(theses)
+    prev = QW._load(QW.FILE, {}).get("queue_only") or {}
+    if prev.get("data_date") == q.get("date") and prev.get("research") == key:
+        return {**prev, "rebuilt": False, "note": "already rebuilt from this research and this daily build"}
+    st = QB.load()
+    if not st:
+        return {"rebuilt": False, "note": f"no stored state of the daily build ({QB.STATE})"}
+    if st.get("date") != str(q.get("date") or "")[:10]:
+        return {"rebuilt": False, "note": f"the stored state is of {st.get('date')}, the queue of {q.get('date')}"}
+    rep = QB.main(now, st=st, status=False)
+    return {**rep, "rebuilt": bool(rep.get("ok")), "research": key}
+
+
 def main(refill: bool = False, now=None) -> dict:
-    """`refill` (--refill, republish.yml): also top up backlog.json when a task is below its threshold (narrativ/refill.py)
-    and, when one stays below, read whether NSE has new announcements since the daily build (queue_status.json `filings`).
-    `now`: the IST time of this run (tests)."""
+    """`refill` (--refill, republish.yml): also top up backlog.json when a task is below its threshold (narrativ/refill.py),
+    still below, rebuild the queue with the daily run's rules on its stored state (`queue_only`) and refill again, and when
+    one stays below, read whether NSE has new announcements since the daily build (queue_status.json `filings`). Always:
+    the packs trigger (data/packs_trigger.json; `packs_wanted` in the result). `now`: the IST time of this run (tests)."""
     from datetime import datetime, timedelta, timezone
     now = now or datetime.now(timezone(timedelta(hours=5, minutes=30)))
     qp, pp, tp, rp = OUT / "queue.json", OUT / "picks.json", OUT / "theses.json", OUT / "research.json"
@@ -256,17 +301,16 @@ def main(refill: bool = False, now=None) -> dict:
     research = json.loads(rp.read_text()) if rp.exists() else {}
     before = json.dumps(q, sort_keys=True)
     from . import republish, runlog
-    n = republish.prune_queue(runlog.completed(theses=research) or {}, picks.get("updated"), q)
-    n += republish.prune_done_research(q, theses, research)
     from . import requests as scan_requests
     reqs = scan_requests.load({p["s"] for p in picks.get("picks") or []})
-    added = resort(q, picks, theses, reqs)
-    PACKS.mkdir(parents=True, exist_ok=True)
-    for s in added:
-        pk = PACKS / f"{s}.json"
-        if not pk.exists():
-            it = next(x for x in q["items"] if x["symbol"] == s)
-            pk.write_text(json.dumps(light_pack(s, it, theses, research), ensure_ascii=False, indent=0, default=str))
+
+    def tidy(q) -> tuple[int, list[str]]:  # done items out, the top groups re-sorted, a light pack for each new one
+        n_ = republish.prune_queue(runlog.completed(theses=research) or {}, picks.get("updated"), q)
+        n_ += republish.prune_done_research(q, theses, research)
+        add = resort(q, picks, theses, reqs)
+        light_packs([x for x in q["items"] if x["symbol"] in set(add)], theses, research)
+        return n_, add
+    n, added = tidy(q)
     changed = json.dumps(q, sort_keys=True) != before
     try:  # stocks research runs could not finish: stop serving, one GitHub issue each (narrativ/blocked.py)
         from . import blocked as BL
@@ -284,6 +328,21 @@ def main(refill: bool = False, now=None) -> dict:
             from . import refill as RF
             rf = RF.run(now, q, theses, research)
             changed = changed or bool(rf.get("added"))
+            if rf.get("below"):  # the light refill cannot reach the threshold: the daily run's queue rules on its stored state
+                try:
+                    qo = queue_only(now, q, theses)
+                except Exception as e:  # noqa: BLE001
+                    qo = {"rebuilt": False, "note": f"failed: {type(e).__name__}: {str(e)[:160]}"}
+                    print(f"[requeue] queue-only rebuild {qo['note']}")
+                extra["queue_only"] = qo
+                if qo.get("rebuilt"):
+                    q = json.loads(qp.read_text())
+                    n2, add2 = tidy(q)
+                    n, added = n + n2, added + [s for s in add2 if s not in added]
+                    bl = json.loads((OUT / "backlog.json").read_text()) if (OUT / "backlog.json").exists() else {}
+                    light_packs(list(q.get("items") or []) + list(bl.get("items") or []), theses, research)
+                    rf = RF.run(now, q, theses, research)  # the light refill again, on top of the rebuilt backlog
+                    changed = True
             extra["refill"] = rf
             if rf.get("below"):  # still short: has NSE filed anything new since the daily build? (one call; kept once found)
                 built, prev = QW.built_at(), QW._load(QW.FILE, {}).get("filings") or {}
@@ -306,14 +365,23 @@ def main(refill: bool = False, now=None) -> dict:
         print(f"[requeue] feed list failed: {e}")
     if changed:
         qp.write_text(json.dumps(q, indent=1, ensure_ascii=False))
+    wanted = 0
+    try:  # items the research packs job would serve with no pack from it yet: republish.yml starts packs.yml (data/packs_trigger.json)
+        from . import queuebuild as QB
+        t0 = QB.TRIGGER.read_text() if QB.TRIGGER.exists() else ""
+        bl = json.loads((OUT / "backlog.json").read_text()) if (OUT / "backlog.json").exists() else {}
+        wanted = QB.write_trigger(q, bl, theses, "requeue", now)["wanted"]
+        changed = changed or (QB.TRIGGER.read_text() if QB.TRIGGER.exists() else "") != t0
+    except Exception as e:  # noqa: BLE001
+        print(f"[requeue] packs trigger failed: {type(e).__name__}: {e}")
     try:  # the Worker's research queue watch reads docs/data/queue_status.json (narrativ/queuewatch.py; owner, 30 Nov 2026)
         from . import queuewatch as QW
         changed = QW.write(now, q, theses, extra=extra or None) or changed
     except Exception as e:  # noqa: BLE001
         print(f"[requeue] queue status failed: {e}")
-    print(f"[requeue] {n} done item(s) dropped, {len(added)} added ({', '.join(added) or 'none'}), "
+    print(f"[requeue] {n} done item(s) dropped, {len(added)} added ({', '.join(added) or 'none'}), packs wanted {wanted}, "
           f"top: {[x['symbol'] for x in q['items'][:5]]}")
-    return {"changed": changed, "dropped": n, "added": added, "refill": rf}
+    return {"changed": changed, "dropped": n, "added": added, "refill": rf, "packs_wanted": wanted}
 
 
 if __name__ == "__main__":
@@ -323,3 +391,4 @@ if __name__ == "__main__":
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"changed={'true' if r.get('changed') else 'false'}\n")
+            f.write(f"packs={'true' if r.get('packs_wanted') else 'false'}\n")

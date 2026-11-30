@@ -118,6 +118,8 @@ def test_verify_reads_the_same_text_as_the_pack(monkeypatch, tmp_path):
     monkeypatch.setattr(V, "_get", lambda u: (_ for _ in ()).throw(OSError("proxy")))
     assert V._fetch_text(url) == GARBLED  # fetch failed: the cached text, not nothing
     monkeypatch.setattr(V, "DEAD", set())
+    from narrativ import sameday
+    monkeypatch.setattr(sameday, "FAILED_MINUTES", 0)  # a later run, past the same-day window for failed documents
     monkeypatch.setattr(V, "_get", lambda u: _Resp(pdf))
     assert V._fetch_text(url) == CLEAN and key.with_suffix(".via").exists()
     monkeypatch.setattr(V, "_get", lambda u: (_ for _ in ()).throw(AssertionError("no second download")))

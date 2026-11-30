@@ -46,7 +46,14 @@ def _pcr_day(ns, d: date):
     import csv
     import io
     import zipfile
-    r = ns.s.get(f"https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{d:%Y%m%d}_F_0000.csv.zip", timeout=60)
+
+    from . import sameday
+    url = f"https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
+    if sameday.missing(url, d):  # "not published" earlier today (narrativ/sameday.py): not asked again
+        return None
+    r = ns.s.get(url, timeout=60)
+    if r.status_code == 404:
+        sameday.mark_missing(url, d)
     if r.status_code != 200 or r.content[:2] != b"PK":
         return None
     z = zipfile.ZipFile(io.BytesIO(r.content))
@@ -85,6 +92,14 @@ def _nse_inputs(today: date, hist: dict) -> None:
         print(f"[mood] put-call ratio: {n} day(s) added, {len(pcr)} stored")
     except Exception as e:  # noqa: BLE001
         print(f"[mood] put-call ratio: {e}")
+    # FII/DII: the answer is the latest day's figures, dated. When both figures for the latest trading date are stored, a
+    # rerun does not ask again (narrativ/sameday.py, rule "day" by content: today's latest data is already here)
+    from . import netlog, sameday
+    td = str(sameday.trading_date(today))
+    if sameday.enabled() and td in (hist.get("fii") or {}) and td in (hist.get("dii") or {}):
+        netlog.cache("nse_api", reused=1)
+        return
+    netlog.cache("nse_api", fetched=1)
     try:
         rows = ns.get(BASE + "/api/fiidiiTradeReact") or []
         for r in rows:

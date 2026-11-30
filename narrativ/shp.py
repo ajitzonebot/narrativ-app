@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import netlog
+from . import netlog, sameday
 from .filings import NSESession, same_doc
 
 STORE = Path("data/source_cache/shp.json")
@@ -182,7 +182,14 @@ def _market_wide(ns, st: dict, nse_set: set, today: date, meta: dict) -> set:
     """Filings (new or revised) by all companies since the last run, from NSE's market-wide shareholding list.
     Merges them into each stock's filing list; returns the symbols with something new to parse."""
     since = date.fromisoformat(meta["asof"]) - timedelta(days=MKT_BACK) if meta.get("asof") else today - timedelta(days=120)
-    j = ns.get(MASTER, params={"index": "equities", "from_date": f"{since:%d-%m-%Y}", "to_date": f"{today:%d-%m-%Y}"})
+    # same-day reuse (narrativ/sameday.py): the list read up to today less than sameday.LIST_MINUTES ago is merged again
+    # instead of a new request. Its window started at or before this one (the earlier run's "asof" was not later), so it
+    # covers this window; merging it twice gives the same store.
+    j = sameday.cached("shp_list", json.loads, key=today)
+    if j is None:
+        j = ns.get(MASTER, params={"index": "equities", "from_date": f"{since:%d-%m-%Y}", "to_date": f"{today:%d-%m-%Y}"})
+        if isinstance(j, list) and j:
+            sameday.done("shp_list", key=today, data=json.dumps(j, separators=(",", ":")))
     if not isinstance(j, list):
         print("[shp] market-wide list failed; per-stock lists only")
         return set()

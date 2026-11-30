@@ -12,7 +12,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import netlog
+from . import netlog, sameday
 from .filings import NSESession
 
 STORE = Path("data/source_cache/corpfil.json")
@@ -47,6 +47,16 @@ def _load() -> dict:
     return json.loads(STORE.read_text()) if STORE.exists() else {}
 
 
+def _reuse(name: str, s: dict, today: date) -> bool:
+    """Same-day reuse (narrativ/sameday.py): a market-wide list (corporate actions, preferential issues, governance list,
+    BSE's upcoming actions) read in full up to today by a run that ended less than sameday.LIST_MINUTES ago is not read
+    again. Each list's own window (from its "asof" less the overlap) is unchanged; per-stock reads (insider trades,
+    governance XBRL, BSE first loads) are not affected."""
+    ok = sameday.enabled() and s.get("asof") == today.isoformat() and sameday.is_fresh(name, sameday.stamp(name), key=today)
+    sameday.note(name, ok)
+    return ok
+
+
 def _ranges(start: date, end: date, days: int):
     a = start
     while a <= end:
@@ -66,6 +76,9 @@ _RESOLUTION = re.compile(r"resolution\s*plan", re.I)
 
 def _splits(ns, st, today):
     s = st.setdefault("sb", {"asof": None, "rows": {}})
+    if _reuse("corp_splits", s, today):
+        print("[corp] splits / bonus: read earlier today (reused)")
+        return
     start = date.fromisoformat(s["asof"]) - timedelta(days=10) if s["asof"] else today - timedelta(days=5 * 365 + 30)
     n = 0
     for a, b in _ranges(start, today + timedelta(days=30), 365):  # announced ex-dates ahead are kept too
@@ -82,6 +95,7 @@ def _splits(ns, st, today):
                     n += 1
     s["rows"] = {k: sorted(v) for k, v in s["rows"].items()}
     s["asof"] = today.isoformat()
+    sameday.done("corp_splits", key=today)
     print(f"[corp] splits / bonus: {n} new, {len(s['rows'])} companies")
 
 
@@ -129,6 +143,9 @@ def relistings() -> dict:
 # ------------------------------------------------------------------ dividends (corporate actions)
 def _dividends(ns, st, today):
     s = st.setdefault("ca", {"asof": None, "rows": {}})
+    if _reuse("corp_dividends", s, today):
+        print("[corp] dividends: read earlier today (reused)")
+        return
     start = date.fromisoformat(s["asof"]) - timedelta(days=10) if s["asof"] else today - timedelta(days=3 * 365 + 120)
     n = 0
     for a, b in _ranges(start, today, 365):
@@ -146,6 +163,7 @@ def _dividends(ns, st, today):
     cut = (today - timedelta(days=4 * 365)).isoformat()
     s["rows"] = {k: sorted(v for v in vs if v[0] >= cut) for k, vs in s["rows"].items()}
     s["asof"] = today.isoformat()
+    sameday.done("corp_dividends", key=today)
     print(f"[corp] dividends: {n} new, {len(s['rows'])} companies")
 
 
@@ -185,11 +203,13 @@ def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
     # line, not a "[corp] ... failed" stage failure: issue log 1f5d20fce3 (29 Nov 2026, "BSE dividends failed: Request timed out")
     slow = None
     with BSE(download_folder=Path("data/exchange_tmp")) as b:
-        try:
-            for r in b.actions() or []:  # upcoming actions, all companies
-                add(by_code.get(str(r.get("scrip_code") or "").lstrip("0")), r)
-        except TimeoutError as e:
-            slow = f"upcoming actions: {e}"
+        if not _reuse("bse_actions", s, today):  # read in full earlier today (narrativ/sameday.py): not asked again
+            try:
+                for r in b.actions() or []:  # upcoming actions, all companies
+                    add(by_code.get(str(r.get("scrip_code") or "").lstrip("0")), r)
+                sameday.done("bse_actions", key=today)
+            except TimeoutError as e:
+                slow = f"upcoming actions: {e}"
         for sym, code in bse_codes.items():
             if slow or (sym in loaded and sym in loaded_sb) or not code or time.time() - t0 > max_minutes * 60:
                 continue
@@ -215,6 +235,9 @@ def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
 # ------------------------------------------------------------------ preferential issues
 def _preferential(ns, st, today):
     s = st.setdefault("pref", {"asof": None, "rows": {}})
+    if _reuse("corp_pref", s, today):
+        print("[corp] preferential issues: read earlier today (reused)")
+        return
     start = date.fromisoformat(s["asof"]) - timedelta(days=15) if s["asof"] else today - timedelta(days=2 * 365)
     n = 0
     for a, b in _ranges(start, today, 90):
@@ -232,6 +255,7 @@ def _preferential(ns, st, today):
                 rs.append(rec)
                 n += 1
     s["asof"] = today.isoformat()
+    sameday.done("corp_pref", key=today)
     print(f"[corp] preferential issues: {n} new, {len(s['rows'])} companies")
 
 
@@ -262,8 +286,9 @@ def _gov_parse(xml: str) -> dict | None:
 def _governance(ns, st, today, symbols, deadline):
     s = st.setdefault("gov", {"asof": None, "list": {}, "parsed": {}})
     start = date.fromisoformat(s["asof"]) - timedelta(days=20) if s["asof"] else today - timedelta(days=400)
-    page, got = 1, 0
-    while time.time() < deadline:
+    page, got, whole = 1, 0, False
+    reuse = _reuse("corp_gov_list", s, today)
+    while not reuse and time.time() < deadline:
         x = ns.get(f"{API}/integrated-filing-results", params={"index": "equities", "type": GOV_TYPE, "from_date": f"{start:%d-%m-%Y}",
                                                                  "to_date": f"{today:%d-%m-%Y}", "page": page, "size": 500})
         rows = _rows(x)
@@ -277,12 +302,16 @@ def _governance(ns, st, today, symbols, deadline):
         got += len(rows)
         tot = (x or {}).get("totalCount") if isinstance(x, dict) else None
         if len(rows) < 500 or (tot and got >= tot):
+            whole = True
             break
         page += 1
     else:
-        print("[corp] governance list stopped at the time budget")
+        if not reuse:
+            print("[corp] governance list stopped at the time budget")
     if got:
         s["asof"] = today.isoformat()
+    if got and whole:
+        sameday.done("corp_gov_list", key=today)
     fetched = 0
     for sym in symbols:
         if time.time() > deadline:
@@ -302,7 +331,8 @@ def _governance(ns, st, today, symbols, deadline):
                 break
             p.setdefault("checked", []).append(qe)
             s["parsed"][sym] = p
-    print(f"[corp] governance: {got} list rows, {fetched} filings read, {len(s['parsed'])} companies parsed")
+    print(f"[corp] governance: {'list read earlier today (reused)' if reuse else f'{got} list rows'}, {fetched} filings read, "
+          f"{len(s['parsed'])} companies parsed")
 
 
 # ------------------------------------------------------------------ insider trading (per stock)

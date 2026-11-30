@@ -2,7 +2,7 @@
 name: docling
 
 # Layout-aware reading (narrativ/docread.py): OCR for scanned PDFs (OCRmyPDF first, docling's OCR as the fallback), tables
-# kept for presentations of stocks in Claude's queue. Runs after the daily run, in parallel with the readers; results feed tomorrow's packs, readers and verifier.
+# kept for presentations of stocks in Claude's queue. Runs after the daily run, in parallel with the readers; results feed the next packs run (packs.yml), readers and verifier.
 on:
   workflow_run:
     workflows: ["daily-funnel"]

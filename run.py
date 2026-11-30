@@ -16,7 +16,7 @@ from narrativ import corpfil as CF
 from narrativ import health as H
 from narrativ import netlog
 from narrativ import pricebreak as PBK
-from narrativ.util import iso_date, prune, write_if_changed
+from narrativ.util import prune, write_if_changed
 
 OUT = Path("docs/data")
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -573,16 +573,8 @@ def main(limit: int | None) -> None:
         call_pre[s] = latest(s, {})
     print(f"[calls] reviewed stocks: {len(call_pre)}, latest call found {sum(1 for c in call_pre.values() if c and c['state'] == 'found')}")
     def unread_bad_news(s):  # red filings of the last BAD_NEWS_DAYS days not yet read by Claude (owner, 28 Nov 2026)
-        # read = `news_read` (the recheck's date: it read the red filings up to that day), or a full review / flag review
-        # dated after the filing (same day: the review may predate it). Other edits (a re-sourced quote) do not count.
-        th = theses.get(s) or {}
-        nr = str(th.get("news_read") or "")[:10]
-        rv = max([str(x)[:10] for x in [(th.get("audit") or {}).get("date")] + [(v or {}).get("date") for v in (th.get("flag_reviews") or {}).values()] if x]
-                 or [""])
-        cut = str(today - timedelta(days=FN.BAD_NEWS_DAYS))
-        seen = {r.get("url") for r in th.get("news_reviews") or []}  # a filing reviewed one by one (real or false alarm) is read
-        return [e for e in (mem.get(s) or {}).get("events") or [] if e.get("sev") == "red" and (d := str(e.get("date") or "")) >= cut
-                and d > nr and d >= rv and e.get("url") not in seen and EV.sourced(e)]  # 5b56412333: no link, nothing to quote
+        from narrativ.queuebuild import unread_bad_news as ubn  # the queue reads the same rule (narrativ/queuebuild.py)
+        return ubn(theses.get(s), mem.get(s), today)
     dec = {s: FN.decision(ev[s]["L"], ev[s]["out"], theses.get(s), (theses.get(s) or {}).get("scan"), ev[s]["setup"], price_of(s), annc.get(s), today=today,
                           filed=(mx.get(s) or {}).get("filed"), scored=ev[s]["vd"] != "Not enough data",
                           call_since=(call_pre.get(s) or {}).get("since"), bad_news=unread_bad_news(s))
@@ -810,37 +802,13 @@ def main(limit: int | None) -> None:
     except Exception as e:  # noqa: BLE001
         print(f"[pricebreak] failed: {e}")
 
-    # ---------- Claude queue (PLAN.md section 4) ----------
-    queue, seen, spill = [], set(), []  # spill: items past the cap, kept for the live feed (backlog.json, narrativ/next.py)
-
-    def q(sym, why, task, extra=None, pos=None):
-        if sym in seen or (config.SPILL_MAX is not None and len(spill) >= config.SPILL_MAX) or sym not in s0i.index and sym not in mem:
-            return
-        seen.add(sym)
-        item = {"symbol": sym, "name": (mem.get(sym) or {}).get("name") or sym, "reason": why, "task": task, **(extra or {})}
-        if pos:  # the queue group, for why_pos (narrativ/requeue.py POS)
-            item["pos"] = pos
-        fil = (ex.get(sym) or {}).get("filings")
-        if fil and "filings" not in item:
-            item["filings"] = fil
-        if sym in ev:
-            item["priority"] = ev[sym]["pr"]
-            item["verdict"] = ev[sym]["vd"]
-        (queue if len(queue) < config.RESEARCH_PER_DAY else spill).append(item)
-
-    # every Buy / Strong Buy must pass Claude's independent audit before the app shows it as buyable (top priority after requests),
-    # in readiness order: the stocks most likely to be good buys now are reviewed first (and lead the Top 10)
-    # a passed review whose research is not complete (RULES.md R7 / R8: verified "pending") goes first: it was a verified Buy
-    to_audit = sorted([s for s in syms if dec[s].get("candidate") in ("Strong Buy", "Buy") or dec[s].get("incomplete")],
-                      key=lambda s: (not (dec[s].get("verified") == "pending" or dec[s].get("incomplete")), readiness(s)))
-    for r in requested:  # the owner asked: a full review (every check), unless Claude reviewed it in the last 7 days
-        a = ((raw_theses.get(r["symbol"]) or {}).get("audit") or {}).get("date")
-        if not a or (today - date.fromisoformat(str(a)[:10])).days > 7:
-            q(r["symbol"], f"requested ({r['via']}): full review (verify every number, connect the dots, verdict)", "review",
-              {"checks": aflags.get(r["symbol"]) or [], "requested": True}, "requested")
-    from narrativ.overdue import researched_on
-
-    waits, ns_w = [], [None]
+    # ---------- Claude queue (PLAN.md section 4; narrativ/queuebuild.py) ----------
+    # the queue rules run on a compact state of this build (data/queue_state.json.gz), saved so the queue-only rebuild
+    # (python run.py --queue-only) applies the same rules between daily runs without a download (owner, 30 Nov 2026)
+    from narrativ import queuebuild as QB
+    from narrativ.packs import _text as PK_text
+    fwd = json.loads((OUT / "forward.json").read_text()).get("stocks", {}) if (OUT / "forward.json").exists() else {}
+    ns_w = [None]
 
     def intimation_text(url):  # the call-schedule letter (short PDF, cached by packs._text)
         try:
@@ -850,221 +818,38 @@ def main(limit: int | None) -> None:
         except Exception as e:  # noqa: BLE001
             print(f"[calls] intimation {url[-40:]}: {str(e)[:80]}")
             return None
-    from narrativ.packs import _text as PK_text
-    from narrativ.packs import new_documents as PK_new
-    from narrativ import requeue as RQ
-    for s in to_audit:  # idea 2: results due soon, a scheduled call, or results out and the call not yet: review after it
+    wait_of = {}
+    for s in QB.audit_order(syms, dec, rank_of):  # idea 2: results due soon, a scheduled call, or results out and the call not yet: review after it
         rd = (cal.get(s) or {}).get("date")
         sc = LC.scheduled_call(s, ann_st, today, intimation_text) if (calls.get(s) or call_of(s) or {}).get("state") != "found" else None
-        why = LC.waiting(call_of(s), today, rd, (sc or {}).get("date"))
-        if why:
-            waits.append(s)
-            dec[s]["missing"] = [why] + list(dec[s].get("missing") or [])
-            continue
-        if dec[s].get("incomplete") or dec[s].get("verified") == "pending":  # R7 / R8: complete what the passed review lacks
-            gaps = dec[s].get("incomplete") or [m.replace("Verification pending: ", "") for m in dec[s].get("missing") or []
-                                                if m.startswith("Verification pending: ")]
-            nd = (theses.get(s) or {}).get("no_dated_driver") or {}
-            ndd = iso_date(nd.get("date"))
-            # the gaps are plain() text ("No dated driver ..."): issue log 33dc480e61 (29 Nov 2026)
-            if (RQ.driver_gap_only(gaps) and ndd and (today - ndd).days < config.RECENT_RESEARCH_DAYS
-                    and not PK_new((ex.get(s) or {}).get("filings"), (raw_theses.get(s) or theses.get(s) or {}).get("updated"))):
-                dec[s]["missing"] = [f"No dated driver in the filings Narrativ.ai read on {ndd}: back in the research queue when a new "
-                                     "document is filed"] + list(dec[s].get("missing") or [])
-                continue
-            q(s, f"rules say {dec[s].get('candidate') or dec[s]['d']}: the review passed but the research is not complete "
-                 "(RULES.md R7, R8; no verified badge until it is): " + "; ".join(gaps[:6]), "review", {"checks": aflags[s], "complete": gaps}, "complete")
-            continue
-        q(s, f"rules say {dec[s]['candidate']}: full review (verify every number, connect the dots, verdict) before it is shown as buyable",
-          "review", {"checks": aflags[s]}, "candidate")
-    # queue hygiene (narrativ/overdue.py): overdue kill switches / must-go-right items / promises go first among the rechecks,
-    # and a recheck is only queued when there is something to check: a real new document (not a cover letter, audio link or
-    # call intimation) filed since the thesis was updated, a new announcement, or an overdue item
-    from narrativ import overdue as OD, packs as PK
-
-    def new_docs(s):
-        return PK.new_documents((ex.get(s) or {}).get("filings"), (raw_theses.get(s) or theses.get(s) or {}).get("updated"))
-    hold_buy = {s for s in syms if dec[s].get("d") in ("Strong Buy", "Buy", "Hold") or dec[s].get("candidate") in ("Strong Buy", "Buy")}
-    odp = OD.plan(raw_theses, mem, today, new_docs, hold_buy, config.OVERDUE_COOLDOWN_DAYS, verified=theses)
-    od_syms = {s for s, _, _ in odp["overdue"]}
-
-    def q_overdue(top):
-        for s, items, is_top in odp["overdue"]:
-            if is_top == top:
-                nd = new_docs(s)
-                q(s, OD.reason(items), "recheck", {"overdue": items[:8], "filings": nd[:3]}, "overdue_top" if top else "overdue")
-    q_overdue(True)  # a kill switch past due on a Buy / Hold: above everything except reviews
-    # RULES.md R4: scores say Buy and only the dated trigger is missing: research can supply it (dated, quoted driver)
-    # stocks where the free readers found a dated, verified forward statement go first (narrativ/reader.py; Claude still confirms)
-    fwd = json.loads((OUT / "forward.json").read_text()).get("stocks", {}) if (OUT / "forward.json").exists() else {}
-    for s in sorted([s for s in syms if [g[:2] for g in dec[s].get("gates") or []] == ["R4"]],
-                    key=lambda s: (not (fwd.get(s) or {}).get("dated"), readiness(s)))[:6]:
-        q(s, "scores say Buy but no dated trigger (RULES.md R4): find an order win, commissioning date or guidance raise with its date",
-          "enrich", pos="trigger")
-    q_overdue(False)
-    def new_since(e, th):
-        """Filed after the last research, or re-typed red (red_seen, a rule fix) on or after it: research dates have no time,
-        so a same-day research may predate the re-typing; it stays queued until a later research day (at most a day of repeats)."""
-        r = researched_on(th)
-        return (e.get("date") or "") > r or (e.get("red_seen") or "") >= r
-    for sev, why in (("red", "bad news filed since the last research: check kill switches and the thesis"),):
-        for s, th in theses.items():
-            evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == sev and new_since(e, th) and EV.sourced(e)] or unread_bad_news(s)
-            if evs:  # unread_bad_news: a Buy held by bad news stays queued until a recheck records news_read
-                q(s, why, "recheck", {"events": evs[:5]}, "bad_news")
-    try:  # ledger stage 4: a material target behind, missed, lowered or not restated since the last research -> recheck
-        from narrativ import monitor as _MO
-        for s, th in theses.items():
-            bad = [x for x in _MO.context(s, today)["signals"] if x.get("material") == 1 and x.get("dir") in ("bad", "flag")
-                   and x.get("kind") != "filing" and x.get("date", "") > researched_on(th)]
-            if bad:
-                q(s, "a material forward target went wrong since the last research (behind, missed, lowered or not restated): "
-                     "check it against the filings and the thesis", "recheck", {"targets": [{k: x.get(k) for k in ("status", "text", "date")}
-                                                                                         for x in bad[:5]]}, "target")
-    except Exception as e:  # noqa: BLE001
-        print(f"[ledger] queue: {e}")
-    for s, th in theses.items():
-        u = th.get("updated")
-        new = [x for x in new_docs(s) if u and "transcript" in str(x.get("text", "")).lower()]
-        if new:
-            q(s, "new transcript filed: re-check promises and kill switches", "recheck", {"filings": new[:3]}, "transcript")
-    for s, th in theses.items():  # AlphaStreet removed (owner, 28 Nov 2026): quotes citing its transcription move to the company's own
-        n_as = json.dumps(th).count("api.alphastreet.co.in")
-        if n_as:
-            q(s, f"{n_as} quote(s) cite AlphaStreet's transcription, which is no longer used: re-source each quote from the exchange or "
-                 "company transcript of the same call (same words), or drop it if the official transcript does not have it", "recheck",
-              {"alphastreet_quotes": n_as}, "resource")
-    for s, rep in (vreport or {}).items():  # quotes whose source link is dead: research swaps in a live copy of the same document
-        dead = sorted({r["reason"].split(": ", 1)[1].split(" -> ")[0] for r in (rep or {}).get("rejected") or [] if str(r.get("reason", "")).startswith("source not reachable: ")})
-        if dead and s in theses:
-            q(s, "source link no longer opens: replace it with a live copy of the same document (NSE archive, BSE AttachHis, company site) and keep the quote", "recheck", {"dead_links": dead[:5]}, "dead_link")
-    for s, rec in sorted(mem.items(), key=lambda kv: -(ev.get(kv[0]) or {}).get("pr", 0)):
-        due = [c for c in rec.get("checkpoints", []) if c["status"] == "due"]
-        if due and s in theses and (s in od_syms or new_docs(s)):  # nothing new to read and nothing overdue: no recheck
-            q(s, "checkpoint due and a new document is filed", "recheck", {"checkpoints": due}, "checkpoint")
-    def evs_any(s, th):  # any announcement filed since the last research
-        return OD.events_since((mem.get(s) or {}).get("events"), th)
-    for s, th in theses.items():  # watch: inspection observations (VAI, Form 483), court / tax / pollution board orders
-        evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == "watch" and new_since(e, th)]
-        if evs:
-            q(s, "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): "
-                 "open the filing, check kill switches and the thesis", "recheck", {"events": evs[:5]}, "watch")
-    for s, th in theses.items():
-        evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == "green" and (e.get("date") or "") > researched_on(th)]
-        if evs:
-            q(s, "new announcement since the last research (order, capacity, approval or corporate action): update triggers", "recheck", {"events": evs[:5]}, "news")
-        d = px.get(s)
-        if d is not None and len(d) > 11:
-            c = d["Close"]
-            r1, r10 = float(c.iloc[-1] / c.iloc[-2] - 1) * 100, float(c.iloc[-1] / c.iloc[-11] - 1) * 100
-            if (r1 <= -10 or r10 <= -20) and (s in od_syms or new_docs(s) or evs_any(s, th)):  # a shock with nothing filed has nothing to check
-                q(s, f"price shock ({r1:+.1f}% today, {r10:+.1f}% in 10 sessions): look for a filed reason", "recheck", pos="shock")
-    # decision-first: stocks that would be Buy-rated if a verified forward driver existed, then flagged filings to review,
-    # then the rest of the funnel by priority (each gets a pack prepared by narrativ.packs)
-    def has_driver(s):
-        th = theses.get(s) or {}
-        return bool((th.get("scan_raw") or {}).get("guidance") or (th.get("scan_raw") or {}).get("order_book") or th.get("drivers")
-                    or any(p.get("status") == "pending" for p in th.get("promises", [])))
-    def fresh(s):  # researched recently: an enrich now would mostly re-read the same documents
-        th = theses.get(s) or raw_theses.get(s) or {}
-        r = researched_on(th)
-        return r > "2000" and (today - date.fromisoformat(r)).days < config.RECENT_RESEARCH_DAYS
-    def no_story_hold(s):  # the quick check found no story: no new hunt until something new is filed or 90 days pass (phase 2)
-        t = (raw_theses.get(s) or {}).get("triage") or {}
-        d = iso_date(t.get("date"))
-        return t.get("outcome") == "no_story" and bool(d) and (today - d).days < config.THESIS_STALE_DAYS and not new_docs(s)
-    n_enrich = [0]
-    def enrich(s, why, pos=None):
-        # a never-studied stock is a first study (quick check first), not a driver hunt: with no caps the hunts took all 500+
-        # of them on 28 Nov 2026 and the first-study list came out empty
-        if s not in raw_theses:
-            return
-        if (config.ENRICH_PER_DAY is None or n_enrich[0] < config.ENRICH_PER_DAY) and not fresh(s) and s not in seen and not no_story_hold(s):
-            n_enrich[0] += 1
-            q(s, why, "enrich", pos=pos)
-    near = [s for s in top if not has_driver(s) and all(0 < ev[s]["L"][k]["t"] <= 3 for k in ("surv", "qual", "val"))]
-    near.sort(key=lambda s: not (fwd.get(s) or {}).get("dated"))  # stable: the free readers found a dated row -> first, then priority
-    for s in near:
-        enrich(s, f"one forward driver away from a Buy/Hold call (priority {ev[s]['pr']})", "near")
-    # researched but no outlook scan (consistency check K3, owner 28 Nov 2026: "every information ties back to the stock"):
-    # drivers were added without the scan, so the Outlook level cannot be rated; Claude writes the scan, highest priority first
-    no_scan = sorted([s for s, th in theses.items() if th.get("drivers") and not (th.get("scan_raw") or th.get("scan")) and s in ev],
-                     key=lambda s: -ev[s]["pr"])
-    for s in no_scan[:config.SCAN_GAP_PER_DAY]:
-        q(s, "outlook scan missing: the research has drivers but no scan (guidance, order book, must-go-right items, kill switches, "
-             "bull / base / bear): write the scan from the latest call and results", "enrich", {"complete": ["outlook scan"]}, "no_scan")
-    for s, gp in odp["gaps"][:config.GAP_ENRICH_PER_DAY]:  # scan items with no quote / source / due date: only Claude can fill them
-        q(s, OD.gap_reason(gp), "enrich", {"scan_gaps": gp[:8]}, "gaps")
-    for s in top:
-        fl = [k for k, v in (annc.get(s) or {}).items() if v and v[0] == 1 and k in ("A2", "A4", "G2")
-              and k not in ((theses.get(s) or {}).get("flag_reviews") or {})]
-        if fl:
-            q(s, f"subject-line red flag(s) {', '.join(fl)}: open the filing, confirm or dismiss", "review_flag", {"flags": fl}, "flag")
-    for s in top:
-        if not has_driver(s):
-            enrich(s, f"no forward driver yet (priority {ev[s]['pr']})", "no_driver")
-    for s, th in theses.items():
-        if OD.stale_due(th, today, config.THESIS_STALE_DAYS, lambda s=s, th=th: s in od_syms or new_docs(s) or evs_any(s, th)):
-            q(s, OD.STALE_REASON, "recheck", pos="stale")
-    # grading (owner, 30 Nov 2026: "on the promise tracking, can we also add them in queue"): drivers' forward targets past due
-    # and not graded, after every other group, no cap (narrativ/overdue.py plan "grade"; cooldown and new-document rules as overdue)
-    for s, items in odp["grade"]:
-        q(s, OD.grade_reason(items), "recheck", {"overdue": items[:8], "filings": new_docs(s)[:3]}, "grade")
-    grade_of = dict(odp["grade"])
-    for x in queue + spill:  # a stock queued in an earlier group carries its ungraded targets into the pack
-        if x["symbol"] in grade_of and "overdue" not in x:
-            x["overdue"] = grade_of[x["symbol"]][:8]
-    # unexplained price falls (narrativ/pricebreak.py; owner, 30 Nov 2026: no cap): good stocks first, then the rest, by priority;
-    # a stock already queued for something else carries the ask on its item instead
-    try:  # fail-soft: a price-break error must not stop the queue being written
+        wait_of[s] = LC.waiting(call_of(s), today, rd, (sc or {}).get("date"))
+    pb_items = []
+    try:  # unexplained price falls (narrativ/pricebreak.py; owner, 30 Nov 2026): good stocks first, then the rest, by priority
         pb_list = PBK.to_research(pbr, {s: ev[s]["L"] for s in pbr if s in ev}, {s: ev[s]["pr"] for s in pbr if s in ev})
+        pb_items = [{"symbol": s, "good": g, "priority": (ev.get(s) or {}).get("pr"), "line": pbr[s]["line"], "window": pbr[s]["window"]}
+                    for s, g in pb_list]
         # saved for the queue refill between daily runs (narrativ/refill.py; owner, 30 Nov 2026), in this order
-        (OUT / "price_breaks.json").write_text(json.dumps({"date": str(today), "items": [
-            {"symbol": s, "good": g, "priority": (ev.get(s) or {}).get("pr"), "line": pbr[s]["line"], "window": pbr[s]["window"]}
-            for s, g in pb_list]}, ensure_ascii=False, default=str))
-        for s, g in pb_list:
-            ask = PBK.reason(pbr[s], g)
-            cur = next((x for x in queue + spill if x["symbol"] == s), None)
-            if cur is not None:
-                cur["price_break"] = ask
-                continue
-            q(s, ask, "recheck" if s in raw_theses else "enrich",
-              {"price_break": pbr[s]["line"]} | ({} if s in raw_theses else {"first_study": True}),
-              "price_break" if g else "price_break_other")
+        (OUT / "price_breaks.json").write_text(json.dumps({"date": str(today), "items": pb_items}, ensure_ascii=False, default=str))
     except Exception as e:  # noqa: BLE001
         print(f"[pricebreak] queue failed: {type(e).__name__}: {e}")
-    gap_of = dict(odp["gaps"])
-    for x in queue:  # every queued stock carries its scan gaps into the pack
-        if x["symbol"] in gap_of and "scan_gaps" not in x:
-            x["scan_gaps"] = gap_of[x["symbol"]][:8]
-    from narrativ import requeue as RQ
-    RQ.label_positions(queue)  # why_pos: each item's group and place, in plain words (owner, 28 Nov 2026)
-    # live feed (owner, 28 Nov 2026: "if we are done with top priority items, then we can feed the unread stories"): stocks that
-    # pass every check, have enough data to score and were never studied; free readers' dated finds first, then priority
-    first = [s for s in sorted(infunnel, key=lambda s: (not (fwd.get(s) or {}).get("dated"), -ev[s]["pr"]))
-             if s not in raw_theses and s not in seen and ev[s]["vd"] != "Not enough data"][:config.FIRST_STUDY_PACKS]
-    from narrativ.next import first_study_item
-    backlog = [{**x, "why_pos": "Missed today's queue cap; served when the queue's earlier work is done"} for x in spill] + [
-        {**first_study_item(s, (mem.get(s) or {}).get("name"), ev[s]["pr"], ev[s]["vd"]),
-         "why_pos": f"Never studied: {i + 1} of {len(first)} unread stories, served when the queue's top work is done"}
-        for i, s in enumerate(first)]
-    # promise history (narrativ/promisehist.py; owner, 30 Nov 2026: "upto 2 - 3 years of calls would be good"): every researched
-    # stock whose past calls are not read back 3 years, after all other work, no cap; verified Buys, Buy candidates, readiness.
-    # Kept out of the packs (the item lists its past calls); written to backlog.json after the backlog
-    from narrativ import promisehist as PH
-    hist_items, in_q = [], seen | {x["symbol"] for x in backlog}
-    for s in sorted((s for s in raw_theses if s in dec and s not in in_q),
-                    key=lambda s: PH.order_key(dec[s].get("d"), dec[s].get("verified"), dec[s].get("candidate"), rank_of.get(s))):
-        try:
-            rows_ = CM.rows_for(s, cm_st, ann_st, bse_ann, today)[0]
-        except Exception:  # noqa: BLE001
-            rows_ = []
-        if (h := PH.item(s, (mem.get(s) or {}).get("name"), raw_theses.get(s), rows_, today)):
-            hist_items.append(h)
-    for i, h in enumerate(hist_items):
-        h["why_pos"] = (f"Promise history: {i + 1} of {len(hist_items)}, served after all other work (verified Buys first, then Buy "
-                        "candidates, then how ready it is to buy)")
-    print(f"[queue] grading {len(odp['grade'])} stocks, promise history {len(hist_items)} stocks")
+    hist_rows = {}
+    for s in raw_theses:  # past call transcripts for promise history (narrativ/promisehist.py)
+        if s in dec:
+            try:
+                hist_rows[s] = CM.rows_for(s, cm_st, ann_st, bse_ann, today)[0]
+            except Exception:  # noqa: BLE001
+                hist_rows[s] = []
+    qst = QB.snapshot(today, syms, ev, dec, rank_of, infunnel, top, aflags, wait_of, requested, ex, fwd, annc,
+                      {s: v for s in syms if s in px and (v := QB.shock(px[s]["Close"]))}, vreport, pb_items, hist_rows, theses,
+                      raw_theses)
+    try:
+        QB.save(qst)
+    except Exception as e:  # noqa: BLE001
+        print(f"[queue] state not saved: {type(e).__name__}: {e}")
+    qb = QB.build(qst, theses, raw_theses, mem, today)
+    queue, backlog, hist_items, waits = qb["queue"], qb["backlog"], qb["history"], qb["waits"]
+    for s, why in qb["notes"].items():  # the latest call or a held no-dated-driver search: the decision says why it waits
+        dec[s]["missing"] = [why] + list(dec[s].get("missing") or [])
     queued = {x["symbol"] for x in queue if x["task"] in ("scan", "triage", "enrich", "review_flag", "audit", "review")} | set(req_syms)
     qpos = {x["symbol"]: i + 1 for i, x in reversed(list(enumerate(queue)))}
     for s in syms:  # Not rated: name the gap (filed data, research not done yet, or researched without a driver)
@@ -1076,17 +861,13 @@ def main(limit: int | None) -> None:
     print(f"[run] decisions {pd.Series([d['d'] for d in dec.values()]).value_counts().to_dict()}")
     H.mark("research queue")
     if not limit:
+        # research packs are built by their own job after this run (packs.yml: python -m narrativ.packs build; owner, 30 Nov 2026),
+        # only when their inputs changed; this run writes a light pack for an item that has none (the fallback until that job
+        # has run) and the free readers' document index
         try:
             from narrativ import packs
-            for x in queue:  # every pack says whether the latest call is in it (idea 1)
-                call_of(x["symbol"])
-            from narrativ import blocked as BL
-            from narrativ.next import feed_order
-            pb = packs.build(feed_order(queue + backlog), today, ann_st, ex, dec, ev, mx, annc, theses, mem, MX.val, aflags, calls=calls,
-                             max_minutes=config.PACK_MINUTES,
-                             sites={x["symbol"]: (fund.get(x["symbol"]) or {}).get("website") for x in queue + backlog},
-                             blocked=BL.live(raw_theses, today))
-            H.source("company website documents", tried=pb.get("website_tried"), found=pb.get("website_found"))
+            from narrativ import requeue as RQ
+            n_light = RQ.light_packs(queue + backlog, raw_theses, theses)
             packs.doc_index(syms, ann_st, ex, today, rank_of, queue + backlog)  # what the free readers read next (narrativ/reader.py)
             pk = [json.loads(f.read_text()) for f in (OUT / "packs").glob("*.json")]
             dd = [d for x in pk for d in x.get("documents", [])]
@@ -1095,16 +876,16 @@ def main(limit: int | None) -> None:
                      found_not_readable=sum(1 for c in lc if c.get("state") == "found" and not c.get("in_pack")),
                      missing=sum(1 for c in lc if c.get("state") == "missing"), no_filed_quarter=sum(1 for x in pk if x.get("task") in ("review", "audit") and not x.get("latest_call")),
                      waiting=len(waits), stale_reviews=sum(1 for s in syms if any("latest earnings call was available" in str(m) for m in dec[s].get("missing") or [])))
-            H.source("research packs", packs=len(pk), with_transcript=sum(1 for x in pk if any(d.get("kind") == "transcript" for d in x.get("documents", []))),
+            H.source("research packs", packs=len(pk), from_packs_job=sum(1 for x in pk if x.get("built")), light=sum(1 for x in pk if x.get("light")),
+                     light_written=n_light, with_transcript=sum(1 for x in pk if any(d.get("kind") == "transcript" for d in x.get("documents", []))),
                      no_call=sum(1 for x in pk if x.get("no_call_note")), documents=len(dd),
                      first_study_results_or_annual_report=sum(1 for x in pk if x.get("docs_basis") not in (None, "call")),
-                     first_study_fallback_not_reached=sum(1 for x in pk if x.get("fallback_checked") is False),
                      poor_text=sum(1 for d in dd if (d.get("quality") or {}).get("grade") == "poor"),
                      weak_text=sum(1 for d in dd if (d.get("quality") or {}).get("grade") == "weak"))
         except Exception as e:  # noqa: BLE001
             print(f"[packs] failed: {e}")
 
-    H.mark("research packs")
+    H.mark("light packs and reader index")
 
     # ---------- Market mood (replaces RISK ON / CAUTION / RISK OFF) ----------
     try:
@@ -1482,4 +1263,11 @@ def main(limit: int | None) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, help="cap the universe (testing)")
-    main(ap.parse_args().limit)
+    ap.add_argument("--queue-only", action="store_true", help="rebuild queue.json / backlog.json from the stored state of the "
+                    "last daily build, no download, no app file (narrativ/queuebuild.py)")
+    a = ap.parse_args()
+    if a.queue_only:
+        from narrativ import queuebuild
+        queuebuild.main()
+    else:
+        main(a.limit)

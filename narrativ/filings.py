@@ -10,16 +10,18 @@ Stored per stock in data/financials/<SYMBOL>.json as parsed numbers only (no raw
 Every quarter keeps the filing URL and filing date, so each app value can show where it came from.
 BSE-only stocks are not covered here yet; metrics fall back to Yahoo statements, labelled as such.
 """
+import copy
 import json
 import os
 import re
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
 
-from . import config, netlog
+from . import config, netlog, sameday
 
 DIR = Path("data/financials")
 BASE = "https://www.nseindia.com"
@@ -81,20 +83,64 @@ def _iso(s: str | None) -> date | None:
         return None
 
 
+# One warm-up per NSE host per run (narrativ/sameday.py; owner, 30 Nov 2026): a new NSESession takes a copy of the cookies
+# the last warm-up on its host set, while they are younger than WARM_MINUTES and none has expired, instead of two more GETs
+# (the daily run opened ~15 sessions, ~30 warm-up requests). A 401 / 403 still warms the session itself and replaces the
+# shared cookies, as before. In memory only: a new process (run) always warms once. NARRATIV_FRESH=0: every session warms.
+WARM_MINUTES = 30
+_warm_lock = threading.Lock()
+_warm_jar: dict[str, tuple[float, list]] = {}  # host base url -> (time of the warm-up, cookies it set)
+
+
+def _shared_cookies(base: str) -> list | None:
+    with _warm_lock:
+        got = _warm_jar.get(base)
+    if not got or time.time() - got[0] >= WARM_MINUTES * 60:
+        return None
+    soon = time.time() + 60
+    if any(c.expires is not None and c.expires < soon for c in got[1]):
+        return None
+    return got[1]
+
+
+def _keep_cookies(base: str, jar) -> None:
+    try:
+        cookies = [copy.copy(c) for c in jar]
+        if cookies:
+            with _warm_lock:
+                _warm_jar[base] = (time.time(), cookies)
+    except Exception:  # noqa: BLE001  a session without a cookie jar (tests): nothing to share
+        pass
+
+
 class NSESession:
     def __init__(self):
         self.s = requests.Session()
         self.s.headers.update(UA)
         self.calls = 0
-        self._warm()
+        self._warm(shared=True)
 
-    def _warm(self, base=None):
+    def _warm(self, base=None, shared=False):
+        """Cookies for `base` (www.nseindia.com by default): two page GETs, or with `shared` a copy of the cookies a
+        warm-up on the same host set earlier in this run (WARM_MINUTES)."""
         base = base or BASE
+        if shared and sameday.enabled():
+            got = _shared_cookies(base)
+            if got:
+                for c in got:
+                    self.s.cookies.set_cookie(copy.copy(c))
+                netlog.cache("nse_api", reused=1)  # warm-up cookies reused within the run
+                return
+        netlog.cache("nse_api", fetched=1)
+        ok = False
         for u in (base + "/", base + "/companies-listing/corporate-integrated-filing"):
             try:
-                self.s.get(u, timeout=20)
+                r = self.s.get(u, timeout=20)
+                ok = ok or getattr(r, "status_code", 0) == 200
             except Exception:  # noqa: BLE001
                 pass
+        if ok:  # share only cookies from a warm-up that worked (code review, 30 Nov 2026)
+            _keep_cookies(base, getattr(self.s, "cookies", None) or [])
 
     def get(self, url, params=None, as_json=True, tries=3):
         """NSE serves the same API on www.nseindia.com and www.nseindia.in (the nse library moved to .in in v5.1.3; both
@@ -104,7 +150,7 @@ class NSESession:
         out = self._get(url, params, as_json, tries)
         alt = _other_host(url)
         if out is None and self._blocked and alt:
-            self._warm(_base_of(alt))
+            self._warm(_base_of(alt), shared=True)
             out = self._get(alt, params, as_json, 2)
         return out
 
@@ -461,9 +507,15 @@ def _ts(s: str | None) -> datetime | None:
 
 def recent_filers(ns: "NSESession", today: date, days: int = RECENT_DAYS) -> dict[str, datetime]:
     """Every company that filed or revised quarterly results in the last `days` days, market-wide (paged list):
-    {SYMBOL.NS: latest filing time (UTC)}. Late filers, standalone-then-consolidated and revisions all show up here."""
+    {SYMBOL.NS: latest filing time (UTC)}. Late filers, standalone-then-consolidated and revisions all show up here.
+    A rerun within sameday.LIST_MINUTES of a complete read of the same window reuses that read (narrativ/sameday.py)."""
+    key = f"{today - timedelta(days=days)}..{today}"
+    hit = sameday.cached("filings_list", lambda b: {k: datetime.fromisoformat(v) for k, v in json.loads(b).items()}, key=key)
+    if hit is not None:
+        print(f"[filings] market-wide list: {len(hit)} companies, read earlier today (reused)")
+        return hit
     out: dict[str, datetime] = {}
-    page, got = 1, 0
+    page, got, total, saw_total = 1, 0, 0, False
     while page <= 20:
         d = ns.get(BASE + "/api/integrated-filing-results", {"index": "equities", "type": "Integrated Filing- Financials",
                                                               "from_date": f"{today - timedelta(days=days):%d-%m-%Y}",
@@ -476,10 +528,14 @@ def recent_filers(ns: "NSESession", today: date, days: int = RECENT_DAYS) -> dic
                 k = f"{sym}.NS"
                 out[k] = max(out.get(k, t), t)
         got += len(rows)
-        if not rows or got >= int((d or {}).get("totalCount") or 0):
+        total = int(d.get("totalCount") or 0) if isinstance(d, dict) else 0
+        saw_total = saw_total or total > 0
+        if not rows or got >= total:
             break
         page += 1
     print(f"[filings] market-wide list: {got} filings by {len(out)} companies in the last {days} days")
+    if got and saw_total and got >= total:  # read to the end (NSE stated the total): kept for a rerun
+        sameday.done("filings_list", key=key, data=json.dumps({k: v.isoformat() for k, v in out.items()}))
     return out
 
 

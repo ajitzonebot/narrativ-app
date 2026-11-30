@@ -61,21 +61,28 @@ def _fetch(ns, a: date, b: date) -> list[dict] | None:
 
 def refresh(today: date, max_minutes: float = 6) -> dict:
     """Full load once (oldest window last), then the last DAILY_DAYS. -> store {rows: {key: row}, loaded_to}"""
+    from . import sameday
     from .filings import NSESession
-    st, ns, t0 = _load(), NSESession(), time.time()
+    st, t0 = _load(), time.time()
     windows = [(max(today - timedelta(days=DAILY_DAYS), FIRST), today)]
     lo = date.fromisoformat(st["loaded_to"]) if st.get("loaded_to") else today - timedelta(days=DAILY_DAYS)
     while lo > FIRST and len(windows) < 40:
         a = max(lo - timedelta(days=30), FIRST)
         windows.append((a, lo))
         lo = a
-    n_new, reached = 0, st.get("loaded_to")
-    for a, b in windows:
+    # same-day reuse (narrativ/sameday.py): the last DAILY_DAYS read in full by a run that ended less than
+    # sameday.LIST_MINUTES ago are not read again (the store already holds them); a load still in progress goes on
+    reuse = bool(st.get("rows")) and sameday.recent("ratings", key=today)
+    todo = windows[1:] if reuse else windows
+    ns = NSESession() if todo else None
+    n_new, reached, daily_ok = 0, st.get("loaded_to"), False
+    for a, b in todo:
         if time.time() - t0 > max_minutes * 60:
             break
         rows = _fetch(ns, a, b)
         if rows is None:
             break
+        daily_ok = daily_ok or (a, b) == windows[0]
         for r in rows:
             k = _key(r)
             if k not in st["rows"]:
@@ -86,6 +93,8 @@ def refresh(today: date, max_minutes: float = 6) -> dict:
     st["loaded_to"] = reached or str(windows[0][0])
     STORE.parent.mkdir(parents=True, exist_ok=True)
     STORE.write_bytes(gzip.compress(json.dumps(st, separators=(",", ":"), ensure_ascii=False).encode(), mtime=0))  # same data, same bytes: R2 copy skipped
+    if daily_ok:
+        sameday.done("ratings", key=today)
     print(f"[ratings] {len(st['rows'])} actions stored ({n_new} new), loaded back to {st['loaded_to']}, {time.time() - t0:.0f}s")
     return st
 

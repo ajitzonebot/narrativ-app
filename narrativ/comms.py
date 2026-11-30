@@ -94,6 +94,7 @@ def _months(today: date, n: int = MONTHS) -> list[tuple[int, int]]:
 def refresh(today: date, max_minutes: float = 8) -> dict:
     """Fetch months missing from the store or still open (newest first), within the time budget. Loaded months read only the
     days since the last run (2-day overlap), as narrativ.announcements does."""
+    from . import sameday
     from .announcements import _fetch_range, _month_bounds, _pdate
     from .filings import NSESession
     st = _load()
@@ -107,12 +108,19 @@ def refresh(today: date, max_minutes: float = 8) -> dict:
         if not got or got <= (end + timedelta(days=3)).isoformat():
             need.append((y, m))
     ns, t0, calls, last = None, time.time(), 0, st.get("last")
+    # same-day reuse (narrativ/sameday.py), as in narrativ.announcements: a month read up to today less than
+    # sameday.LIST_MINUTES ago is not read again; the window logic below is unchanged
+    reuse, skipped, whole = sameday.may_reuse("nse_comms", key=today), 0, True
     for y, m in need:
         if time.time() - t0 > max_minutes * 60:
+            whole = False
             break
         a, b = _month_bounds(y, m)
         b = min(b, today)
         k = f"{y}-{m:02d}"
+        if reuse and st["months"].get(k) == today.isoformat():
+            skipped += 1
+            continue
         if last and st["months"].get(k) and date.fromisoformat(last) - timedelta(days=2) >= a:
             a = date.fromisoformat(last) - timedelta(days=2)
         ns = ns or NSESession()
@@ -125,6 +133,7 @@ def refresh(today: date, max_minutes: float = 8) -> dict:
                 break
             rows += got
         if not ok:
+            whole = False
             print(f"[comms] {k} fetch failed, keeping stored rows")
             continue
         lo, hi = a.isoformat(), b.isoformat()
@@ -144,14 +153,18 @@ def refresh(today: date, max_minutes: float = 8) -> dict:
         st["months"][k] = today.isoformat()
         if k == f"{today.year}-{today.month:02d}":
             st["last"] = today.isoformat()
+    from . import netlog
+    netlog.cache("nse_api", reused=skipped, fetched=len(need) - skipped)  # months read earlier today vs months read now
     keep = {f"{y}-{m:02d}" for y, m in _months(today)}
     st["months"] = {k: v for k, v in st["months"].items() if k in keep}
     cut = f"{min(keep)}-01"
     st["rows"] = {s: sorted((r for r in rs if r[0] >= cut), key=lambda r: r[0], reverse=True) for s, rs in st["rows"].items()}
     st["rows"] = {s: rs for s, rs in st["rows"].items() if rs}
     _save(st)
-    print(f"[comms] {len(need)} month(s) due, {calls} calls, {len(st['rows'])} companies, "
-          f"{sum(len(v) for v in st['rows'].values())} rows, covered from {covered_from(st, today)}, {time.time() - t0:.0f}s")
+    if whole and not skipped:
+        sameday.done("nse_comms", key=today)
+    print(f"[comms] {len(need)} month(s) due{f' ({skipped} read earlier today, reused)' if skipped else ''}, {calls} calls, "
+          f"{len(st['rows'])} companies, {sum(len(v) for v in st['rows'].values())} rows, covered from {covered_from(st, today)}, {time.time() - t0:.0f}s")
     return st
 
 

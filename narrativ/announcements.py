@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import docfunnel, events
-from . import netlog
+from . import netlog, sameday
 from .filings import NSESession
 
 STORE = Path("data/source_cache/announcements.json.gz")
@@ -207,15 +207,22 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
         got = st["months"].get(k)
         if not got or got <= (end + timedelta(days=3)).isoformat():  # still open, or fetched before it closed
             need.append((y, m))
-    netlog.cache("nse_api", reused=len(months) - len(need), fetched=len(need))  # closed months kept vs months read (since the last run)
+    # counted after the loop: closed months kept and months read earlier today (reused) vs months read now
     ns, t0, calls = None, time.time(), 0
     last = st.get("last")  # date of the last successful daily fetch
+    # same-day reuse (narrativ/sameday.py): a month read up to today by a run that ended less than sameday.LIST_MINUTES
+    # ago is not read again; the window logic below (days since the last run, 2-day overlap) is unchanged
+    reuse, skipped, whole = sameday.may_reuse("nse_announcements", key=today), 0, True
     for y, m in need:
         if time.time() - t0 > max_minutes * 60:
+            whole = False
             break
         a, b = _month_bounds(y, m)
         b = min(b, today)
         k = f"{y}-{m:02d}"
+        if reuse and st["months"].get(k) == today.isoformat():
+            skipped += 1
+            continue
         # loaded months: only the days since the last run (2-day overlap for late-published items), merged into the store
         delta = bool(last and st["months"].get(k) and date.fromisoformat(last) - timedelta(days=2) >= a)
         if delta:
@@ -230,6 +237,7 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
                 break
             rows += got
         if not ok:
+            whole = False
             print(f"[ann] {y}-{m:02d} fetch failed, keeping stored rows")
             continue
         old = (today - date(y, m, 1)).days > RECENT_DAYS + 31
@@ -259,6 +267,7 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
         st["months"][k] = today.isoformat()
         if k == f"{today.year}-{today.month:02d}":
             st["last"] = today.isoformat()
+    netlog.cache("nse_api", reused=len(months) - len(need) + skipped, fetched=len(need) - skipped)
     for sym in st["rows"]:
         st["rows"][sym].sort(key=lambda r: r[0], reverse=True)
     if time.time() - t0 < max_minutes * 60:
@@ -268,8 +277,11 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
     st["rows"] = {s: [r for r in rs if r[0] >= cut and (r[0] >= cut_recent or _KEEP_OLD.search(f"{r[1]} {r[2]}") or DEV.search(f"{r[1]} {r[2]}") or (len(r) > 5 and r[5] in ("Transcript", "Investor presentation")))] for s, rs in st["rows"].items()}
     st["since"] = min(st["months"]) if st["months"] else None
     _save(st)
+    if whole and not skipped:  # every due month read in this run: a rerun within the window reuses them
+        sameday.done("nse_announcements", key=today)
     n = sum(len(v) for v in st["rows"].values())
-    print(f"[ann] {len(need)} month(s) due, {calls} calls, {len(st['rows'])} companies, {n} rows kept, {time.time() - t0:.0f}s")
+    print(f"[ann] {len(need)} month(s) due{f' ({skipped} read earlier today, reused)' if skipped else ''}, {calls} calls, "
+          f"{len(st['rows'])} companies, {n} rows kept, {time.time() - t0:.0f}s")
     return st
 
 

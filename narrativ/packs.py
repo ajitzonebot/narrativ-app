@@ -12,7 +12,7 @@ import io
 import json
 import re
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import netlog
@@ -481,10 +481,12 @@ def nse_annual_reports(sym: str, ns, today: date) -> list[dict]:
     return rows
 
 
-def annual_report_doc(sym: str, ann_st: dict, today: date, ns) -> dict | None:
-    """The latest annual report (PDF, AR_DAYS): NSE's annual-report list, else an announcement whose subject names it."""
+def annual_report_doc(sym: str, ann_st: dict, today: date, ns, fetch: bool = True) -> dict | None:
+    """The latest annual report (PDF, AR_DAYS): NSE's annual-report list, else an announcement whose subject names it.
+    fetch=False: NSE's list only as cached (the packs job's fingerprint asks nothing)."""
     since = str(today - timedelta(days=AR_DAYS))
-    rows = [r for r in nse_annual_reports(sym, ns, today) if r["date"] >= since]
+    listed = nse_annual_reports(sym, ns, today) if fetch else (_ar_store().get(sym) or {}).get("rows") or []
+    rows = [r for r in listed if r["date"] >= since]
     r = next((x for x in rows if x["url"].lower().split("?")[0].endswith(".pdf")), None)  # newest listed PDF (some are .zip)
     if r:
         return {"kind": "annual_report", "date": r["date"], "title": f"Annual report {r['fy']} (NSE annual reports)", "url": r["url"]}
@@ -766,18 +768,26 @@ def _no_link(sym: str, value: str) -> str:
 
 def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev: dict, mx: dict, annc: dict, theses: dict,
           mem: dict, val, aflags: dict | None = None, max_minutes: float = 12, calls: dict | None = None,
-          sites: dict | None = None, blocked: set | None = None) -> dict:
-    """calls: {symbol: narrativ.latest_call.latest_call(...)}: the latest earnings call and where it is available."""
+          sites: dict | None = None, blocked: set | None = None, prune: bool = True, stamp: dict | None = None,
+          job: bool = False) -> dict:
+    """calls: {symbol: narrativ.latest_call.latest_call(...)}: the latest earnings call and where it is available.
+    prune: delete the packs of stocks not in `queue`. stamp: {symbol: fields added to its pack} (the packs job: built,
+    data_date, fingerprint; the fingerprint is left out when the documents were not all looked for). job: the research
+    packs job (`run_job`): items past the time budget are not written (their old pack stays), and an item that fails gets
+    a light pack with the error instead of stopping the job."""
     from .filings import NSESession
     OUT.mkdir(parents=True, exist_ok=True)
-    want = {q["symbol"] for q in queue}
-    for f in OUT.glob("*.json"):
-        if f.stem not in want:
-            f.unlink()
+    if prune:
+        want = {q["symbol"] for q in queue}
+        for f in OUT.glob("*.json"):
+            if f.stem not in want:
+                f.unlink()
     ns, t0, n_docs, n_ok = None, time.time(), 0, 0
     ir = {"tried": 0, "found": 0}
     fb = {"tried": 0, "used": 0}  # first studies without a call: results / annual report looked for, and readable
-    for q in queue:
+
+    def one(q):
+        nonlocal ns, n_docs, n_ok
         s = q["symbol"]
         L = (ev.get(s) or {}).get("L") or {}
         gaps = [{"level": k, "id": i["id"], "name": i["n"], "note": i.get("note")} for k, lv in L.items() for i in lv.get("items", [])
@@ -943,13 +953,37 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
         # RULES.md R8 (owner, 27 Nov 2026): what the research record still lacks before a pass is a verification
         from .funnel import research_missing
         pack["complete_record"] = research_missing(theses.get(s)) or ["complete: keep it current"]
+        x = dict((stamp or {}).get(s) or {})
+        if not checked or fb_checked is False:
+            x.pop("fingerprint", None)  # documents not all looked for: built again by the next run
+        pack.update(x)
         write_if_changed(OUT / f"{s}.json", json.dumps(pack, ensure_ascii=False, indent=0, default=str))
+    written, not_reached, failed = [], 0, {}
+    for q in queue:
+        if job and time.time() - t0 >= max_minutes * 60:
+            not_reached += 1
+            continue
+        if not job:
+            one(q)
+            continue
+        try:
+            one(q)
+            written.append(q["symbol"])
+        except Exception as e:  # noqa: BLE001
+            failed[q["symbol"]] = f"{type(e).__name__}: {str(e)[:120]}"
+            print(f"[packs] {q['symbol']}: {failed[q['symbol']]}")
+            from .requeue import light_pack
+            lp = light_pack(q["symbol"], q, theses, theses)
+            lp.update({k: v for k, v in ((stamp or {}).get(q["symbol"]) or {}).items() if k != "fingerprint"})
+            lp["error"] = f"the pack could not be built ({failed[q['symbol']]}): the next packs run tries again"
+            write_if_changed(OUT / f"{q['symbol']}.json", json.dumps(lp, ensure_ascii=False, indent=0, default=str))
     _ar_save()
     print(f"[packs] {len(queue)} packs, {n_docs} documents ({n_ok} with text), company websites tried {ir['tried']}, "
           f"documents found there {ir['found']}, first studies without a call: results / annual report looked for {fb['tried']}, "
           f"readable {fb['used']}, {time.time() - t0:.0f}s")
     return {"packs": len(queue), "docs": n_docs, "with_text": n_ok, "website_tried": ir["tried"], "website_found": ir["found"],
-            "fallback_tried": fb["tried"], "fallback_used": fb["used"]}
+            "fallback_tried": fb["tried"], "fallback_used": fb["used"], "written": written, "not_reached": not_reached,
+            "failed": failed}
 
 
 # ---------- Reading pipeline (narrativ/reader.py): stage 1 Flash-Lite, stage 2 Flash, stage 3 Claude ----------
@@ -1030,3 +1064,194 @@ def doc_index(syms, ann_st: dict, ex: dict, today: date, rank_of: dict, queue: l
     (READER / "docs.json").write_text(json.dumps({"date": str(today), "docs": rows}, ensure_ascii=False, indent=0))
     print(f"[packs] reader index: {len(rows)} documents, {len({r['s'] for r in rows})} stocks")
     return len(rows)
+
+
+# ---------- Research packs job (owner, 30 Nov 2026: "yes we can do 1 2 3") ----------
+# python3 -m narrativ.packs build [--force] [--minutes M] (packs.yml): after every daily run (workflow_run), after
+# republish.yml when the refill or the re-sort added items with no pack from this job (data/packs_trigger.json, written by
+# narrativ/requeue.py and the queue-only rebuild), and by hand. The daily run builds no packs since 30 Nov 2026 (its stage
+# "research packs" took 26 to 477 s); it writes a light pack (narrativ/requeue.light_pack) for an item that has none.
+# Inputs: the saved results of the last daily build (docs/data/fin/<symbol>.json: metrics, levels, decision, audit flags,
+# website; data/queue_state.json.gz: exchange filings and subject-line red flags; queue.json / backlog.json), the research
+# and memory on disk, the announcement store of the sources cache and the documents already read (doctext cache, docling).
+PACK_VERSION = 1   # raise when the pack code changes what a pack holds: every pack is built again
+PACK_MAX_DAYS = 7  # a pack is built again at least weekly, whatever its fingerprint
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _jload(p: Path, default):
+    try:
+        return json.loads(p.read_text()) if p.exists() else default
+    except ValueError:
+        return default
+
+
+def select(queue: dict, backlog: dict, theses: dict, today: str, n: int | None = None) -> list[dict]:
+    """The items the research runs can be served, one per stock, in the feed's serve order (narrativ/next.py feed_order):
+    every review item and the first `n` others (config.PACKS_SERVE_N). Left out: promise history (no pack: the item lists
+    the past calls) and stocks worked since the daily run (the feed skips them; next.ladder)."""
+    from . import config
+    from .next import REVIEW_TASKS, feed_order
+    n = config.PACKS_SERVE_N if n is None else n
+    qd = str(queue.get("date") or "")[:10]
+    items = list(queue.get("items") or [])
+    nq = len(items)
+    if str(backlog.get("date") or "")[:10] == qd:
+        items += list(backlog.get("items") or [])
+    keep = []
+    for i, it in enumerate(items):
+        s = it.get("symbol")
+        if not s or it.get("task") == "promise_history":
+            continue
+        u = str((theses.get(s) or {}).get("updated") or "")[:10]
+        if u and (u == today or (i >= nq and u >= qd)):
+            continue
+        keep.append(it)
+    out, seen, others = [], set(), 0
+    for it in feed_order(keep):
+        if it["symbol"] in seen:
+            continue
+        if it.get("task") not in REVIEW_TASKS:
+            if others >= n:
+                continue
+            others += 1
+        seen.add(it["symbol"])
+        out.append(it)
+    return out
+
+
+def wanted(queue: dict, backlog: dict, theses: dict, today: str | None = None) -> list[str]:
+    """Selected stocks (`select`) with no pack from this job yet: none, a light pack (refill, re-sort, daily run) or a
+    pack the daily run built before the job existed (no `built`)."""
+    today = today or str(datetime.now(IST).date())
+    out = []
+    for it in select(queue, backlog, theses, today):
+        pk = _jload(OUT / f"{it['symbol']}.json", None)
+        if not pk or not pk.get("built"):
+            out.append(it["symbol"])
+    return out
+
+
+_NUMS = re.compile(r"[-+]?\d[\d,.]*%?")
+
+
+def fingerprint(q: dict, ann_st: dict, ex: dict, today: date, Mx: dict, dec: dict, L: dict, theses: dict, docling: dict) -> str:
+    """What changes a pack's content: the documents it would read (kind, url, date, and the docling text's date and size),
+    the filed quarter, the decision, the levels, the item's task, group and reason (numbers left out: days late and
+    priorities move every day), the research's `updated` date and PACK_VERSION. A pack whose fingerprint is unchanged and
+    that is under PACK_MAX_DAYS old is not built again."""
+    s = q["symbol"]
+    docs: list[dict | None] = list(_docs_for(s, ann_st, ex, today))
+    if q.get("task") in ("audit", "review") or q.get("requested"):
+        docs.append(_results_doc(s, ann_st, today))
+    if first_study(q, theses):
+        docs += [_results_doc(s, ann_st, today), annual_report_doc(s, ann_st, today, None, fetch=False)]
+    key = {"v": PACK_VERSION, "task": q.get("task"), "group": q.get("pos"), "requested": bool(q.get("requested")),
+           "reason": _NUMS.sub("#", str(q.get("reason") or "")),
+           "docs": [[d.get("kind"), d.get("url"), d.get("date"), (docling.get(d.get("url")) or {}).get("at"),
+                     (docling.get(d.get("url")) or {}).get("chars")] for d in docs if d],
+           "quarter": Mx.get("last_quarter"), "filed": Mx.get("filed"),
+           "decision": [dec.get("d"), dec.get("candidate"), dec.get("verified"), dec.get("incomplete"),
+                        [str(g)[:2] for g in dec.get("gates") or []]],
+           "levels": {k: (lv or {}).get("name") for k, lv in (L or {}).items()},
+           "research": str((theses.get(s) or {}).get("updated") or "")}
+    return hashlib.sha1(json.dumps(key, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
+
+
+def run_job(now: datetime | None = None, force: bool = False, minutes: float | None = None, n: int | None = None) -> dict:
+    """Build the packs of the selected items whose fingerprint changed, that are PACK_MAX_DAYS old, or that have none from
+    this job; delete the packs of stocks in neither queue.json nor backlog.json. -> {selected, built, skipped, not_reached,
+    failed, removed, seconds, ...}."""
+    from . import announcements as ANN
+    from . import config
+    from . import latest_call as LC
+    from . import memory as M
+    from . import metrics as MX
+    from . import queuebuild as QB
+    from .blocked import live
+    from .docread import INDEX
+    t0 = time.time()
+    now = (now or datetime.now(IST)).astimezone(IST)
+    queue, backlog = _jload(Path("docs/data/queue.json"), {}), _jload(Path("docs/data/backlog.json"), {})
+    qd = str(queue.get("date") or "")[:10]
+    if not qd:
+        print("[packs] no queue.json: nothing to build")
+        return {"selected": 0}
+    today = date.fromisoformat(qd)
+    raw, research = _jload(Path("docs/data/theses.json"), {}), _jload(Path("docs/data/research.json"), {})
+    st = QB.load() or {}
+    sel = select(queue, backlog, raw, str(now.date()), n)
+    try:
+        ann_st = ANN._load()
+    except Exception as e:  # noqa: BLE001
+        print(f"[packs] announcement store: {type(e).__name__}: {e}")
+        ann_st = {}
+    if not (ann_st or {}).get("rows"):  # the Actions cache was evicted: the durable copy in R2
+        try:
+            from . import dbsync
+            dbsync.restore_caches(only={str(ANN.STORE)})
+            ann_st = ANN._load()
+        except Exception as e:  # noqa: BLE001
+            print(f"[packs] announcement store not restored: {type(e).__name__}: {e}")
+    if not (ann_st or {}).get("rows"):
+        print("[packs] no announcement store: documents from the exchange filings of the daily build only")
+        ann_st = {}
+    syms = [it["symbol"] for it in sel]
+    fins = {s: _jload(Path("docs/data/fin") / f"{s}.json", {}) for s in syms}
+    sf = st.get("filings") or {}
+    ex = {s: {"filings": sf.get(s) or ((fins[s].get("stock") or {}).get("exchange") or {}).get("filings") or []} for s in syms}
+    dec = {s: fins[s].get("decision") or {} for s in syms}
+    ev = {s: {"L": fins[s].get("levels") or {}, "lender": (fins[s].get("stock") or {}).get("lender")} for s in syms}
+    mx = {s: fins[s].get("metrics") or {} for s in syms}
+    docling = _jload(INDEX, {})
+    todo, stamp, skipped = [], {}, 0
+    built_at = now.isoformat(timespec="minutes")
+    for it in sel:
+        s = it["symbol"]
+        fp = fingerprint(it, ann_st, ex, today, mx[s], dec[s], ev[s]["L"], raw, docling)
+        old = _jload(OUT / f"{s}.json", None) or {}
+        try:
+            age = (now.date() - date.fromisoformat(str(old.get("built"))[:10])).days
+        except ValueError:
+            age = None
+        if not force and not old.get("light") and old.get("fingerprint") == fp and age is not None and age < PACK_MAX_DAYS:
+            skipped += 1
+            continue
+        todo.append(it)
+        stamp[s] = {"built": built_at, "data_date": qd, "fingerprint": fp}
+    calls = {}
+    for it in todo:  # every pack says whether the latest call is in it (idea 1)
+        s = it["symbol"]
+        try:
+            calls[s] = LC.latest_call(s, mx[s].get("last_quarter"), mx[s].get("filed"), ann_st, ex, today, None)
+        except Exception as e:  # noqa: BLE001
+            print(f"[calls] {s}: {type(e).__name__}: {e}")
+    res = build(todo, today, ann_st, ex, dec, ev, mx, st.get("annc") or {}, QB.verified_view(raw, research, st),
+                {it["symbol"]: M.load(it["symbol"]) or {} for it in todo}, MX.val,
+                {s: fins[s].get("audit_flags") or [] for s in syms}, max_minutes=config.PACK_MINUTES if minutes is None else minutes, calls=calls,
+                sites={s: (fins[s].get("stock") or {}).get("website") for s in syms}, blocked=live(raw, now.date()),
+                prune=False, stamp=stamp, job=True)
+    keep = {x.get("symbol") for x in (queue.get("items") or []) + (backlog.get("items") or [])}
+    removed = 0
+    for f in OUT.glob("*.json"):
+        if f.stem not in keep:
+            f.unlink()
+            removed += 1
+    rep = {"data_date": qd, "selected": len(sel), "built": len(res["written"]), "skipped": skipped,
+           "not_reached": res["not_reached"], "failed": len(res["failed"]), "removed": removed, "documents": res["docs"],
+           "with_text": res["with_text"], "website_tried": res["website_tried"], "website_found": res["website_found"],
+           "seconds": round(time.time() - t0, 1)}
+    print(f"[packs] job: {json.dumps(rep)}")
+    return rep
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="Research packs job (packs.yml)")
+    ap.add_argument("cmd", choices=["build"])
+    ap.add_argument("--force", action="store_true", help="build every selected pack again")
+    ap.add_argument("--minutes", type=float, help="time budget (default config.PACK_MINUTES)")
+    a = ap.parse_args()
+    from narrativ import netlog
+    netlog.job("packs")  # requests per source -> data/netlog/packs.jsonl, committed with the packs (packs.yml)
+    run_job(force=a.force, minutes=a.minutes)
