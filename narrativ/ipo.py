@@ -26,6 +26,8 @@ from pathlib import Path
 
 import requests
 
+from . import netlog
+
 IST = timezone(timedelta(hours=5, minutes=30))
 OUT = Path("docs/data/ipo_today.json")
 HIST = Path("docs/data/ipo_history.json")  # per IPO: subscription and GMP seen at each check (day-by-day columns)
@@ -81,10 +83,12 @@ def _get(url: str, tries: int = 3) -> str | None:
             if r.ok:
                 return r.text
             if r.status_code in (429, 502, 503):
+                netlog.retry(url, 20 * (i + 1), again=i < tries - 1)
                 time.sleep(20 * (i + 1))
                 continue
             return None
         except requests.RequestException:
+            netlog.retry(url, 5 * (i + 1), again=i < tries - 1)
             time.sleep(5 * (i + 1))
     return None
 
@@ -351,4 +355,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    netlog.job("ipo")  # requests per source -> data/netlog/ipo.jsonl, committed with the IPO files (ipo.yml)
     main()

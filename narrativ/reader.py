@@ -53,7 +53,7 @@ from pathlib import Path
 
 import requests
 
-from narrativ import groq, openrouter, packs
+from narrativ import groq, netlog, openrouter, packs
 from narrativ.quota import USAGE, Quota, reader_cap, resolve, tokens
 from narrativ.verify import nums, quoted_in
 
@@ -86,7 +86,8 @@ PACE = {"flash-lite": 4.5, "flash": 13.0}  # seconds between requests: under 15/
 OUT = Path("data/reader_test")
 MAX_DOC_CHARS = 400_000  # a long transcript is ~100K characters; anything far larger is not a call
 SAVE_EVERY = 20 * 60  # seconds between saves to main during a run (READER_SAVE=1, set by reader.yml)
-OWN = (STORE, STATS, FORWARD, USAGE)  # files only the reader writes: a save puts these back on the latest main, never merges them
+NETLOG = netlog.path_of("reader")  # requests per source, one line per run (narrativ/netlog.py)
+OWN = (STORE, STATS, FORWARD, USAGE, NETLOG)  # files only the reader writes: a save puts these back on the latest main, never merges them
 _last_save = [time.time()]
 
 KINDS = ["guidance", "order", "capacity", "capex", "margin", "product", "demand", "risk", "other"]
@@ -790,7 +791,7 @@ def _save_data(store: dict, keep: dict, tries: int) -> bool:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(b)
             n = patch_packs(store)
-            rc = databranch.commit(f"data: reader {datetime.now(IST):%Y-%m-%d %H:%M} IST", [*(str(p) for p in OWN), str(packs.OUT)],
+            rc = databranch.commit(f"data: reader {datetime.now(IST):%Y-%m-%d %H:%M} IST", [*(str(p) for p in OWN if p.exists()), str(packs.OUT)],
                                    mine=str(packs.OUT) + "/", picks=False)
             if rc == 0:
                 print(f"[reader] saved to the data branch ({n} packs patched)")
@@ -856,6 +857,7 @@ def daily() -> None:
     with STATS.open("a") as f:
         f.write(json.dumps(line) + "\n")
     print("[reader] " + json.dumps(line))
+    netlog.save_job("reader")  # before the save, which commits it with the reader's own files
     if os.environ.get("READER_SAVE") == "1" and not save(store):
         sys.exit(1)
 
@@ -864,6 +866,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "--test":
         test(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1000)
     elif sys.argv[1] == "--daily":
+        netlog.install()
         daily()
     elif sys.argv[1] == "--save":  # after a crash: save whatever the run wrote to data/reader/store.json
         sys.exit(0 if save(json.loads(STORE.read_text()) if STORE.exists() else {}) else 1)

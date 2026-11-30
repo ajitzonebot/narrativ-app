@@ -236,6 +236,8 @@ def run() -> None:
 
 
 if __name__ == "__main__":
+    from narrativ import netlog
+    netlog.job("docling")  # requests per source -> data/netlog/docling.jsonl, committed with data/docling (docling.yml)
     if len(sys.argv) > 1:
         MAX_DOCS = int(sys.argv[1])
     run()

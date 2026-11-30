@@ -269,4 +269,6 @@ def main(before: str | None) -> None:
 
 
 if __name__ == "__main__":
+    from narrativ import netlog
+    netlog.job("republish")  # requests per source (the verifier's document reads) -> data/netlog/republish.jsonl (republish.yml)
     main(sys.argv[1] if len(sys.argv) > 1 else None)

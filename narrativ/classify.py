@@ -7,6 +7,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+from . import netlog
+
 STORE = Path("data/classification.json")
 MAX_AGE_DAYS = 120
 REFRESH_PER_RUN = 60
@@ -35,6 +37,7 @@ def refresh(rows: list[dict], max_minutes: float = 4) -> dict:
     old = sorted([r for r in rows if r.get("isin") in st and st[r["isin"]].get("src") == "BSE" and r.get("bse_code")
                   and (date.today() - date.fromisoformat(st[r["isin"]]["d"])).days > MAX_AGE_DAYS], key=lambda r: st[r["isin"]]["d"])
     todo = todo_new + old[:REFRESH_PER_RUN]
+    netlog.cache("bse", reused=sum(1 for r in rows if r.get("isin") and r.get("bse_code")) - len(todo), fetched=len(todo))  # per company
     if not todo:
         return st
     t0, got, fail = time.time(), 0, 0

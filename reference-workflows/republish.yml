@@ -124,7 +124,7 @@ jobs:
           echo "${{ steps.n.outputs.head }}" > data/republish_base.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: research published $(TZ=Asia/Kolkata date '+%F %H:%M') IST" -- docs/data data/research_log.json data/republish_base.txt data/factor_history
+          bash scripts/publish.sh -m "data: research published $(TZ=Asia/Kolkata date '+%F %H:%M') IST" -- docs/data data/research_log.json data/republish_base.txt data/factor_history data/netlog/republish.jsonl
       # one code path for every stock (owner, 28 Nov 2026: "every information ties back to the stock"): when Claude's research
       # changed, the full daily pipeline rebuilds every stock from it (decision, Outlook, gates, conviction, ledger, queue,
       # consistency check) instead of this job patching a few fields; a run already waiting covers it

@@ -14,6 +14,8 @@ import re
 from datetime import date
 from pathlib import Path
 
+from . import netlog
+
 PAGE = "https://www.worldbank.org/en/research/commodity-markets"
 CACHE = Path("data/source_cache/pinksheet.xlsx")
 OUT = Path("docs/data/commodities.json")
@@ -73,7 +75,9 @@ def fetch(today: date) -> bytes | None:
     import requests
     mark = CACHE.with_suffix(".month")
     if CACHE.exists() and mark.exists() and mark.read_text() == today.strftime("%Y-%m"):
+        netlog.cache(PAGE, reused=1)  # the month's file (narrativ/netlog.py)
         return CACHE.read_bytes()
+    netlog.cache(PAGE, fetched=1)
     try:
         u = _file_url()
         if not u:

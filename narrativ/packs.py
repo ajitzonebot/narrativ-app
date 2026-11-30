@@ -15,6 +15,7 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import netlog
 from .util import write_if_changed
 
 OUT = Path("docs/data/packs")
@@ -102,6 +103,7 @@ def _text(url: str, ns) -> tuple[str | None, int | None]:
         return (t, None) if t else (None, None)
     TXT.mkdir(parents=True, exist_ok=True)
     f = TXT / (hashlib.sha1(url.encode()).hexdigest() + ".txt")
+    netlog.cache(url, reused=int(f.exists()), fetched=int(not f.exists()))  # document text cache (narrativ/netlog.py)
     if f.exists():
         t = f.read_text()
         pg = f.with_suffix(".pages")

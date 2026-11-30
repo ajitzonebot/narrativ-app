@@ -12,6 +12,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import netlog
 from .filings import NSESession
 
 ARCH = "https://nsearchives.nseindia.com"
@@ -85,9 +86,11 @@ def delivery(ns, today: date, max_minutes: float = 4) -> dict:
     keep = sorted(days)[-KEEP_DAYS:]
     bdone = set(st.get("bse_days") or [])
     nb = 0
+    netlog.cache("bse", reused=sum(1 for k in keep if k in bdone))  # BSE delivery days already merged
     for k in keep:  # BSE delivery file for the same days (BSE-only stocks)
         if k in bdone or time.time() - t0 > max_minutes * 60:
             continue
+        netlog.cache("bse", fetched=1)
         x = _bse_delivery_day(date.fromisoformat(k))
         if x is not None:
             days[k].update(x)
@@ -148,6 +151,8 @@ def surveillance(ns) -> dict:
     def rec(sym):
         return out.setdefault(sym, {"gsm": None, "asm": None, "susp": None, "desc": []})
 
+    netlog.cache("nse_api", fetched=2)  # GSM and ASM lists: no cache, read every run
+    netlog.cache(ARCH, fetched=1)       # suspension list: the same
     gsm = ns.get("https://www.nseindia.com/api/reportGSM")
     for r in gsm if isinstance(gsm, list) else []:
         x = rec(r.get("symbol"))
@@ -211,7 +216,9 @@ def indices(ns, today: date, max_age: int = 7) -> dict:
     if INDEX.exists():
         st = json.loads(INDEX.read_text())
         if (today - date.fromisoformat(st["asof"])).days < max_age and st.get("map"):
+            netlog.cache(ARCH, reused=1)  # weekly index lists
             return st["map"]
+    netlog.cache(ARCH, fetched=1)
     mp = {}
     for label, f in reversed(INDICES):  # later (bigger) indices overwrite smaller ones
         try:

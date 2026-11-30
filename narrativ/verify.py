@@ -18,6 +18,8 @@ from pathlib import Path
 
 import requests
 
+from . import netlog
+
 CACHE = Path("data/source_cache")
 UA = {"User-Agent": "Mozilla/5.0 (research verifier)"}
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -237,9 +239,11 @@ def _fetch_text(url: str) -> str | None:
     # copied from the pack's text is found (issue log 35ff3a4710: KSCL's transcript)
     if cached is not None and not (pdf and not key.with_suffix(".via").exists() and len(cached.strip()) >= 200
                                    and quality(cached, None)["grade"] == "poor"):
+        netlog.cache(url, reused=1)  # document text cached by an earlier run (narrativ/netlog.py)
         return cached
     if url in DEAD:
         return cached
+    netlog.cache(url, fetched=1)
     try:
         r = _get(url)
         if r.status_code in (403, 404, 406) and "/AttachLive/" in url:  # BSE moves older attachments to its archive folder (406 seen 28 Nov)

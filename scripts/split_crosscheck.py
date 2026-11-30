@@ -38,6 +38,7 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from narrativ import netlog  # noqa: E402
 
 CHARTS = Path("docs/data/charts")
 EOD2 = "https://raw.githubusercontent.com/BennyThadikaran/eod2_data/main/daily/{}.csv"
@@ -122,9 +123,11 @@ class Eod2:
                     return "error", why
                 ra = (r.headers or {}).get("Retry-After", "")
                 if ra.isdigit():
+                    netlog.retry("other", min(60, int(ra)), again=i < self.tries - 1)  # counted (narrativ/netlog.py)
                     self.sleep(min(60, int(ra)))
                     continue
             if i < self.tries - 1:
+                netlog.retry("other", min(60, self.pause * 4 ** i))
                 self.sleep(min(60, self.pause * 4 ** i))
         return "error", why
 
@@ -429,4 +432,5 @@ def main(argv: list) -> int:
 
 
 if __name__ == "__main__":
+    netlog.job("split_check")  # requests per source -> data/netlog/split_check.jsonl, committed with the report (split-check.yml)
     sys.exit(main(sys.argv[1:]))

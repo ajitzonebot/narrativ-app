@@ -16,6 +16,7 @@ _last = _t0
 stages: list[list] = []
 problems: list[str] = []
 sources: dict = {}
+network: dict = {}  # the `network` section written by write() (narrativ/netlog.py); run.py logs its alarms as issues
 
 
 class _Tee:
@@ -48,6 +49,11 @@ def mark(name: str) -> None:
     now = time.time()
     stages.append([name, round(now - _last)])
     _last = now
+    try:  # outbound requests since the previous mark belong to this stage too (narrativ/netlog.py)
+        from . import netlog
+        netlog.stage_end(name)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def source(name: str, **kv) -> None:
@@ -86,13 +92,25 @@ def _research_runs() -> dict | None:
 
 def write(today, details: dict, extra: dict | None = None) -> None:
     mark("finish")
+    global network
+    try:  # outbound requests per source (narrativ/netlog.py): alarms become problem lines; the 7-day history needs the old file
+        from . import netlog
+        prev = json.loads(OUT.read_text()) if OUT.exists() else {}
+        network = netlog.section(prev, str(today))
+        problems.extend(a["line"][:220] for a in network["alarms"])
+        if network["last_24h"]:
+            sources["outbound requests, last 24 hours"] = netlog.screen(network)
+    except Exception as e:  # noqa: BLE001
+        network = {}
+        print(f"[netlog] network section failed: {e}")
     cov = coverage(details)
     tot = sum(x["data"] + x["no_data"] + x["pending"] for x in cov)
     OUT.write_text(json.dumps({
         "date": str(today), "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "minutes": round((time.time() - _t0) / 60, 1), "stages": stages, "problems": problems, "sources": sources,
         "coverage_pct": round(sum(x["data"] for x in cov) / tot * 100, 1) if tot else None,
-        "stocks": len(details), "checks": cov, "research_runs": _research_runs(), **(extra or {})}, separators=(",", ":"), ensure_ascii=False))
+        "stocks": len(details), "checks": cov, "research_runs": _research_runs(),
+        **({"network": network} if network else {}), **(extra or {})}, separators=(",", ":"), ensure_ascii=False))
     hp = OUT.parent / "runs.json"
     try:
         hist = json.loads(hp.read_text()) if hp.exists() else []

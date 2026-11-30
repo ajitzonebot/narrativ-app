@@ -12,6 +12,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import netlog
 from .filings import NSESession
 
 STORE = Path("data/source_cache/corpfil.json")
@@ -324,7 +325,9 @@ def _insider(ns, st, today, symbols, deadline, filers: set | None = None, scope:
             age = None
         every = PIT_EVERY if scope is None or sym in scope else PIT_EVERY_OUT
         if age is not None and not (sym in filers and age >= 1) and age < every:
+            netlog.cache("nse_api", reused=1)  # insider trades read within PIT_EVERY / PIT_EVERY_OUT days (narrativ/netlog.py)
             continue
+        netlog.cache("nse_api", fetched=1)
         trig += sym in filers
         x = ns.get(f"{API}/corporates-pit", params={"index": "equities", "symbol": sym[:-3]})
         calls += 1

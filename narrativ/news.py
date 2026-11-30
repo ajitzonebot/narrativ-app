@@ -76,10 +76,15 @@ _TIP_BEFORE = re.compile(r"(?:\b(?:ideas?|picks?|recommendations?|calls?|tips?|t
 
 def _get(url: str) -> bytes | None:
     import urllib.request
+
+    from . import netlog  # urllib is not hooked: each feed read is recorded here
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-            return r.read()
+            body = r.read()
+            netlog.record(url, status=getattr(r, "status", 200))
+            return body
     except Exception as e:  # noqa: BLE001
+        netlog.record(url, exc=e)
         print(f"[news] {url[:70]}: {str(e)[:100]}")
         return None
 
@@ -317,4 +322,6 @@ def reasons(packs: dict, today: date) -> dict:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["collect"]:
+        from narrativ import netlog
+        netlog.job("news")  # requests per feed host -> data/news_cache/netlog_news.jsonl (Actions cache; the daily run restores it)
         collect()

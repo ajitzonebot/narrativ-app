@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import config
+from . import netlog
 from .filings import NSESession
 
 SME_NSE = {"SM", "ST", "SZ"}
@@ -45,6 +46,7 @@ def _nse_master(ns) -> dict:
             if r.ok and r.text.lstrip().upper().startswith("SYMBOL"):
                 break
             ns._warm()
+            netlog.retry(u, 5 * (i + 1), again=i < 3)
             time.sleep(5 * (i + 1))
         else:
             raise RuntimeError(f"NSE master unavailable: {u}")
@@ -65,7 +67,9 @@ def bse_list(max_age_days: int = 7) -> dict:
     if BSE_CACHE.exists():
         c = json.loads(BSE_CACHE.read_text())
         if (date.today() - date.fromisoformat(c["date"])).days < max_age_days and len(c["rows"]) > 3000:
+            netlog.cache("bse", reused=1)  # weekly BSE list
             return c["rows"]
+    netlog.cache("bse", fetched=1)
     seen = {}
     try:
         from bse import BSE
@@ -81,6 +85,7 @@ def bse_list(max_age_days: int = 7) -> dict:
                     except Exception as e:  # noqa: BLE001
                         if "not a valid" in str(e):
                             break
+                        netlog.retry("bse", 3, again=_attempt < 1)
                         time.sleep(3)
     except Exception as e:  # noqa: BLE001
         print(f"[universe] BSE list failed: {e}")
@@ -104,6 +109,7 @@ def _f(v):
 def build(today: date) -> tuple[list[dict], dict]:
     """-> rows [{symbol, isin, name, exch, mcap_cr, close, bse_code}], stats."""
     ns = NSESession()
+    netlog.cache("nse_archives", fetched=3)  # market-cap file and the two equity lists: no cache, read every run
     asof, rows = _nse_mcap(ns, today)
     master = _nse_master(ns)
     nse = {}

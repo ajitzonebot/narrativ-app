@@ -9,6 +9,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+from . import netlog
+
 STORE = Path("data/bse_results.json")
 KEEP_Q = 12
 MON = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
@@ -69,6 +71,7 @@ def refresh(codes: dict[str, str], today: date, expected_q: str, max_minutes: fl
     """codes: {symbol: BSE scrip code} for the companies to cover."""
     st = load()
     todo = [s for s in codes if due(st.get(s), today, expected_q)]
+    netlog.cache("bse", reused=len(codes) - len(todo), fetched=len(todo))  # per company: stored results vs a new read
     t0, got, fail = time.time(), 0, 0
     if todo:
         try:

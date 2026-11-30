@@ -19,7 +19,7 @@ from pathlib import Path
 
 import requests
 
-from . import config
+from . import config, netlog
 
 DIR = Path("data/financials")
 BASE = "https://www.nseindia.com"
@@ -110,19 +110,23 @@ class NSESession:
 
     def _get(self, url, params, as_json, tries):
         self._blocked = False
+
+        def wait(i, s):  # the pause before the next try, counted (narrativ/netlog.py); unchanged
+            netlog.retry(url, s, again=i < tries - 1)
+            time.sleep(s)
         for i in range(tries):
             try:
                 r = self.s.get(url, params=params, timeout=40)
                 self.calls += 1
                 if r.status_code in (401, 403):
                     self._warm(_base_of(url))
-                    time.sleep(2 + 3 * i)
+                    wait(i, 2 + 3 * i)
                     continue
                 if r.status_code == 429:
-                    time.sleep(10 * (i + 1))
+                    wait(i, 10 * (i + 1))
                     continue
                 if r.status_code >= 500:
-                    time.sleep(2 + 3 * i)
+                    wait(i, 2 + 3 * i)
                     continue
                 if not r.ok:
                     return None
@@ -130,7 +134,7 @@ class NSESession:
                     return r.json() if r.content[:1] in (b"{", b"[") else None
                 return r.text
             except Exception:  # noqa: BLE001
-                time.sleep(2 + 3 * i)
+                wait(i, 2 + 3 * i)
         self._blocked = True  # every try was a block, a server error or a network error
         return None
 
@@ -558,7 +562,9 @@ def update(sym: str, ns: NSESession, today: date) -> dict:
         have = (rec["quarters"].get(r["qe"]) or {}).get(r["basis"])
         bank_reread = have and have.get("kind") == "bank" and not have.get("bank_tags")  # parsed before the NPA % / CET1 tags (once)
         if have and same_doc(have.get("url"), r["url"]) and not needs_ytd_reread(r["qe"], have) and not bank_reread:
+            netlog.cache(r["url"], reused=1)  # parsed earlier: not downloaded again
             continue
+        netlog.cache(r["url"], fetched=1)
         txt = ns.get(r["url"], as_json=False)
         time.sleep(config.FILINGS_SLEEP_SEC)
         if not txt:
@@ -610,6 +616,7 @@ def refresh(symbols: list[str], today: date, calendar: dict, priority: list[str]
         except Exception as e:  # noqa: BLE001
             print(f"[filings] {s}: {e}")
         done += 1
+    netlog.cache("nse_api", reused=len(nse) - len(todo), fetched=done)  # filing lists: stocks not due vs stocks checked
     print(f"[filings] updated {done} of {len(todo)} due ({len(nse)} NSE symbols), {ns.calls if ns else 0} requests, "
           f"{time.time() - t0:.0f}s")
     return {s: load(s) for s in nse}
@@ -617,6 +624,8 @@ def refresh(symbols: list[str], today: date, calendar: dict, priority: list[str]
 
 if __name__ == "__main__":  # Actions: python -m narrativ.filings --backfill | --tags CODE | SYMBOL...
     import sys
+    # requests per source -> data/netlog/<job>.jsonl, committed with data/financials (filings.yml, filings-burst.yml shards)
+    netlog.job("filings_burst_" + os.environ["FILINGS_SHARD"].split("/")[0] if os.environ.get("FILINGS_SHARD") else "filings")
     if sys.argv[1] == "--leases":  # one-off: lease liabilities into stored balance sheets (sharded like --backfill)
         uni = sorted(p.stem for p in DIR.glob("*.json"))
         shard = os.environ.get("FILINGS_SHARD")

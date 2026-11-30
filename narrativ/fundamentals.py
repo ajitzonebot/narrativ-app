@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-from . import config
+from . import config, netlog
 
 CACHE = Path("data/fundamentals.json")
 INFO_KEYS = [
@@ -107,6 +107,7 @@ def refresh(symbols: list[str], force: set[str] = frozenset()) -> dict:
     todo.sort(key=lambda s: (s not in force, -age(s)))
     todo = todo[: config.FUND_MAX_PER_RUN]
     print(f"[fund] refreshing {len(todo)} of {len(symbols)} (forced {len(force & set(todo))})")
+    netlog.cache("yahoo", reused=len(symbols) - len(todo), fetched=len(todo))  # per stock: stored snapshot vs a new pull
     fails = 0
     for i, s in enumerate(todo):
         try:
@@ -118,6 +119,7 @@ def refresh(symbols: list[str], force: set[str] = frozenset()) -> dict:
             if fails >= 8:
                 print("[fund] too many consecutive failures, stopping")
                 break
+            netlog.retry("yahoo", 5, again=False)  # the pause after a failure (the next stock follows, not a retry)
             time.sleep(5)
         time.sleep(config.FUND_SLEEP_SEC)
         if i % 40 == 39:

@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import docfunnel, events
+from . import netlog
 from .filings import NSESession
 
 STORE = Path("data/source_cache/announcements.json.gz")
@@ -206,6 +207,7 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
         got = st["months"].get(k)
         if not got or got <= (end + timedelta(days=3)).isoformat():  # still open, or fetched before it closed
             need.append((y, m))
+    netlog.cache("nse_api", reused=len(months) - len(need), fetched=len(need))  # closed months kept vs months read (since the last run)
     ns, t0, calls = None, time.time(), 0
     last = st.get("last")  # date of the last successful daily fetch
     for y, m in need:

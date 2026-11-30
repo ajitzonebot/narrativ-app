@@ -68,7 +68,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "ipo: $(TZ=Asia/Kolkata date +'%Y-%m-%d %H:%M') check" --mine all -- docs/data/ipo_today.json docs/data/ipo_history.json
+          bash scripts/publish.sh -m "ipo: $(TZ=Asia/Kolkata date +'%Y-%m-%d %H:%M') check" --mine all -- docs/data/ipo_today.json docs/data/ipo_history.json data/netlog/ipo.jsonl
       - name: Save the log in the private repo
         if: failure()
         shell: bash

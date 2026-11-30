@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yfinance as yf
 
+from . import netlog
+
 HIST = Path("data/analyst_history.json")
 
 
@@ -75,6 +77,7 @@ def fetch(symbols: list[str], today: date, priority: set | None = None, results_
         return 2 if age >= WEEKLY else None
 
     todo = sorted((x for x in symbols if due(x) is not None), key=lambda x: (due(x), symbols.index(x)))
+    netlog.cache("yahoo", reused=len(symbols) - len(todo), fetched=len(todo))  # per stock: stored consensus vs a new pull
     t0, got, none = time.time(), 0, 0
     for s in todo:
         if time.time() - t0 > max_minutes * 60:

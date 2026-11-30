@@ -12,6 +12,8 @@ from pathlib import Path
 
 import requests
 
+from . import netlog
+
 DIR = Path("data/source_cache/bhav")
 ARCH = "https://nsearchives.nseindia.com"
 BSE_H = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.bseindia.com/"}
@@ -29,6 +31,7 @@ def _get(name: str, url: str, sess=None) -> str | None:
     """Cached text of one daily file; '' when not published (404 / HTML page)."""
     DIR.mkdir(parents=True, exist_ok=True)
     p = DIR / name
+    netlog.cache(url, reused=int(p.exists()), fetched=int(not p.exists()))  # one file per day (narrativ/netlog.py)
     if p.exists():
         return p.read_text()
     r = (sess or requests).get(url, headers=None if sess else BSE_H, timeout=60)

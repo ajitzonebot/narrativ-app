@@ -14,6 +14,7 @@ from narrativ import nsedaily as NSED
 from narrativ import shp as SHP
 from narrativ import corpfil as CF
 from narrativ import health as H
+from narrativ import netlog
 from narrativ import pricebreak as PBK
 from narrativ.util import iso_date, prune, write_if_changed
 
@@ -188,6 +189,7 @@ def standouts(L: dict) -> dict:
 
 def main(limit: int | None) -> None:
     H.start()
+    netlog.install()  # outbound requests per source, outcome and stage -> health.json "network" (narrativ/netlog.py)
     # limit (testing) also skips slow network refreshes
     if limit:
         config.FUND_MAX_PER_RUN = config.FILINGS_MAX_PER_RUN = 0
@@ -1470,6 +1472,8 @@ def main(limit: int | None) -> None:
         for tag in sorted(tags) if not limit else []:
             lines = [x for x in _HL.problems if x.startswith(f"[{tag}]")]
             IL.auto("daily", "pipeline", f"daily run: {tag} failed", "\n".join(lines[:5]), "medium", run=str(today))
+        for it in netlog.issues(_HL.network) if not limit else []:  # refusal alarms (narrativ/netlog.py): high, one per source a day
+            IL.auto("daily", "pipeline", it["title"], it["detail"], "high", run=str(today))
     except Exception as e:  # noqa: BLE001
         print(f"[issuelog] failed: {e}")
     print(f"[run] funnel {funnel} mood {md.get('score')} {md.get('zone')} queue {[x['symbol'] for x in queue]}")

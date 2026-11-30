@@ -131,7 +131,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: docling $(TZ=Asia/Kolkata date +%F)" -- data/docling
+          bash scripts/publish.sh -m "data: docling $(TZ=Asia/Kolkata date +%F)" -- data/docling data/netlog/docling.jsonl
       - name: Save the log in the private repo
         if: failure()
         shell: bash

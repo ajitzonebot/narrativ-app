@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import netlog
 from .filings import NSESession, same_doc
 
 STORE = Path("data/source_cache/shp.json")
@@ -111,7 +112,9 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
             break
         rec = st.setdefault(s, {"q": {}})
         chk = rec.get("checked")
-        if not chk or (s not in fresh and (today - date.fromisoformat(chk)).days >= LIST_EVERY):
+        due_list = not chk or (s not in fresh and (today - date.fromisoformat(chk)).days >= LIST_EVERY)
+        netlog.cache("nse_api", reused=int(not due_list), fetched=int(due_list))  # per-stock filing list
+        if due_list:
             j = ns.get(MASTER, params={"index": "equities", "symbol": s[:-3]})
             lists += 1
             if isinstance(j, list):
@@ -129,9 +132,11 @@ def refresh(symbols: list[str], today: date, max_minutes: float = 10) -> dict:
             old = rec["q"].get(x["date"])
             if old and not ("error" in old and (today - date.fromisoformat(old.get("tried") or "2000-01-01")).days >= RETRY_EVERY) \
                     and same_doc((rec.get("qx") or {}).get(x["date"], x["xbrl"]), x["xbrl"]):
+                netlog.cache(x["xbrl"], reused=1)
                 continue  # parsed, or a parse error retried weekly
             if time.time() - t0 > max_minutes * 60:
                 continue
+            netlog.cache(x["xbrl"], fetched=1)
             t = ns.get(x["xbrl"], as_json=False)
             if not t:  # retried weekly like a parse error, not every run (issue log 79f1edf29c: DDEVPLSTIK's Sep 2025 file is a 404)
                 errs += 1

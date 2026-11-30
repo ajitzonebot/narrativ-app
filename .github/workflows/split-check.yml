@@ -57,7 +57,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: split check $(TZ=Asia/Kolkata date +%F)" -- data/split_check.json
+          bash scripts/publish.sh -m "data: split check $(TZ=Asia/Kolkata date +%F)" -- data/split_check.json data/netlog/split_check.jsonl
       - name: Save the log in the private repo
         if: failure()
         shell: bash

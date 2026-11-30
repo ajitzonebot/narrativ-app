@@ -40,7 +40,7 @@ jobs:
           if [ "$MODE" = "leases" ]; then python -m narrativ.filings --leases; elif [ "$MODE" = "history" ]; then python -m narrativ.filings --history; elif [ "$MODE" = "audit" ]; then python -m narrativ.filings --audit; elif [ "$MODE" = "banks" ]; then python -m narrativ.filings --banks; else python -m narrativ.filings --backfill "$PER_SHARD"; fi
       - name: Pack changed files
         run: |
-          git status --porcelain -uall data/financials | awk '{print $2}' > changed.txt
+          git status --porcelain -uall data/financials data/netlog | awk '{print $2}' > changed.txt
           wc -l < changed.txt
           tar czf shard.tgz -T changed.txt
       - uses: actions/upload-artifact@v4
@@ -66,4 +66,4 @@ jobs:
           for f in shards/*/shard.tgz; do tar xzf "$f"; done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: filings burst $(date -u +%FT%H%M)" -- data/financials
+          bash scripts/publish.sh -m "data: filings burst $(date -u +%FT%H%M)" -- data/financials data/netlog

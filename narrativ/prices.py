@@ -6,6 +6,8 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
+from . import netlog
+
 
 def download(symbols: list[str], period: str = "2y", chunk: int = 80, min_rows: int = 5) -> dict[str, pd.DataFrame]:
     """Batch-download daily OHLCV. Returns {symbol: df} with columns Open High Low Close Volume."""
@@ -21,6 +23,7 @@ def download(symbols: list[str], period: str = "2y", chunk: int = 80, min_rows: 
                 break
             except Exception as e:  # noqa: BLE001
                 print(f"[prices] retry {attempt + 1}: {e}")
+                netlog.retry("yahoo", 10 * (attempt + 1), again=attempt < 2)
                 time.sleep(10 * (attempt + 1))
         else:
             continue
@@ -180,6 +183,7 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
             started.append(sym)
     meta.setdefault("since", min(files).isoformat() if files else None)
     meta["applied"] = sorted(applied)[-5000:]
+    netlog.cache("yahoo", reused=len(syms) - len(need_yahoo), fetched=len(need_yahoo))  # history in the store vs a Yahoo seed
     if need_yahoo:
         got = download(need_yahoo, period=period)
         for sym in need_yahoo:
