@@ -603,7 +603,7 @@ fun queueTaskName(task: String?): String = (QUEUE_TASKS[task] ?: QUEUE_TASKS.get
 @Composable
 fun ResearchQueueScreen(st: AppState) {
     val q = st.queue
-    var tab by remember { mutableStateOf("waiting") }
+    var tab by rememberSaveable { mutableStateOf("waiting") }
     var info by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("All") }
     var qFilter by remember { mutableStateOf("All") }

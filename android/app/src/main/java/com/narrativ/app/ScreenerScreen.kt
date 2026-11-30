@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,13 @@ import kotlinx.serialization.builtins.ListSerializer
  * them never checked at Outlook).
  * research: "Any" / "Researched" (in research.json or with a verification state) / "Verified" (verification passed).
  */
+/** A filter as JSON in the screen's saved state. */
+val FiltSaver = androidx.compose.runtime.saveable.Saver<Filt, String>(
+    save = { json.encodeToString(Filt.serializer(), it) },
+    restore = { runCatching { json.decodeFromString(Filt.serializer(), it) }.getOrNull() })
+val StringSetSaver = androidx.compose.runtime.saveable.Saver<Set<String>, ArrayList<String>>(
+    save = { ArrayList(it) }, restore = { it.toSet() })
+
 @Serializable
 data class Filt(
     val name: String = "", val minTier: List<Int> = List(7) { 0 }, val disc: List<Int> = emptyList(), val setup: String = "Any",
@@ -215,9 +223,10 @@ fun ScreenerScreen(st: AppState, preset: String?) {
     val prefs = remember { ctx.getSharedPreferences("narrativ", Context.MODE_PRIVATE) }
     var saved by remember { mutableStateOf(runCatching { json.decodeFromString(ListSerializer(Filt.serializer()), prefs.getString("filters", "[]")!!) }.getOrDefault(emptyList())) }
     val store: (List<Filt>) -> Unit = { l -> saved = l; prefs.edit().putString("filters", json.encodeToString(ListSerializer(Filt.serializer()), l)).apply() }
-    var f by remember(preset) { mutableStateOf(presetFilt(preset, pf)) }
-    var open by remember(preset) { mutableStateOf<String?>(null) }
-    var extra by remember(preset) { mutableStateOf(setOf<String>()) }
+    // filters survive opening a stock and coming back (owner, 30 Nov 2026): kept in the screen's saved state (MainActivity NavEntry)
+    var f by rememberSaveable(preset, stateSaver = FiltSaver) { mutableStateOf(presetFilt(preset, pf)) }
+    var open by rememberSaveable(preset) { mutableStateOf<String?>(null) }
+    var extra by rememberSaveable(preset, stateSaver = StringSetSaver) { mutableStateOf(setOf<String>()) }
     var sheet by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     val researched: (P) -> Boolean = { st.researched(it) }

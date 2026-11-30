@@ -263,6 +263,13 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
     }
 }
 
+/** A screen's place in the stack, for its saved state (owner, 30 Nov 2026: "if i comeback, the previous screen should be at
+ *  that place only"): a bottom-bar tab keeps one key, so it also keeps its place when you switch tabs; a screen opened on top
+ *  is keyed by its depth, so the same stock opened twice in one path keeps two places. */
+data class NavEntry(val depth: Int, val screen: Screen)
+
+fun navKey(e: NavEntry): String = (if (e.depth == 0) "root" else "d${e.depth}") + "|" + encodeStack(listOf(e.screen))
+
 /** The navigation stack as text (one screen per line, fields split by a tab) so it can be saved across rotation. */
 fun encodeStack(stack: List<Screen>): String = stack.joinToString("\n") { s ->
     when (s) {
@@ -379,6 +386,17 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
         }
     }
     BackHandler(enabled = st.stack.size > 1) { st.back() }
+    // scroll position, open tab and filters of every screen in the stack survive a visit to another screen: each screen's
+    // rememberSaveable state (lists, pagers, scroll) lives in this holder under its NavEntry key; a screen closed with
+    // Back or left by a tab switch loses it, so opening it again starts fresh. Tabs keep theirs.
+    val saveHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val savedKeys = remember { mutableSetOf<String>() }
+    LaunchedEffect(st) {
+        snapshotFlow { st.stack.mapIndexed { i, s -> navKey(NavEntry(i, s)) }.toSet() }.collect { live ->
+            savedKeys.filter { !it.startsWith("root|") && it !in live }.forEach { saveHolder.removeState(it); savedKeys.remove(it) }
+            savedKeys.addAll(live)
+        }
+    }
 
     if (KeyGate.showing && !ci) {
         KeyScreen(onDone = { scope.launch { st.load() } })
@@ -439,20 +457,20 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             }
             // the neighbouring tab while a swipe is under way (SwipePages): drawn only, so it must not take over the feedback
             // context of the screen that is showing
-            val peek: @Composable (Screen) -> Unit = { s -> Peek(st) { page(s) } }
+            val peek: @Composable (Screen) -> Unit = { s -> Peek(st) { page(s) } }  // drawn only: no saved state (its key may be live)
             val tabsOn = st.stack.size == 1
             val prevTab: (@Composable () -> Unit)? = roots.getOrNull(tabAt - 1)?.takeIf { tabsOn }?.let { r -> @Composable { peek(r) } }
             val nextTab: (@Composable () -> Unit)? = roots.getOrNull(tabAt + 1)?.takeIf { tabsOn }?.let { r -> @Composable { peek(r) } }
             SwipePages(tabSwipe, Modifier.fillMaxSize(), prev = prevTab, next = nextTab) {
-            AnimatedContent(st.current, Modifier.fillMaxSize(), transitionSpec = {
-                if (targetState is Screen.Stock && nav[1] > 0)
+            AnimatedContent(NavEntry(st.stack.lastIndex, st.current), Modifier.fillMaxSize(), transitionSpec = {
+                if (targetState.screen is Screen.Stock && nav[1] > 0)
                     (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(240, easing = FastOutSlowInEasing))) togetherWith
                         fadeOut(tween(280), targetAlpha = 0.85f)
-                else if (initialState is Screen.Stock && nav[1] < 0)
+                else if (initialState.screen is Screen.Stock && nav[1] < 0)
                     (EnterTransition.None togetherWith (slideOutVertically(tween(250, easing = FastOutSlowInEasing)) { it / 6 } +
                         fadeOut(tween(220, easing = FastOutSlowInEasing)))).apply { targetContentZIndex = -1f }
                 else EnterTransition.None togetherWith ExitTransition.None
-            }, label = "screen") { s -> page(s) }
+            }, label = "screen") { e -> saveHolder.SaveableStateProvider(navKey(e)) { page(e.screen) } }
             }
         }
         if (st.picks != null) {

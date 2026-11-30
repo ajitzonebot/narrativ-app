@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +48,7 @@ private fun cpWhat(c: Checkpoint): String {
 /** Checkpoint calendar: segmented Due / Next 45 days / Changes / Removed, a due-per-day timeline and the rows. */
 @Composable
 fun UpcomingScreen(st: AppState) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var showAll by remember { mutableStateOf(false) }
     val mem = st.memory
     val today = remember { LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")) }
