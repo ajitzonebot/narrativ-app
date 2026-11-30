@@ -1,5 +1,31 @@
 [
  {
+  "version": "2.33.8",
+  "date": "2026-11-30",
+  "changes": [
+   {
+    "type": "improved",
+    "text": "Every screen keeps its place: open a stock and come back, and the list is where you left it, with the same filters, tab and scroll"
+   },
+   {
+    "type": "improved",
+    "text": "Stocks shows every stock in one list, removed ones last with a grey Not rated tag; counts match Search and the export"
+   },
+   {
+    "type": "improved",
+    "text": "Research queue: first studies say what they found in plain words, with the study's own one-line finding under each row"
+   },
+   {
+    "type": "improved",
+    "text": "Completed list in plain words; tap a row to see the warning filings that were read; First studies filter added"
+   },
+   {
+    "type": "fixed",
+    "text": "One news row per filing, never two filings merged because they share a reason"
+   }
+  ]
+ },
+ {
   "version": "2.33.7",
   "date": "2026-11-29",
   "changes": [

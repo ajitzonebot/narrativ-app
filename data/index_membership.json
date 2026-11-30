@@ -763,10 +763,6 @@
 "Nifty 50",
 "2026-11-14"
 ],
-"DUMMYHEG": [
-"Nifty Smallcap 250",
-"2026-11-14"
-],
 "DUMMYINXGN": [
 "Nifty Microcap 250",
 "2026-11-14"
@@ -1138,6 +1134,10 @@
 "HEGAM": [
 "Nifty Smallcap 250",
 "2026-11-14"
+],
+"HEGRAPHITE": [
+"Nifty Smallcap 250",
+"2026-11-30"
 ],
 "HERITGFOOD": [
 "Nifty Microcap 250",

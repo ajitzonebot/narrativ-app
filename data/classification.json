@@ -13703,6 +13703,14 @@
 "s": "Consumer Services",
 "src": "BSE"
 },
+"INE631R01026": {
+"b": "Civil Construction",
+"d": "2026-11-30",
+"i": "Construction",
+"m": "Industrials",
+"s": "Construction",
+"src": "BSE"
+},
 "INE632C01026": {
 "b": "Specialty Chemicals",
 "d": "2026-11-16",
