@@ -1,5 +1,39 @@
 [
  {
+  "version": "2.33.9",
+  "date": "2026-11-30",
+  "changes": [
+   {
+    "type": "improved",
+    "text": "Always the latest data: while the app is open it checks for new data every minute and as soon as you come back, and reloads only what changed; Home shows the time of the last check"
+   },
+   {
+    "type": "new",
+    "text": "Why the price is down: a card at the top of the Momentum tab says whether a broken price is the market, the industry, the company's own news, a valuation fall or still unexplained"
+   },
+   {
+    "type": "improved",
+    "text": "Research queue: each Completed row is one plain sentence; tap it to see the full quick check in the box"
+   },
+   {
+    "type": "new",
+    "text": "Research queue: Promise history, past earnings calls read back 3 years to see what management promised and what they delivered"
+   },
+   {
+    "type": "improved",
+    "text": "Track record: one row per stock; an earlier call on the same stock shows as a line under it"
+   },
+   {
+    "type": "improved",
+    "text": "A Buy with no entry setup now says Wait for entry instead of Wait"
+   },
+   {
+    "type": "fixed",
+    "text": "No buy plan is shown on a removed or Sell stock"
+   }
+  ]
+ },
+ {
   "version": "2.33.8",
   "date": "2026-11-30",
   "changes": [
