@@ -137,7 +137,8 @@ def detail(th: dict | None) -> dict | None:
     """What the research holds now, for the expandable Completed row (owner, 28 Nov 2026: "clicking ... shows what happened
     in detail, e.g. dated record found: what that dated record is"): the dated drivers (text, kind, due, said on), the latest
     full review (verdict, date, checks, summary), red-flag reviews, the warning filings read (news_reviews: real or false
-    alarm, why, the filing's words), the story check and what R8 still needs."""
+    alarm, why, the filing's words), the quick check's finding (owner, 30 Nov 2026: "study no story priced ... could have been
+    more clear on what actually happened"), the story check and what R8 still needs."""
     th = th or {}
     if not th:
         return None
@@ -169,6 +170,10 @@ def detail(th: dict | None) -> dict | None:
                      "quote": str(n.get("quote") or "")[:200] or None, "src": n.get("source") or n.get("url")})
     if news:
         out["news"] = news[:4]
+    tr = th.get("triage") or {}  # the quick check / first study (RESEARCH.md): what it found, in one plain sentence
+    if tr.get("outcome") in ("story", "no_story"):
+        out["triage"] = {"o": tr["outcome"], "f": tr.get("fails_on"), "t": str(tr.get("story") or "")[:300] or None,
+                         "date": str(tr.get("date") or "")[:10] or None, "basis": tr.get("basis")}
     st = th.get("story") or {}
     if st.get("status"):
         out["story"] = {"status": st["status"], "t": str(st.get("text") or "")[:160]}

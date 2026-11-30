@@ -76,12 +76,21 @@ private fun tidy(s: String): String = s.trim().trimStart('+', ',', ':', ' ').tri
     .let { if (it.startsWith("(") && it.endsWith(")") && it.count { c -> c == '(' } == 1) it.drop(1).dropLast(1) else it }
     .replace(Regex("\\s*\\(issue [^)]*\\)"), "").replace(Regex("\\s*\\+\\s*"), ", ").replace('_', ' ').trim()
 
-/** Why a quick check found no story (RESEARCH.md quick check: driver, capture, priced). */
-private fun noStoryWhy(low: String): String = when {
-    "priced" in low -> ": already in the price"
-    "capture" in low -> ": the company may not gain from it"
-    "driver" in low -> ": no clear driver"
-    else -> ""
+/** What a quick check / first study found, in plain words (owner, 30 Nov 2026: "study no story priced ... could have been
+ *  more clear on what actually happened"). RESEARCH.md quick check: a driver, the company able to capture it, not priced in. */
+fun triageResult(noStory: Boolean, failsOn: String?): String = when {
+    !noStory -> "found a growth story worth following"
+    failsOn == "priced" -> "has a story, but the price already reflects it"
+    failsOn == "capture" -> "has a growth driver, but the company may not turn it into profit"
+    failsOn == "driver" -> "no clear growth trigger found yet"
+    else -> "no growth story found yet"
+}
+
+private fun failsOnIn(low: String): String? = when {
+    "priced" in low -> "priced"
+    "capture" in low -> "capture"
+    "driver" in low -> "driver"
+    else -> null
 }
 
 /** A Completed item in plain words. */
@@ -141,9 +150,12 @@ fun doneWords(it: DoneItem): DoneWords {
         }
         // feedback #282: the quick check and first study in plain words (no "first_study" or "no_story" on screen)
         word in setOf("first_study", "story", "no_story", "triage") || low.startsWith("first study") -> {
+            // the row's own words decide; the stock's recorded finding only fills in why (it may be a later study)
             val none = "no story" in low || "no_story" in low
+            val tr = it.detail?.triage?.takeIf { t -> (t.o == "no_story") == none }
+            val res = triageResult(none, failsOnIn(low) ?: tr?.f) + if (!none && "weakening" in low) ", weakening" else ""
             DoneWords(if (word.startsWith("first")) "First study" else "Quick check",
-                if (none) "no story yet" + noStoryWhy(low) else "story found" + if ("weakening" in low) ", weakening" else "",
+                res + if (!none && "scan" in low) "; outlook written" else "",
                 if (none) DoneTone.Quiet else DoneTone.Good)
         }
         word == "scan" -> DoneWords("Outlook scan written", when (val r = tidy(rest).replace("synthesis completed", "summary written")) {

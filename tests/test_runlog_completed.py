@@ -60,3 +60,11 @@ def test_news_one_per_filing_not_per_reason():
         {"verdict": "real", "why": "same file, other host", "source": "https://nsearchives.nseindia.in/c/b.pdf", "date": "2026-11-02"}]}
     news = detail(th)["news"]
     assert [n["v"] for n in news] == ["real", "false_alarm"]
+
+
+def test_detail_carries_the_quick_check_finding():
+    from narrativ.runlog import detail
+    d = detail({"triage": {"date": "2026-11-30", "outcome": "no_story", "fails_on": "priced",
+                           "story": "Growth is real but the valuation is rich."}})
+    assert d["triage"] == {"o": "no_story", "f": "priced", "t": "Growth is real but the valuation is rich.", "date": "2026-11-30", "basis": None}
+    assert "triage" not in (detail({"triage": {"outcome": "maybe"}, "scan": {}}) or {})

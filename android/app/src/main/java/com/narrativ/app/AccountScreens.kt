@@ -1081,6 +1081,11 @@ private fun DoneRow(st: AppState, it: DoneItem, time: String? = null) {
                         withStyle(SpanStyle(color = o.color, fontWeight = FontWeight.SemiBold)) { append(o.result) }
                     }
                 }, fontSize = 12.sp, color = C.dim, lineHeight = 16.sp, maxLines = 2)
+                // what the quick check found, in its own sentence (owner, 30 Nov 2026), when this row is that check
+                det?.triage?.takeIf { tr -> (o.what == "First study" || o.what == "Quick check") &&
+                    (tr.o == "no_story") == ("no story" in (it.r ?: "").lowercase().replace('_', ' ')) }?.t?.let { t ->
+                    T(t, 12.sp, C.white, lineHeight = 16.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
+                }
             }
             time?.let { t -> T(t, 11.sp, C.dim, maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
             if (det != null) {

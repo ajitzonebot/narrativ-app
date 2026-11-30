@@ -26,7 +26,7 @@ class DoneWordsTest {
         assertEquals("a real problem; management integrity question still open", integrity.result)
         assertTrue(integrity.open)
         assertEquals("Research refreshed · warning filings read", line("recheck news read"))
-        assertEquals("Quick check · no story yet: already in the price; filing: not a real problem", line("no_story priced + news false alarm"))
+        assertEquals("Quick check · has a story, but the price already reflects it; filing: not a real problem", line("no_story priced + news false alarm"))
         assertEquals(DoneTone.Good, w("news false alarm").tone)
         assertEquals(DoneTone.Watch, w("news real").tone)
     }
@@ -49,7 +49,7 @@ class DoneWordsTest {
         assertEquals("Red flag still open · auditor resignation: the filing could not be read", line("review_flag (G3 not reviewed: zip)"))
         assertEquals("Full review done · Pass; regulator order: no issue found", line("pass (G1 dismissed)"))
         assertEquals("Full review done · Fail; rating downgrade: a real problem", line("fail (A5 confirmed)"))
-        assertEquals("Quick check · story found; CEO and CFO exits: no issue found", line("story + flag G4 dismissed"))
+        assertEquals("Quick check · found a growth story worth following; CEO and CFO exits: no issue found", line("story + flag G4 dismissed"))
         assertEquals("no issue found", flagVerdictWords("dismissed"))
         assertEquals("a real problem", flagVerdictWords("confirmed"))
         assertEquals("Not a real problem", newsVerdictWords("false_alarm"))
@@ -57,9 +57,9 @@ class DoneWordsTest {
 
     @Test fun otherResults() {
         assertEquals("Full review done · Caution", line("full review caution→pass-candidate (scan + dated driver added, audit redated)"))
-        assertEquals("First study · story found", line("first study story (annual report only)"))
-        assertEquals("Quick check · no story yet: no clear driver", line("triage no story (driver)"))
-        assertEquals("Quick check · no story yet: the company may not gain from it", line("no_story capture"))
+        assertEquals("First study · found a growth story worth following", line("first study story (annual report only)"))
+        assertEquals("Quick check · no clear growth trigger found yet", line("triage no story (driver)"))
+        assertEquals("Quick check · has a growth driver, but the company may not turn it into profit", line("no_story capture"))
         assertEquals("Research refreshed · new dated driver found", line("recheck + driver", dated = 2))
         assertEquals("Research refreshed · nothing new: passed 28 Nov", line("no change (passed 28 Nov)"))
         assertEquals("Skipped · nothing new since the last check", line("skipped (same)"))
@@ -91,5 +91,16 @@ class DoneWordsTest {
         }
         println("Completed results (data since ${d.since}): ${seen.size} distinct")
         seen.forEach { (r, t) -> println("$r => $t") }
+    }
+
+    @Test fun firstStudyUsesTheRecordedFindingAndShowsItsSentence() {
+        val d = DoneItem(s = "BOSCHLTD.NS", r = "first study no story",
+            detail = DoneDetail(triage = DoneTriage(o = "no_story", f = "priced", t = "Growth is real but the valuation is rich.")))
+        val w = doneWords(d)
+        assertEquals("First study", w.what)
+        assertEquals("has a story, but the price already reflects it", w.result)
+        // an older row keeps its own outcome when the stock was studied again with another result
+        val older = DoneItem(s = "BOSCHLTD.NS", r = "first study story", detail = d.detail)
+        assertEquals("found a growth story worth following", doneWords(older).result)
     }
 }
