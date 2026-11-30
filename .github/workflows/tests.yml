@@ -40,7 +40,7 @@ jobs:
           token: ${{ secrets.NARRATIV_RW_TOKEN }}
           persist-credentials: false
           fetch-depth: 50   # the report lists the commits since the last check
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -54,7 +54,7 @@ jobs:
           curl -sSfL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
           echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - run: node --test worker/scheduler.test.mjs worker/watch.test.mjs worker/version.test.mjs   # the Worker's job table, watchdog, reruns, queue watch and /data/_version

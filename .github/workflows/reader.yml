@@ -103,7 +103,7 @@ jobs:
         env:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
         run: python3 -m narrativ.databranch checkout --force
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -111,7 +111,7 @@ jobs:
       # Optional: if it is missing the lane is skipped with one line.
       - run: pip install -r requirements.txt "langextract==1.7.2"
       # The daily run's sources cache, read-only (only daily.yml saves it) ...
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           path: data/source_cache
           key: sources-daily-${{ github.run_id }}
@@ -119,7 +119,7 @@ jobs:
             sources-daily-
             sources-
       # ... plus the reader's own document texts on top (its own prefix; saved at the end of the job).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: data/source_cache/doctext
           key: reader-doctext-${{ github.run_id }}

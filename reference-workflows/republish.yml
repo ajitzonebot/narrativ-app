@@ -71,7 +71,7 @@ jobs:
           h="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GIT_PUSH_TOKEN" | base64 | tr -d '\n')"
           if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then git -c http.https://github.com/.extraheader="$h" fetch --no-tags --deepen=1000 origin main || true; fi
       # Python also when nothing new was researched: the queue re-sort below runs every 30 minutes (owner, 27 Nov 2026)
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.d.outputs.busy != 'true'
         with:
           python-version: "3.12"
@@ -84,7 +84,7 @@ jobs:
         run: |
           ruff check .
           python -m pytest -q -p no:cacheprovider
-      - uses: actions/cache/restore@v4   # read-only: daily.yml owns the sources cache
+      - uses: actions/cache/restore@v5   # read-only: daily.yml owns the sources cache
         if: steps.n.outputs.new == 'true'
         with:
           path: data/source_cache
