@@ -33,6 +33,7 @@ from pathlib import Path
 import pandas as pd
 
 from narrativ import config, technicals
+from narrativ import conviction as CV
 from narrativ import funnel as FN
 from narrativ import metrics as MX
 from narrativ import portfolio as PF
@@ -203,7 +204,12 @@ def _score(T: str) -> dict:
             "setup_old": 0 if su.get("type") in FN.LIVE_SETUPS else 2 if L["mom"].get("extended") else 1,
             "liq1": (t.get("traded_value_cr") or 0) >= 1, "liq5": (t.get("traded_value_cr") or 0) >= 5,
             "mc": MX.val(Mx, "mcap_cr"), "i": ind_of.get(s), "sec": (META.get(s) or {}).get("sec"),
-            "_t": tt, "_out": next((f"{k}: {L[k].get('rm')}"[:70] for k in FN.LEVELS if L[k].get("out")), None),
+            "_t": tt, "_s": {k: L[k].get("s") for k in FN.LEVELS},  # each level's 0-100 score (scripts/order_test.py)
+            # conviction v4 proof points code can rebuild (conviction.score): live code signals (10, strong 15, up to 30) and
+            # entry setup live (15); management targets, targets delivering and institutions need research or shareholding
+            "cvp": min(CV.SIG_MAX, sum(CV.SIG_STRONG if CV._signal_strong(x) else CV.SIG_PTS for x in trig))
+            + (CV.SETUP_PTS if CV._c3(L, su)[0] else 0),
+            "_out": next((f"{k}: {L[k].get('rm')}"[:70] for k in FN.LEVELS if L[k].get("out")), None),
             **{k: bool(st) for k, (st, _) in up.items()},
             "mb": PF.multibagger(MX.val(Mx, "mcap_cr"), tt["disc"], MX.val(Mx, "rev_yoy_pct"), False, MX.val(Mx, "roce_pct"),
                                  bool(trig), tt["val"]),
@@ -338,7 +344,8 @@ def scores_table(res: list[dict]) -> list[dict]:
     """Per stock per month end, the current rules' scores as a flat table (date x symbol), for factor tests
     (scripts/factor_report.py, alphalens): `pr` overall priority (funnel.priority), `blend` the readiness blend, `setup`
     tier, `cand` 1 when every current gate passes, `rk` readiness rank among the candidates (1 = first), `top10` Top 10
-    place, `liq1` turnover of Rs 1 crore a day or more, sector and industry. No forward returns: those come from prices."""
+    place, `liq1` turnover of Rs 1 crore a day or more, sector and industry, each level's score `s_<level>` and tier
+    `t_<level>`, and `cvp` the conviction points code can rebuild. No forward returns: those come from prices."""
     out = []
     for r in res:
         rows = r["rows"]
@@ -347,7 +354,9 @@ def scores_table(res: list[dict]) -> list[dict]:
         for s, rw in rows.items():
             out.append({"date": r["T"], "s": s, "pr": rw["pr"], "blend": round(_blend(rw, BASE_W), 2), "setup": rw["setup"],
                         "cand": int(s in rk), "rk": rk.get(s), "top10": top.get(s), "liq1": int(bool(rw.get("liq1"))),
-                        "sec": rw.get("sec"), "i": rw.get("i")})
+                        "sec": rw.get("sec"), "i": rw.get("i"),
+                        **{f"s_{k}": (rw.get("_s") or {}).get(k) for k in FN.LEVELS},
+                        **{f"t_{k}": (rw.get("_t") or {}).get(k) for k in FN.LEVELS}, "cvp": rw.get("cvp")})
     return out
 
 
