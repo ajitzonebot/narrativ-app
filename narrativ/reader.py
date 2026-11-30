@@ -32,6 +32,9 @@ Lanes (owner, 26 Nov 2026; narrativ/quota.py guards the free allowance per model
           the database add those that are not the same statement as a reader row (lx_extra), after the reader's rows.
 OpenRouter (owner, 30 Nov 2026; narrativ/openrouter.py): free models named "openrouter/<id>:free" can be tested with --test
 against Claude's items (key OPENROUTER_API_KEY); they are not a daily lane until a test shows which model reads well.
+  or    = lane F (owner, 30 Nov 2026; narrativ/orlane.py): Nemotron 3 Ultra on OpenRouter's free tier (50 calls a day per
+          account) reads the Flash lane's list beside the other lanes; rows stored apart (store `or`), counted in agreement,
+          shown after the Gemini rows when not the same statement (extras).
 Groq (owner, 30 Nov 2026; narrativ/groq.py): free-plan models named "groq/<id>" likewise (key GROQ_API_KEY), read in chunks
 because the free plan allows 8,000 tokens a minute.
 Key: GEMINI_API_KEY (GitHub secret). Free-tier limits (owner's project, 19 Nov 2026): gemini-3.8-flash 5/min, 20/day;
@@ -601,16 +604,21 @@ def agreement(store: dict, theses: dict) -> dict:
     return out
 
 
+AGREE_LANES = ("lite", "flash", "or")  # lane F (OpenRouter, narrativ/orlane.py) counts as a second opinion too
+
+
 def label_agreement(store: dict) -> int:
-    """Lane C: on a document both lanes read, each row is marked agree=True when the other lane's model found the same
-    statement (matches()), else False. Rows both found go first for Claude; a single-model row is still shown. Returns the
+    """Lane C: on a document two or more lanes read (lite, flash, or), each row is marked agree=True when another lane's model
+    found the same statement (matches()), else False. Rows both found go first for Claude; a single-model row is still shown. Returns the
     number of rows marked agreed."""
     n = 0
     for e in store.values():
-        a, b = (e.get("lite") or {}).get("rows"), (e.get("flash") or {}).get("rows")
-        if not a or not b:
+        got = {m: (e.get(m) or {}).get("rows") for m in AGREE_LANES}
+        got = {m: v for m, v in got.items() if v}
+        if len(got) < 2:
             continue
-        for x, other in ((a, b), (b, a)):
+        for m, x in got.items():
+            other = [o for k, v in got.items() if k != m for o in v]
             for r in x:
                 r["agree"] = any(matches(r, o) for o in other)
                 n += r["agree"]
@@ -620,8 +628,8 @@ def label_agreement(store: dict) -> int:
 def best(e: dict) -> dict | None:
     """The lane whose rows forward.json shows for a document: the lane with rows first (Flash over Flash-Lite; an empty
     Flash read must not hide Flash-Lite's rows, review 26 Nov 2026), else a lane that read it and found none."""
-    return next((e[m] for m in ("flash", "lite") if (e.get(m) or {}).get("rows")), None) or \
-        next((e[m] for m in ("flash", "lite") if "rows" in (e.get(m) or {})), None)
+    return next((e[m] for m in ("flash", "lite", "or") if (e.get(m) or {}).get("rows")), None) or \
+        next((e[m] for m in ("flash", "lite", "or") if "rows" in (e.get(m) or {})), None)
 
 
 def lx_extra(lx: list[dict] | None, rows: list[dict]) -> list[dict]:
@@ -634,6 +642,22 @@ def lx_extra(lx: list[dict] | None, rows: list[dict]) -> list[dict]:
     return out
 
 
+def extras(e: dict, rows: list[dict]) -> tuple[list[dict], dict]:
+    """Rows of the other lanes shown after the best lane's `rows`: lane E (langextract) and lane F (OpenRouter), each only
+    when it is not the same statement as a row already shown. Returns (rows, {lane: count})."""
+    shown, out, n = list(rows), [], {}
+    for m in ("lx", "or"):
+        r = e.get(m) or {}
+        if r.get("rows") is rows or r.get("rows") is None:
+            continue
+        add = lx_extra(r["rows"], shown)
+        if add:
+            out += add
+            shown += add
+            n[m] = len(add)
+    return out, n
+
+
 def forward(store: dict) -> dict:
     """docs/data/forward.json: per stock, the latest document read and its rows (Flash over Flash-Lite), then lane E's
     langextract rows that are not the same statement as one of them (transcripts; `lx_rows` counts them)."""
@@ -643,7 +667,7 @@ def forward(store: dict) -> dict:
         r = best(e)
         if r is None:
             continue
-        extra = lx_extra((e.get("lx") or {}).get("rows"), r["rows"])
+        extra, n_extra = extras(e, r["rows"])
         rows = r["rows"] + extra
         cur = st.get(e["s"])
         # a document with rows beats a newer one with none (owner, 26 Nov 2026: SATIN's 13 Nov slides gave 0 rows and hid
@@ -654,8 +678,10 @@ def forward(store: dict) -> dict:
                       "rows": len(rows), "dated": sum(1 for x in rows if x.get("due") and x.get("kind") in DATED),
                       "agreed": sum(1 for x in rows if x.get("agree")),
                       "items": sorted(rows, key=lambda x: not x.get("agree"))}
-        if extra:
-            st[e["s"]]["lx_rows"] = len(extra)
+        if n_extra.get("lx"):
+            st[e["s"]]["lx_rows"] = n_extra["lx"]
+        if n_extra.get("or"):
+            st[e["s"]]["or_rows"] = n_extra["or"]
     doc = {"date": str(datetime.now(IST).date()),
            "note": "Found by a separate AI read of the filing; quotes verified word for word by code. Not confirmed by Narrativ.ai unless the stock's review uses them.",
            "stocks": st}
@@ -768,16 +794,20 @@ def daily() -> None:
     th = [threading.Thread(target=_stage, args=(_stage_run, "lite", log, "lite", lanes["lite"], lite, key, store, lock, stop_at, ns_box, log, quota, checks)),
           threading.Thread(target=_stage, args=(_stage_run, "flash", log, "flash", lanes["flash"], flash, key, store, lock, stop_at, ns_box, log, quota, checks))]
     ck = threading.Thread(target=_stage, args=(check_rows, "check", log, lanes["check"], checks, lanes_done, key, store, lock, stop_at, log, quota))
+    # lane F (OpenRouter free, narrativ/orlane.py): another provider's allowance, so it runs beside all lanes from the start
+    from narrativ import orlane
+    orl = threading.Thread(target=_stage, args=(orlane.run, "or", log, orlane.todo(flash, store), store, lock, stop_at, ns_box, log))
     for t in th:
         t.start()
     ck.start()
+    orl.start()
     th[0].join()
     # lane E (langextract, transcripts) once lane A, on the same model, is done; it runs beside lane B, whose slow Flash
     # calls often last until stop_at. Its failures stay inside it (_stage).
     from narrativ import lxlane
     lx = threading.Thread(target=_stage, args=(lxlane.run, "lx", log, lanes["lx"], docs, key, store, lock, stop_at, ns_box, log, quota))
     lx.start()
-    for t in (th[1], lx):
+    for t in (th[1], lx, orl):
         t.join()
     lanes_done.set()
     ck.join()
@@ -790,6 +820,7 @@ def daily() -> None:
             "lite_left": len(lite) - log["lite_read"], "flash_left": len(flash) - log["flash_read"],
             "docs_indexed": len(docs), "read_lite_total": read_all("lite"), "read_flash_total": read_all("flash"),
             "read_lx_total": read_all("lx"), "lx_rows_shown": sum(s.get("lx_rows") or 0 for s in fw["stocks"].values()),
+            "read_or_total": read_all("or"), "or_rows_shown": sum(s.get("or_rows") or 0 for s in fw["stocks"].values()),
             "stocks_with_rows": len(fw["stocks"]), "packs_patched": n_packs, "agreement": agreement(store, theses),
             "rows_agreed": sum(s.get("agreed") or 0 for s in fw["stocks"].values()), "checks_left": len(checks),
             "lanes": lanes, "usage": quota.day()}

@@ -81,6 +81,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}   # lane F (narrativ/orlane.py)
           READER_SAVE: "1"   # saves to main every 20 minutes and at the end (narrativ.reader.save: conflict-free)
           # after each save's push, changed docs/data files (patched packs) go to R2 (narrativ/appsync.py)
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

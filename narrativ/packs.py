@@ -950,6 +950,8 @@ READER_NOTE = ("Found by a free model ({model}, read {read}). Each quote is veri
                "analyst, materiality. Confirmed rows go into drivers/promises with the same quote; then check the Q&A for anything missed.")
 LX_NOTE = (" The last {n} row(s) have source \"langextract\": a second free read ({model} through google/langextract) found them and "
            "the first did not; same quote check, and a due date only where the quote states the period.")
+OR_NOTE = (" {n} row(s) have source \"openrouter\": a third free read ({model}) found them and the reads before did not; same "
+           "quote check.")
 
 
 def _docling(d: dict) -> None:
@@ -986,17 +988,22 @@ def attach_reader(d: dict, store: dict | None = None) -> bool:
             _STORE = reader_store()
         store = _STORE
     e = store.get(d.get("filing") or d.get("url") or "") or {}  # the reader keys a followed cover letter by the filing url
-    for m in ("flash", "lite"):
+    for m in ("flash", "lite", "or"):
         r = e.get(m) or {}
         if "rows" in r:
-            from .reader import lx_extra  # lane E (langextract, transcripts): rows the reader's lane did not find, after its own
-            lx = e.get("lx") or {}
-            extra = lx_extra(lx.get("rows"), r["rows"])
+            # lanes E (langextract) and F (OpenRouter): rows the best lane did not find, after its own
+            from .reader import extras
+            extra, n = extras(e, r["rows"])
             d["reader"] = {"model": r.get("model"), "read": r.get("at"), "rows": r["rows"] + extra,
                            "note": READER_NOTE.format(model=r.get("model"), read=r.get("at"))}
-            if extra:
-                d["reader"]["langextract"] = {"model": lx.get("model"), "read": lx.get("at"), "rows": len(extra)}
-                d["reader"]["note"] += LX_NOTE.format(n=len(extra), model=lx.get("model"))
+            if n.get("lx"):
+                lx = e.get("lx") or {}
+                d["reader"]["langextract"] = {"model": lx.get("model"), "read": lx.get("at"), "rows": n["lx"]}
+                d["reader"]["note"] += LX_NOTE.format(n=n["lx"], model=lx.get("model"))
+            if n.get("or"):
+                o = e.get("or") or {}
+                d["reader"]["openrouter"] = {"model": o.get("model"), "read": o.get("at"), "rows": n["or"]}
+                d["reader"]["note"] += OR_NOTE.format(n=n["or"], model=o.get("model"))
             return True
     return False
 
