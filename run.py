@@ -745,6 +745,19 @@ def main(limit: int | None) -> None:
         print(f"[ledger monitor] {monitor.run(theses, today, fins, evs, ords, names)}")  # stage 2: progress, resolution, restatements
     except Exception as e:  # noqa: BLE001
         print(f"[ledger] failed: {e}")
+    # Credibility shadow test (narrativ/credshadow.py; owner, 30 Nov 2026): research only, after the Management level, the
+    # research and the ledger's sizes are loaded; writes data/credibility_shadow.jsonl and .md, which nothing reads
+    if not limit:
+        try:
+            from narrativ import credshadow as CS
+            led = Path("data/ledger.json")
+            cs_in = {s: {"th": theses.get(s), "Mx": mx.get(s), "fin": fins_c.get(s), "lender": ev[s]["lscore"],
+                         "mgmt_items": ev[s]["L"]["mgmt"].get("items"), "dec": dec.get(s), "price": price_of(s),
+                         "val_t": ev[s]["L"]["val"]["t"], "tiers": (ev[s]["L"]["surv"]["t"], ev[s]["L"]["qual"]["t"])}
+                     for s in syms if ev[s]["vd"] != "Not enough data"}
+            print(f"[credibility shadow] {CS.step(cs_in, CS.material_map(json.loads(led.read_text()) if led.exists() else None), today)}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[credibility shadow] failed: {e}")
 
     H.mark("forward ledger")
 
