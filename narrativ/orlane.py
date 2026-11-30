@@ -22,7 +22,7 @@ from narrativ import openrouter, packs
 
 OR_MODEL = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
 OR_DOCS_PER_DAY = 40
-OR_RESERVE = 8      # free calls a day left for reader tests (a document is 1 call, 2-3 when a response format is refused)
+OR_RESERVE = 5      # free calls a day left for reader tests (owner, 30 Nov 2026: "keep 5")
 OR_TRIES = 3        # failures after which the lane stops trying a document
 
 
