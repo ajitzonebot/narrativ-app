@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: reader-test
+  group: reader-test-${{ inputs.model }}  # one run per model; different models run side by side (OpenRouter: 50 free calls a day shared by the key)
   cancel-in-progress: false
 
 jobs:
