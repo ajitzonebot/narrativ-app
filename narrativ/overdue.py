@@ -18,6 +18,33 @@ OPEN_STATES = ("open", "due", "expired")  # checkpoint states that mean "nobody 
 GRADED = ("delivered", "beat", "partly", "missed", "delayed")  # a driver's `outcome.status` that settles it (RESEARCH.md)
 
 
+STALE_REASON = "thesis older than 90 days and something new is filed"
+
+
+def researched_on(th: dict | None) -> str:
+    """The stock's last research day: the newest of `updated` and the scan dates ("2000-01-01" when never)."""
+    th = th or {}
+    return max(x for x in (th.get("updated"), (th.get("scan") or {}).get("date"), (th.get("scan_raw") or {}).get("date"),
+                           "2000-01-01") if x)[:10]
+
+
+def events_since(events: list | None, th: dict | None) -> bool:
+    """Any announcement filed after the last research (the stock's memory events)."""
+    r = researched_on(th)
+    return any((e.get("date") or "") > r for e in events or [])
+
+
+def stale_due(th: dict | None, today: date, stale_days: int, something_new) -> bool:
+    """The daily run's "stale" recheck: research older than `stale_days` and something new to read (an overdue item, a new
+    document or a new announcement). `something_new()` is asked only for old research."""
+    u = str((th or {}).get("updated") or "")[:10]
+    try:
+        old = (today - date.fromisoformat(u)).days > stale_days
+    except ValueError:
+        return False
+    return old and bool(something_new())
+
+
 def _days(due, today: date) -> int | None:
     try:
         return (today - date.fromisoformat(str(due)[:10])).days

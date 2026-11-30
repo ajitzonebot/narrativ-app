@@ -836,8 +836,7 @@ def main(limit: int | None) -> None:
         if not a or (today - date.fromisoformat(str(a)[:10])).days > 7:
             q(r["symbol"], f"requested ({r['via']}): full review (verify every number, connect the dots, verdict)", "review",
               {"checks": aflags.get(r["symbol"]) or [], "requested": True}, "requested")
-    def researched_on(th):
-        return max(x for x in (th.get("updated"), (th.get("scan") or {}).get("date"), (th.get("scan_raw") or {}).get("date"), "2000-01-01") if x)[:10]
+    from narrativ.overdue import researched_on
 
     waits, ns_w = [], [None]
 
@@ -942,7 +941,7 @@ def main(limit: int | None) -> None:
         if due and s in theses and (s in od_syms or new_docs(s)):  # nothing new to read and nothing overdue: no recheck
             q(s, "checkpoint due and a new document is filed", "recheck", {"checkpoints": due}, "checkpoint")
     def evs_any(s, th):  # any announcement filed since the last research
-        return any((e.get("date") or "") > researched_on(th) for e in (mem.get(s) or {}).get("events", []))
+        return OD.events_since((mem.get(s) or {}).get("events"), th)
     for s, th in theses.items():  # watch: inspection observations (VAI, Form 483), court / tax / pollution board orders
         evs = [e for e in (mem.get(s) or {}).get("events", []) if e["sev"] == "watch" and new_since(e, th)]
         if evs:
@@ -1003,9 +1002,8 @@ def main(limit: int | None) -> None:
         if not has_driver(s):
             enrich(s, f"no forward driver yet (priority {ev[s]['pr']})", "no_driver")
     for s, th in theses.items():
-        u = iso_date(th.get("updated"))
-        if u and (today - u).days > config.THESIS_STALE_DAYS and (s in od_syms or new_docs(s) or evs_any(s, th)):
-            q(s, "thesis older than 90 days and something new is filed", "recheck", pos="stale")
+        if OD.stale_due(th, today, config.THESIS_STALE_DAYS, lambda s=s, th=th: s in od_syms or new_docs(s) or evs_any(s, th)):
+            q(s, OD.STALE_REASON, "recheck", pos="stale")
     # grading (owner, 30 Nov 2026: "on the promise tracking, can we also add them in queue"): drivers' forward targets past due
     # and not graded, after every other group, no cap (narrativ/overdue.py plan "grade"; cooldown and new-document rules as overdue)
     for s, items in odp["grade"]:
@@ -1017,7 +1015,12 @@ def main(limit: int | None) -> None:
     # unexplained price falls (narrativ/pricebreak.py; owner, 30 Nov 2026: no cap): good stocks first, then the rest, by priority;
     # a stock already queued for something else carries the ask on its item instead
     try:  # fail-soft: a price-break error must not stop the queue being written
-        for s, g in PBK.to_research(pbr, {s: ev[s]["L"] for s in pbr if s in ev}, {s: ev[s]["pr"] for s in pbr if s in ev}):
+        pb_list = PBK.to_research(pbr, {s: ev[s]["L"] for s in pbr if s in ev}, {s: ev[s]["pr"] for s in pbr if s in ev})
+        # saved for the queue refill between daily runs (narrativ/refill.py; owner, 30 Nov 2026), in this order
+        (OUT / "price_breaks.json").write_text(json.dumps({"date": str(today), "items": [
+            {"symbol": s, "good": g, "priority": (ev.get(s) or {}).get("pr"), "line": pbr[s]["line"], "window": pbr[s]["window"]}
+            for s, g in pb_list]}, ensure_ascii=False, default=str))
+        for s, g in pb_list:
             ask = PBK.reason(pbr[s], g)
             cur = next((x for x in queue + spill if x["symbol"] == s), None)
             if cur is not None:
@@ -1038,11 +1041,9 @@ def main(limit: int | None) -> None:
     # pass every check, have enough data to score and were never studied; free readers' dated finds first, then priority
     first = [s for s in sorted(infunnel, key=lambda s: (not (fwd.get(s) or {}).get("dated"), -ev[s]["pr"]))
              if s not in raw_theses and s not in seen and ev[s]["vd"] != "Not enough data"][:config.FIRST_STUDY_PACKS]
+    from narrativ.next import first_study_item
     backlog = [{**x, "why_pos": "Missed today's queue cap; served when the queue's earlier work is done"} for x in spill] + [
-        {"symbol": s, "name": (mem.get(s) or {}).get("name") or s, "task": "enrich", "pos": "first_study", "priority": ev[s]["pr"],
-         "verdict": ev[s]["vd"], "reason": f"first study: never studied, passes every check (priority {ev[s]['pr']}): quick check first "
-                                            "(is something changing, can the company capture it, is it already in the price; RESEARCH.md "
-                                            "Quick check); only if it passes, write the outlook scan and any dated driver",
+        {**first_study_item(s, (mem.get(s) or {}).get("name"), ev[s]["pr"], ev[s]["vd"]),
          "why_pos": f"Never studied: {i + 1} of {len(first)} unread stories, served when the queue's top work is done"}
         for i, s in enumerate(first)]
     # promise history (narrativ/promisehist.py; owner, 30 Nov 2026: "upto 2 - 3 years of calls would be good"): every researched

@@ -98,14 +98,18 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m narrativ.republish "${{ steps.n.outputs.base }}"
       # light re-sort (narrativ/requeue.py): done items out; the owner's app requests, Buys whose research is incomplete
-      # (RULES.md R8) and new Buy candidates to the top, with a light pack; the daily run still builds the whole queue
+      # (RULES.md R8) and new Buy candidates to the top, with a light pack; the daily run still builds the whole queue.
+      # --refill (owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back"): below
+      # config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST (150 each) servable items, backlog.json is topped up from the research
+      # on disk (narrativ/refill.py, no exchange calls); a task still below costs one NSE announcements call (queue_status
+      # `filings`), which the Worker reads to decide on one extra daily run a day. The Worker starts this job for a short queue.
       - name: Re-sort the research queue
         id: rq
         if: steps.d.outputs.busy != 'true'
         env:
           PYTHONUNBUFFERED: "1"
           GITHUB_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}   # reads the private repo's open "scan" request issues
-        run: python -m narrativ.requeue
+        run: python -m narrativ.requeue --refill
       - name: Commit
         if: steps.n.outputs.new == 'true' || steps.rq.outputs.changed == 'true'
         env:

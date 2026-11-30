@@ -1,7 +1,7 @@
 // node --test worker/watch.test.mjs : the Worker's watch (reruns, missed jobs, research queue, tick budget, /health)
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { rerunPlan, missed, queueWatch, lastSlot, wfOf } from "./worker.js";
+import worker, { rerunPlan, missed, queueWatch, refillPlan, lastSlot, wfOf } from "./worker.js";
 
 const at = (iso) => Date.parse(iso);
 const NOW = at("2026-11-30T10:00:00Z");  // Monday 15:30 IST
@@ -85,7 +85,7 @@ test("lastSlot is the latest IST slot at or before a time", () => {
 });
 
 const T0 = at("2026-11-30T09:00:00Z");  // 14:30 IST
-const status = (o = {}) => ({ at: "2026-11-30T14:20+05:30", waiting: { review: 5, catalyst: 3 }, by_group: {}, skipped: {},
+const status = (o = {}) => ({ at: "2026-11-30T14:20+05:30", waiting: { review: 205, catalyst: 183 }, by_group: {}, skipped: {},
   last_runs: { review: { start: "2026-11-30T14:06+05:30", stopped: "limit" }, catalyst: { start: "2026-11-30T12:06+05:30", stopped: "limit" } },
   starts: { review: ["2026-11-30T04:06+05:30", "2026-11-30T09:06+05:30", "2026-11-30T14:06+05:30", "2026-11-29T18:06+05:30", "2026-11-29T23:06+05:30"],
     catalyst: ["2026-11-30T07:06+05:30", "2026-11-30T12:06+05:30", "2026-11-29T16:06+05:30"] },
@@ -148,18 +148,66 @@ test("queue watch (d): stale or missing status", () => {
   assert.deepEqual(queueWatch(status(), T0, {}, new Set(["queue status stale"])).close.map((c) => c.title), ["queue status stale"]);
 });
 
+// ---------------------------------------------------------------- queue refill (owner, 30 Nov 2026: threshold 150 / 150)
+// a short queue: 40 review and 30 catalyst items the next run can take
+const SHORT = { at: "2026-11-30T14:20+05:30", built: "2026-11-30T09:10+05:30", queued: { review: 40, catalyst: 30 },
+  waiting: { review: 40, catalyst: 30 }, refill_min: { review: 150, catalyst: 150 } };
+const AFTER = { ...SHORT, refill: { before: { review: 40, catalyst: 30 }, after: { review: 40, catalyst: 30 }, added: {}, below: ["review", "catalyst"] } };
+const FILED = { ...AFTER, filings: { since: "2026-11-30T09:10+05:30", new: 12, newest: "2026-11-30T14:02+05:30" } };
+
+test("refill (e): below threshold starts republish (refill), at most every 30 minutes", () => {
+  const p1 = refillPlan(SHORT, T0);
+  assert.deepEqual([p1.refill, p1.daily, p1.below], [true, false, ["review", "catalyst"]]);
+  assert.equal(refillPlan(SHORT, T0 + 20 * 60000, p1.state).refill, false);
+  assert.equal(refillPlan(SHORT, T0 + 30 * 60000, p1.state).refill, true);
+  // one task short is enough; the thresholds come from the status
+  assert.deepEqual(refillPlan({ ...SHORT, queued: { review: 400, catalyst: 149 } }, T0).below, ["catalyst"]);
+  assert.deepEqual(refillPlan({ ...SHORT, refill_min: { review: 30, catalyst: 30 } }, T0).below, []);
+  // without `queued` (a status written before the refill existed) the waiting counts stand in
+  assert.equal(refillPlan({ ...SHORT, queued: undefined, waiting: { review: 300, catalyst: 300 } }, T0).refill, false);
+  // at or above both thresholds: nothing
+  assert.deepEqual(refillPlan(status(), T0), { refill: false, daily: false, check: false, below: [], why: "every task at or above its threshold", state: {} });
+  // a status written by a refill 10 minutes ago: no second refill yet
+  assert.equal(refillPlan(AFTER, at("2026-11-30T14:30+05:30")).refill, false);
+  assert.equal(refillPlan(AFTER, at("2026-11-30T14:55+05:30")).refill, true);
+});
+
+test("refill (f): still below with new filings starts one daily run a day, never in 16:30-18:00 IST or while one runs", () => {
+  const t = at("2026-11-30T14:40+05:30");
+  assert.equal(refillPlan(SHORT, t, {}, false).daily, false);      // no refill since the daily build yet
+  assert.match(refillPlan(SHORT, t, {}, false).why, /no refill/);
+  assert.equal(refillPlan(AFTER, t, {}, false).daily, false);      // nothing new filed: a daily run would add nothing
+  // the count belongs to an older build
+  assert.equal(refillPlan({ ...FILED, filings: { ...FILED.filings, since: "2026-11-29T18:00+05:30" } }, t, {}, false).daily, false);
+  const c = refillPlan(FILED, t);                                  // busy not known yet: ask first
+  assert.deepEqual([c.check, c.daily], [true, false]);
+  assert.equal(refillPlan(FILED, t, {}, true).daily, false);       // a daily run is queued or running
+  const d = refillPlan(FILED, t, {}, false);
+  assert.deepEqual([d.daily, d.state.daily], [true, { at: t, day: "2026-11-30" }]);
+  assert.match(d.why, /review 40 < 150, catalyst 30 < 150.*12 new filing/);
+  // never twice a day (IST): 23:50 IST the same day no, 00:10 IST the next day yes
+  assert.equal(refillPlan(FILED, at("2026-11-30T23:50+05:30"), d.state, false).daily, false);
+  assert.match(refillPlan(FILED, at("2026-11-30T23:50+05:30"), d.state, false).why, /already started today/);
+  assert.equal(refillPlan(FILED, at("2026-12-01T00:10+05:30"), d.state, false).daily, true);
+  // 16:30 to 18:00 IST: the scheduled 17:10 IST daily run is due
+  for (const hhmm of ["16:30", "17:10", "17:59"]) assert.equal(refillPlan(FILED, at(`2026-11-30T${hhmm}+05:30`), {}, false).daily, false, hhmm);
+  for (const hhmm of ["16:29", "18:00"]) assert.equal(refillPlan(FILED, at(`2026-11-30T${hhmm}+05:30`), {}, false).daily, true, hhmm);
+  assert.equal(refillPlan({ ...FILED, queued: { review: 150, catalyst: 150 } }, t, {}, false).daily, false);  // filled: nothing
+});
+
 // ---------------------------------------------------------------- a whole tick against a fake GitHub and R2
-function fakeEnv({ now = NOW, failures = 0, attention = 0, queue = status(), r2 = true } = {}) {
+function fakeEnv({ now = NOW, failures = 0, attention = 0, queue = status(), r2 = true, dailyActive = false } = {}) {
   const rel = (h) => new Date(now - h * 3600000).toISOString();
-  const calls = [], r2ops = [], store = new Map();
+  const calls = [], r2ops = [], store = new Map(), bodies = {};
   if (queue) store.set("app/data/queue_status.json", JSON.stringify(queue));
   const res = (body, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(url), m = (init.method || "GET").toUpperCase(), p = u.pathname;
     calls.push(`${m} ${p}${u.search}`);
-    if (p.endsWith("/dispatches")) return res(null, 204);
+    if (p.endsWith("/dispatches")) { bodies[p.split("/")[6]] = JSON.parse(init.body); return res(null, 204); }
     if (/\/actions\/workflows\/[^/]+\/runs$/.test(p)) {
       const wf = p.split("/")[6];
+      if (wf === "daily.yml" && dailyActive) return res({ workflow_runs: [run(wf, 0, null, { workflow_id: 1, created_at: rel(0.2) })] });
       return res({ workflow_runs: [run(wf.endsWith(".yml") ? wf : `w${wf}.yml`, 0, failures ? "failure" : "success", { workflow_id: 1, created_at: rel(0.5) })] });
     }
     if (p.endsWith("/actions/runs")) {
@@ -180,8 +228,37 @@ function fakeEnv({ now = NOW, failures = 0, attention = 0, queue = status(), r2 
     async get(k) { r2ops.push(`get ${k}`); const v = store.get(k); return v == null ? null : { json: async () => JSON.parse(v) }; },
     async put(k, v) { r2ops.push(`put ${k}`); store.set(k, v); },
   };
-  return { env, calls, r2ops, store };
+  return { env, calls, r2ops, store, bodies };
 }
+
+test("a tick with a short queue after a refill and new filings: one extra daily run (retry=false) a day", async () => {
+  const now = at("2026-11-30T09:10:00Z");  // 14:40 IST, nothing due in this slot
+  const q = { ...status(), ...FILED, at: "2026-11-30T14:35+05:30" };
+  const f = fakeEnv({ now, queue: q });
+  await worker.scheduled({ scheduledTime: now }, f.env);
+  const disp = f.calls.filter((c) => c.endsWith("/dispatches"));
+  assert.deepEqual(disp.map((c) => c.split("/")[6]), ["daily.yml"]);  // the status came from a refill 5 minutes ago: no republish
+  assert.deepEqual(f.bodies["daily.yml"], { ref: "main", inputs: { retry: "false" } });
+  const hb = JSON.parse(f.store.get("watch/heartbeat.json")), st = JSON.parse(f.store.get("watch/state.json"));
+  assert.deepEqual([hb.below, hb.daily.at, st.queue.daily.day], [["review", "catalyst"], "2026-11-30T09:10:00.000Z", "2026-11-30"]);
+  assert.ok(f.calls.length + f.r2ops.length <= 40);
+  // 40 minutes later the queue is still short: a refill again, but no second daily run today
+  const later = now + 40 * 60000;
+  const g = fakeEnv({ now: later, queue: { ...q, at: "2026-11-30T14:50+05:30" } });
+  g.store.set("watch/state.json", f.store.get("watch/state.json"));
+  await worker.scheduled({ scheduledTime: later }, g.env);
+  assert.deepEqual(g.calls.filter((c) => c.endsWith("/dispatches")).map((c) => c.split("/")[6]), ["republish.yml"]);
+  assert.equal(JSON.parse(g.store.get("watch/heartbeat.json")).refill, "started");
+  assert.equal(JSON.parse(g.store.get("watch/state.json")).queue.daily.day, "2026-11-30");
+});
+
+test("no extra daily run while one is queued or running", async () => {
+  const now = at("2026-11-30T09:20:00Z");
+  const f = fakeEnv({ now, queue: { ...status(), ...FILED, at: "2026-11-30T14:45+05:30" }, dailyActive: true });
+  await worker.scheduled({ scheduledTime: now }, f.env);
+  assert.deepEqual(f.calls.filter((c) => c.endsWith("/dispatches")), []);
+  assert.equal(JSON.parse(f.store.get("watch/state.json")).queue.daily, undefined);
+});
 
 test("a busy tick stays inside the budget and writes its heartbeat", async () => {
   // 01:00 UTC: two jobs due (republish, story), 20 failed workflows, 30 open attention issues to check

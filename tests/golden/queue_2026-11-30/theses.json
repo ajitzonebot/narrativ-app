@@ -1,0 +1,685 @@
+{
+"APLAPOLLO.NS": {
+"updated": "2026-11-28",
+"promises": [
+{
+"id": "ebitda-growth-fy27",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-10-26"
+}
+]
+},
+"ARMANFIN.NS": {
+"updated": "2026-11-28"
+},
+"ARROWGREEN.NS": {
+"updated": "2026-11-29",
+"no_dated_driver": {
+"date": "2026-11-29",
+"read": [
+"https://nsearchives.nseindia.com/corporate/ARROWGREEN_05112026225426_PresentationOnBusinessPerformanceOfTheCoNov2026.pdf",
+"https://arrowgreentech.com/images/presentation/2026-27/AGTL Press Release Nov 2026.pdf"
+],
+"note": "The latest presentation and press release give results, patents and a market forecast but no company target, launch or capacity with a stated period; no call transcript for the latest quarter is filed yet, so look again once one is.",
+"quote": "Our focus remains firmly on expanding our product portfolio in various countries, so that we continue to stay ahead of evolving industry needs.",
+"source": "https://nsearchives.nseindia.com/corporate/ARROWGREEN_05112026225426_PresentationOnBusinessPerformanceOfTheCoNov2026.pdf"
+}
+},
+"ARVINDFASN.NS": {
+"updated": "2026-11-28"
+},
+"BALMLAWRIE.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-29",
+"outcome": "no_story",
+"story": "No sized, dated driver for the company as a whole: the annual report mentions major expansion projects only in a subsidiary or joint-venture section, with no size, funding or company-level target.",
+"basis": "results+annual_report",
+"read": [
+"https://nsearchives.nseindia.in/corporate/BALMLAWRIE_02112026185938_SE_OutcomeofBM02112026.pdf",
+"https://nsearchives.nseindia.in/annual_reports/AR_30749_BALMLAWRIE_2025_2026_A_10521676_27082026195016.pdf"
+],
+"fails_on": "driver",
+"quote": "the Company has major expansion projects lined up for commissioning in 2026 & 2027.",
+"source": "https://nsearchives.nseindia.in/annual_reports/AR_30749_BALMLAWRIE_2025_2026_A_10521676_27082026195016.pdf"
+}
+},
+"CASTROLIND.NS": {
+"updated": "2026-11-26"
+},
+"CHOLAFIN.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "Growth objectives for the year were met in the first half and management expects strong festive momentum into Q3 with capital being raised to fund it; the premium to peers is the main risk.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/lakshmits_04112026184158_TranscriptUpload_Nov2026.pdf"
+],
+"quote": "Consequently, we are optimistic about delivering around 20% to 22% growth in Q3 compared to the corresponding quarter last year.",
+"source": "https://nsearchives.nseindia.in/corporate/lakshmits_04112026184158_TranscriptUpload_Nov2026.pdf"
+}
+},
+"COSMOFIRST.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "cosmo-net-debt-cut-2y",
+"due": "2028-09-30",
+"status": "pending",
+"made_on": "2026-11-04"
+},
+{
+"id": "cosmo-coating-line-h2fy27",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-11-04"
+},
+{
+"id": "cosmo-specialty-mix-next-year",
+"due": "2028-03-31",
+"status": "pending",
+"made_on": "2026-11-04"
+}
+]
+},
+"DEEPINDS.NS": {
+"updated": "2026-11-27",
+"promises": [
+{
+"id": "deep-fy27-rev",
+"due": "2027-03-31",
+"status": "raised",
+"made_on": "2026-05-15"
+},
+{
+"id": "deep-fy27-pat",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-07-29"
+},
+{
+"id": "deep-production",
+"due": "2026-10-31",
+"status": "delivered",
+"made_on": "2026-07-29"
+},
+{
+"id": "deep-pec-revenue",
+"due": "2028-03-31",
+"status": "pending",
+"made_on": "2026-02-06"
+},
+{
+"id": "deep-dolphin-fy27",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-05-15"
+},
+{
+"id": "deep-capex",
+"due": "2027-03-31",
+"status": "delayed",
+"made_on": "2026-07-29"
+},
+{
+"id": "deep-kandla-no-provision",
+"due": "2026-03-31",
+"status": "missed",
+"made_on": "2026-02-06"
+},
+{
+"id": "deep-ebitda-margin",
+"due": "2027-03-31",
+"status": "missed",
+"made_on": "2026-02-06"
+},
+{
+"id": "deep-q4-rig",
+"due": "2026-03-31",
+"status": "delivered",
+"made_on": "2026-02-06"
+},
+{
+"id": "deep-kandla-margin",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-02-06"
+},
+{
+"id": "deep-prabha-loan",
+"due": "2026-09-30",
+"status": "partly",
+"made_on": "2026-07-29"
+},
+{
+"id": "deep-fy28-pat",
+"due": "2028-03-31",
+"status": "pending",
+"made_on": "2026-07-29"
+}
+]
+},
+"DIFFNKG.NS": {
+"updated": "2026-11-27",
+"promises": [
+{
+"id": "diffnkg-growth-20-25",
+"due": null,
+"status": "pending",
+"made_on": "2026-11-05"
+}
+]
+},
+"DOLATALGO.NS": {
+"updated": "2026-11-27"
+},
+"ESTER.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "A shift to value-added films and specialty polymers is under way with a new Gujarat facility targeted for the end of its plan period.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/ESTER_12112026143742_Transcript.pdf"
+],
+"quote": "We are targeting to increase the share of value added in specialty films to approximately 35% by Q4 FY27 and further to around 50-60% over next two to three years.",
+"source": "https://nsearchives.nseindia.in/corporate/ESTER_12112026143742_Transcript.pdf"
+}
+},
+"GALAPREC.NS": {
+"updated": "2026-11-28",
+"promises": [
+{
+"id": "gala-sales-25pct-fy27",
+"due": null,
+"status": "pending",
+"made_on": "2026-11-06"
+}
+]
+},
+"GEECEE.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-29",
+"outcome": "no_story",
+"story": "No company-specific driver: the annual report's outlook names no project, size or date, the real estate segment's revenue fell, and profit comes from the investments segment.",
+"basis": "results+annual_report",
+"read": [
+"https://nsearchives.nseindia.in/corporate/GEECEEVC12345_03112026123836_BMOUTCOMERESULTS_Signed.pdf",
+"https://nsearchives.nseindia.in/annual_reports/AR_30725_GEECEE_2025_2026_A_9479217_27082026172625.pdf"
+],
+"fails_on": "driver",
+"quote": "A robust project pipeline, a strong balance sheet, a diversified presence across key markets and a proven execution track record provide a solid foundation for sustainable growth.",
+"source": "https://nsearchives.nseindia.in/annual_reports/AR_30725_GEECEE_2025_2026_A_9479217_27082026172625.pdf"
+}
+},
+"GRASIM.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-29",
+"outcome": "no_story",
+"fails_on": "capture",
+"story": "The paints business targets break-even in the second half and large capacity additions are planned, but borrowings are high against equity and returns on capital are low, which limits how much of the driver the company can take to profit.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/GRASIM_17112026161954_SEIntimation.pdf"
+],
+"quote": "The business remains on track to reach break-even in H2 FY27.",
+"source": "https://nsearchives.nseindia.in/corporate/GRASIM_17112026161954_SEIntimation.pdf"
+}
+},
+"GRSE.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "grse-ngc-contract",
+"due": "2026-09-30",
+"status": "partly",
+"made_on": "2026-08-06"
+},
+{
+"id": "grse-p17a-last-ship",
+"due": "2026-11-30",
+"status": "pending",
+"made_on": "2026-08-06"
+},
+{
+"id": "grse-asw-swc-four-ships",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-08-06"
+},
+{
+"id": "grse-capacity-32",
+"due": "2026-12-31",
+"status": "pending",
+"made_on": "2026-08-06"
+},
+{
+"id": "grse-ngc-revenue-fy28",
+"due": "2028-03-31",
+"status": "pending",
+"made_on": "2026-08-06"
+}
+]
+},
+"GULFOILLUB.NS": {
+"updated": "2026-11-14",
+"promises": [
+{
+"id": "gulf-chennai-expansion",
+"due": "2026-12-31",
+"status": "pending",
+"made_on": "2026-10-30"
+},
+{
+"id": "gulf-silvassa-expansion",
+"due": "2027-06-30",
+"status": "delayed",
+"made_on": "2026-10-30"
+},
+{
+"id": "gulf-tirex-3000-chargers",
+"due": "2026-12-31",
+"status": "pending",
+"made_on": "2026-10-30"
+}
+]
+},
+"HERITGFOOD.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "New plants and value-added products are lifting volumes and operating leverage quarter on quarter, and the ice cream business has a stated revenue vision.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/HERITGFOOD_19102026171125_Q2_Concall_Transcript.pdf"
+],
+"quote": "So operating leverage in Q2 is better than Q1. And the operating leverage in Q3 will be better than Q2.",
+"source": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_19102026171125_Q2_Concall_Transcript.pdf"
+}
+},
+"HEROMOTOCO.NS": {
+"updated": "2026-11-24"
+},
+"IIFL.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "aum-growth-guidance-fy27",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-10-15"
+},
+{
+"id": "equity-raise-q3",
+"due": "2026-12-31",
+"status": "pending",
+"made_on": "2026-10-15"
+}
+]
+},
+"INDIAHOMES.BO": {
+"updated": "2026-11-28"
+},
+"INDRAMEDCO.NS": {
+"updated": "2026-11-29"
+},
+"IOB.NS": {
+"updated": "2026-11-28"
+},
+"JAGSNPHARM.NS": {
+"updated": "2026-11-29"
+},
+"JAINREC.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "Several new metal-processing projects are stated to commission in the third and fourth quarters, with revenue growth guided above the original plan.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/JAINMETAL_12112026155628_NSEBSEEarningsCallTranscript.pdf",
+"https://nsearchives.nseindia.in/corporate/JAINMETAL_03112026182927_NSEBSEIP.pdf"
+],
+"quote": "And we are confident of achieving revenue growth of more than 30% current financial year, subject to market condition and execution.",
+"source": "https://nsearchives.nseindia.in/corporate/JAINMETAL_12112026155628_NSEBSEEarningsCallTranscript.pdf"
+}
+},
+"JINDRILL.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "jdil-pioneer-deploy",
+"due": "2026-10-31",
+"status": "delayed",
+"made_on": "2026-08-10"
+},
+{
+"id": "jdil-redeploy-three",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-08-10"
+},
+{
+"id": "jdil-ebitda-35",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2026-08-10"
+}
+]
+},
+"JSL.NS": {
+"updated": "2026-11-28"
+},
+"KAMDHENU.NS": {
+"updated": "2026-11-25"
+},
+"KIRLOSBROS.NS": {
+"updated": "2026-11-28"
+},
+"LICHSGFIN.NS": {
+"updated": "2026-11-28"
+},
+"LORDSCHLO.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "A capex plan finishing by July of next year lifts caustic soda capacity and revenue, with stated EBITDA and free cash flow once complete; realisations of caustic soda are the swing factor.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/LCAL_11112026152244_Transcript_of_earning.pdf"
+],
+"quote": "Besides this, post-July, our entire capex plan of INR315 crores will be complete, which means any new cash flow that is generated by this business subsequent to July, which we expect to be at least INR15 crores to INR20 crores EBITDA quarterly",
+"source": "https://nsearchives.nseindia.in/corporate/LCAL_11112026152244_Transcript_of_earning.pdf"
+}
+},
+"LTF.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "Management reiterates dated targets for credit cost and return on assets by the last quarter of the year, with cross-sell and AI-led products to follow.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/ltfinance_26102026193815_NSEBSEINTIMATION.pdf"
+],
+"quote": "We remain hopeful that our RoA trajectory will achieve our guided objective of 2.8% - 3% exit Q4FY27.",
+"source": "https://nsearchives.nseindia.in/corporate/ltfinance_26102026193815_NSEBSEINTIMATION.pdf"
+}
+},
+"MANAKSTEEL.NS": {
+"updated": "2026-11-26"
+},
+"MARINE.NS": {
+"updated": "2026-11-26"
+},
+"MARKSANS.NS": {
+"updated": "2026-11-27"
+},
+"MEESHO.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "no_story",
+"fails_on": "priced",
+"story": "A long-term growth guide and falling logistics costs are real drivers, but the company still earns a negative return on capital, valuation data is thin and a market value this large already assumes the story.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/MEESHO_28072026210631_ML_outcome_of_the_transcript_28072026.pdf"
+]
+}
+},
+"MOREPENLAB.NS": {
+"updated": "2026-11-29"
+},
+"NH.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-29",
+"outcome": "story",
+"story": "Narayana Hrudayalaya is adding hospital beds in Bangalore and Raipur while its revenue per bed stays well below peers, which leaves room to lift realisation.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/Narayana_07112026140347_SE_Transcript_Nov_02_2026.pdf",
+"https://nsearchives.nseindia.in/corporate/Narayana_02112026131159_NHLRevisedIRNov022026.pdf"
+],
+"quote": "the ARPOB is still at INR55,000 only compared to INR70,000 plus for others.",
+"source": "https://nsearchives.nseindia.in/corporate/Narayana_07112026140347_SE_Transcript_Nov_02_2026.pdf"
+},
+"promises": [
+{
+"id": "nh-alos-4",
+"due": null,
+"status": "pending",
+"made_on": "2026-11-02"
+}
+]
+},
+"NORTHARC.NS": {
+"updated": "2026-11-28"
+},
+"ONWARDTEC.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "onw-fy27-growth",
+"due": "2027-03-31",
+"status": "raised",
+"made_on": "2026-07-16"
+},
+{
+"id": "onw-dso",
+"due": null,
+"status": "off_track",
+"made_on": "2025-10-17"
+},
+{
+"id": "onw-odc-billing",
+"due": "2026-09-30",
+"status": "unverified",
+"made_on": "2026-07-16"
+}
+]
+},
+"PGHL.NS": {
+"updated": "2026-11-25"
+},
+"RACLGEAR.NS": {
+"updated": "2026-11-28",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "A new heat treatment plant is due to be fully commissioned by the end of the year and final customer approvals for a large programme are due in October.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/RACL1983_01092026194403_Transcript_Intimation_-_Aug_25_-_final.pdf"
+],
+"quote": "Hopefully, by the end of this financial year, this plant will be fully commissioned and the entire production will switch to the new heat treatment facility",
+"source": "https://nsearchives.nseindia.in/corporate/RACL1983_01092026194403_Transcript_Intimation_-_Aug_25_-_final.pdf"
+}
+},
+"RAILTEL.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "railtel-noida-dc-phase1",
+"due": "2027-05-31",
+"status": "pending",
+"made_on": "2026-03-27"
+},
+{
+"id": "railtel-three-edcs",
+"due": "2026-10-31",
+"status": "unverified",
+"made_on": "2026-03-27"
+}
+]
+},
+"RAYMONDREL.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-28",
+"outcome": "story",
+"story": "Management reaffirms its full-year pre-sales growth and margin guidance and a pre-sales growth ambition over the next five years.",
+"read": [
+"https://nsearchives.nseindia.in/corporate/RRL_30102026204643_SE_Intimation.pdf"
+],
+"quote": "So, for the next 5 years, we have just finalized that looking at all the facts and figures and everything. So, you can expect an approximately 20% CAGR as far as pre-sale is concerned over the next 5 years.",
+"source": "https://nsearchives.nseindia.in/corporate/RRL_30102026204643_SE_Intimation.pdf"
+}
+},
+"SAHYADRI.NS": {
+"updated": "2026-11-26",
+"promises": [
+{
+"id": "palghar-board-plant",
+"due": "2027-03-31",
+"status": "pending",
+"made_on": "2025-08-13"
+},
+{
+"id": "odisha-sheet-plant",
+"due": "2028-03-31",
+"status": "pending",
+"made_on": "2025-05-28"
+},
+{
+"id": "fy26-topline-growth",
+"due": "2026-03-31",
+"status": "beat",
+"made_on": "2025-08-13"
+},
+{
+"id": "fy26-better-than-fy25",
+"due": "2026-03-31",
+"status": "delivered",
+"made_on": "2025-05-28"
+},
+{
+"id": "vap-share-fy26",
+"due": "2026-03-31",
+"status": "unverified",
+"made_on": "2025-05-28"
+},
+{
+"id": "solar-group-captive",
+"due": "2025-11-30",
+"status": "delayed",
+"made_on": "2025-07-21"
+}
+]
+},
+"SEAMECLTD.NS": {
+"updated": "2026-11-23",
+"promises": [
+{
+"id": "seamec-fleet-capex",
+"due": null,
+"status": "pending",
+"made_on": "2026-11-04"
+},
+{
+"id": "seamec-ebitda-40",
+"due": null,
+"status": "pending",
+"made_on": "2026-11-04"
+}
+]
+},
+"SHAREINDIA.NS": {
+"updated": "2026-11-28",
+"promises": [
+{
+"id": "shareindia-20pct-growth",
+"due": null,
+"status": "pending",
+"made_on": "2026-07-31"
+}
+]
+},
+"SHREEPUSHK.NS": {
+"updated": "2026-11-29"
+},
+"TANLA.NS": {
+"updated": "2026-11-28",
+"no_dated_driver": {
+"date": "2026-11-28",
+"read": [
+"https://nsearchives.nseindia.in/corporate/TanlaPlatforms_27102026191840_SE-Intimation_InvestorUpdate_Q2_2027Signed.pdf",
+"https://nsearchives.nseindia.in/corporate/TanlaPlatforms_27102026172930_TPBMOutcome7102026Signed.pdf"
+],
+"note": "No call is filed for the latest quarter; the investor update and results filing state no guidance, order book, capacity or launch with a period."
+}
+},
+"VADILALIND.NS": {
+"updated": "2026-11-28",
+"no_dated_driver": {
+"date": "2026-11-28",
+"read": [
+"https://nsearchives.nseindia.in/corporate/VADILALIND_30102026152638_Outcome_of_BM_30102026.pdf",
+"https://nsearchives.nseindia.in/corporate/VADILALIND_27112026203642_Announcement_Intimation_Call_Signed.pdf"
+],
+"note": "The latest results filing states no forward period and the company has filed no call transcript or presentation; an investor call is scheduled, so look again once its transcript is filed.",
+"quote": "an Investor Conference Call to discuss the business and growth outlook of the Company is scheduled to be held on Wednesday, December 02, 2026 at 4:00 P.M. (IST)",
+"source": "https://nsearchives.nseindia.in/corporate/VADILALIND_27112026203642_Announcement_Intimation_Call_Signed.pdf"
+}
+},
+"VENUSREM.NS": {
+"updated": "2026-11-28",
+"no_dated_driver": {
+"date": "2026-11-28",
+"read": [
+"https://nsearchives.nseindia.in/corporate/VENUSREM_26102026183826_UFR_VRL_Sep2026.pdf"
+],
+"note": "No call or presentation exists for the latest quarter; the results filing states no capacity, order, guidance or other forward item with a period."
+}
+},
+"VIKASLIFE.NS": {
+"updated": "2026-11-30",
+"triage": {
+"date": "2026-11-30",
+"outcome": "story",
+"basis": "annual_report",
+"story": "The latest annual report says a biodegradable packaging line is in an advanced trial phase, with no start date given.",
+"note": "no call held; no dated forward statement in the results or annual report",
+"read": [
+"https://nsearchives.nseindia.in/annual_reports/AR_28803_VIKASLIFE_2024_2025_A_8113473_06092025182532.pdf"
+],
+"quote": "Currently in advanced trial phase, commercial production is slated to begin in the coming months",
+"source": "https://nsearchives.nseindia.in/annual_reports/AR_28803_VIKASLIFE_2024_2025_A_8113473_06092025182532.pdf"
+}
+},
+"VIKRAMSOLR.NS": {
+"updated": "2026-11-29"
+},
+"VOLTAMP.NS": {
+"updated": "2026-11-29",
+"triage": {
+"date": "2026-11-29",
+"outcome": "story",
+"story": "Transformer maker with an order book of about \u20b91,510 crores and a new power-transformer plant due to start operating mid-year (a date now past, so later filings should confirm it); management expects margins to normalise as industry capacity rises.",
+"basis": "results+annual_report",
+"read": [
+"https://nsearchives.nseindia.in/corporate/VOLTAMP_29102026130726_BM_30092026.pdf",
+"https://nsearchives.nseindia.in/annual_reports/AR_29614_VOLTAMP_2025_2026_A_15766160_07072026160905.pdf"
+],
+"quote": "As of today, the Company holds an order book of ` 1,510 crores (equivalent to 12377 MVA).",
+"source": "https://nsearchives.nseindia.in/annual_reports/AR_29614_VOLTAMP_2025_2026_A_15766160_07072026160905.pdf",
+"note": "no call held; enrich written from the annual report in this run"
+}
+},
+"VRAJ.NS": {
+"updated": "2026-11-29"
+},
+"WAAREEENER.NS": {
+"updated": "2026-11-28",
+"promises": [
+{
+"id": "waaree-ebitda-fy27",
+"due": "2027-05-30",
+"status": "pending",
+"made_on": "2026-10-28"
+}
+]
+},
+"WINDLAS.NS": {
+"updated": "2026-11-28"
+}
+}

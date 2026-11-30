@@ -8,6 +8,9 @@ Runs every 30 minutes with the research publish (republish.yml), also when no re
   4. writes each item's `why_pos` (its group, the groups around it and its place in the group; label_positions).
 New items get a light pack (no document excerpts: those need the NSE fetches of the daily run); the evening run replaces
 it with the full pack. The daily run still builds and sorts the whole queue.
+With --refill (republish.yml, since 30 Nov 2026) it also tops up backlog.json when fewer than config.REFILL_MIN_REVIEW /
+REFILL_MIN_CATALYST items are servable (narrativ/refill.py; queue.json is not touched by it) and writes the result into
+docs/data/queue_status.json (`refill`, `filings`) for the Worker's queue watch.
 """
 import json
 from pathlib import Path
@@ -240,7 +243,12 @@ def resort(queue: dict, picks: dict, theses: dict, requests: list[dict], cap: in
     return [s for s in dict.fromkeys(added) if s in kept]
 
 
-def main() -> dict:
+def main(refill: bool = False, now=None) -> dict:
+    """`refill` (--refill, republish.yml): also top up backlog.json when a task is below its threshold (narrativ/refill.py)
+    and, when one stays below, read whether NSE has new announcements since the daily build (queue_status.json `filings`).
+    `now`: the IST time of this run (tests)."""
+    from datetime import datetime, timedelta, timezone
+    now = now or datetime.now(timezone(timedelta(hours=5, minutes=30)))
     qp, pp, tp, rp = OUT / "queue.json", OUT / "picks.json", OUT / "theses.json", OUT / "research.json"
     if not (qp.exists() and pp.exists() and tp.exists()):
         return {"changed": False}
@@ -261,20 +269,36 @@ def main() -> dict:
             pk.write_text(json.dumps(light_pack(s, it, theses, research), ensure_ascii=False, indent=0, default=str))
     changed = json.dumps(q, sort_keys=True) != before
     try:  # stocks research runs could not finish: stop serving, one GitHub issue each (narrativ/blocked.py)
-        from datetime import datetime, timedelta, timezone
         from . import blocked as BL
         b0 = BL.STATE.read_text() if BL.STATE.exists() else ""
-        st = BL.sync_issues(theses, datetime.now(timezone(timedelta(hours=5, minutes=30))).date())
+        st = BL.sync_issues(theses, now.date())
         changed = changed or BL.STATE.read_text() != b0
         if st.get("stuck"):
             print(f"[requeue] blocked: {', '.join(st['stuck'])}")
     except Exception as e:  # noqa: BLE001
         print(f"[requeue] blocked sync failed: {e}")
+    extra, rf = {}, None
+    if refill:  # owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back"
+        try:
+            from . import queuewatch as QW
+            from . import refill as RF
+            rf = RF.run(now, q, theses, research)
+            changed = changed or bool(rf.get("added"))
+            extra["refill"] = rf
+            if rf.get("below"):  # still short: has NSE filed anything new since the daily build? (one call; kept once found)
+                built, prev = QW.built_at(), QW._load(QW.FILE, {}).get("filings") or {}
+                if prev.get("since") == built and (prev.get("new") or 0) > 0:
+                    extra["filings"] = prev
+                elif (f := RF.new_filings(built, now, {p["s"] for p in picks.get("picks") or []})) is not None:
+                    extra["filings"] = f
+            print(f"[requeue] refill: {json.dumps({k: v for k, v in rf.items() if k != 'not_added'})}"
+                  + (f", filings {extra['filings']}" if extra.get("filings") else ""))
+        except Exception as e:  # noqa: BLE001
+            print(f"[requeue] refill failed: {type(e).__name__}: {e}")
     try:  # the app's Research queue shows what the feed will serve (feedback #273): queue less the worked items, then backlog
-        from datetime import datetime, timedelta, timezone
         from . import next as NX
         fp = OUT / "feed.json"
-        new = json.dumps(NX.waiting_list(q, theses, datetime.now(timezone(timedelta(hours=5, minutes=30)))), indent=0, ensure_ascii=False)
+        new = json.dumps(NX.waiting_list(q, theses, now), indent=0, ensure_ascii=False)
         if not fp.exists() or fp.read_text() != new:
             fp.write_text(new)
             changed = True
@@ -283,19 +307,19 @@ def main() -> dict:
     if changed:
         qp.write_text(json.dumps(q, indent=1, ensure_ascii=False))
     try:  # the Worker's research queue watch reads docs/data/queue_status.json (narrativ/queuewatch.py; owner, 30 Nov 2026)
-        from datetime import datetime, timedelta, timezone
         from . import queuewatch as QW
-        changed = QW.write(datetime.now(timezone(timedelta(hours=5, minutes=30))), q, theses) or changed
+        changed = QW.write(now, q, theses, extra=extra or None) or changed
     except Exception as e:  # noqa: BLE001
         print(f"[requeue] queue status failed: {e}")
     print(f"[requeue] {n} done item(s) dropped, {len(added)} added ({', '.join(added) or 'none'}), "
           f"top: {[x['symbol'] for x in q['items'][:5]]}")
-    return {"changed": changed, "dropped": n, "added": added}
+    return {"changed": changed, "dropped": n, "added": added, "refill": rf}
 
 
 if __name__ == "__main__":
     import os
-    r = main()
+    import sys
+    r = main(refill="--refill" in sys.argv[1:])
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"changed={'true' if r.get('changed') else 'false'}\n")

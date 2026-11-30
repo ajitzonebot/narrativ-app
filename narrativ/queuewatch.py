@@ -5,8 +5,17 @@ queue jobs which keeps the research up always").
 
 docs/data/queue_status.json (worker/worker.js `queueWatch` reads it every 10 minutes, from R2 first):
   at         IST ISO time of this write
-  waiting    {review: n, catalyst: n}: what `python3 -m narrativ.next --task <task> --peek` counts now. The same ladder
-             (narrativ/next.py), the same claims and the same blocked list; nothing is claimed and no file of the feed is written
+  waiting    {review: n, catalyst: n}: what `python3 -m narrativ.next --task <task> --peek` counts now: the same list
+             (next.serve: the ladder over queue.json and backlog.json, else the never-dry fallback), the same claims and the
+             same blocked list; nothing is claimed and no file of the feed is written. Until 30 Nov 2026 the fallback was left
+             out, so an empty ladder read 0 while the feed served grading and promise-history items
+  queued     {review: n, catalyst: n}: the queue.json + backlog.json part of `waiting` (the ladder alone). The refill
+             thresholds compare this (config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST, also written as `refill_min`)
+  built      IST time of the daily build the queue comes from (picks.json `updated`)
+  refill     (written by `python3 -m narrativ.requeue --refill`, narrativ/refill.py) {before, after, added: {group: n},
+             below: [tasks still under their threshold], note}: the counts before and after this refill
+  filings    (written by the refill when a task stays below its threshold) {since: built, new: n, newest}: NSE
+             announcements of tracked stocks filed after the daily build (one exchange call; kept once new > 0 for a build)
   by_group   {group: n}: the waiting items of the review ladder (every task) by serve group
   skipped    {reason: n}: why the other queue items are not served (review ladder)
   last_runs  {review: {start, end, done, stopped}, catalyst: {...}}: the newest line of each task in research_runs.jsonl
@@ -47,25 +56,48 @@ def _load(p: Path, default):
         return default
 
 
-def waiting(queue: dict, backlog: dict, theses: dict, now: datetime) -> tuple[dict, Counter, Counter]:
-    """({task: n}, by_group, skipped) exactly as the live feed counts them (narrativ/next.py main, --peek)."""
+def context(theses: dict, now: datetime) -> dict:
+    """What the live feed reads besides the queue files: claims of the last CLAIM_MINUTES, the blocked stocks, the packs."""
     from . import next as NX
     from .blocked import live
-    claims, blocked, today = NX.load_claims(now), live(theses, now.date()), str(now.date())
     packs: dict = {}
 
     def pack_of(s):
         if s not in packs:
             packs[s] = NX._load(NX.OUT / "packs" / f"{s}.json", None)
         return packs[s]
-    out, by_group, skipped = {}, Counter(), Counter()
+    return {"claims": NX.load_claims(now), "blocked": live(theses, now.date()), "pack_of": pack_of, "today": str(now.date()), "now": now}
+
+
+def thresholds() -> dict:
+    from . import config
+    return {"review": config.REFILL_MIN_REVIEW, "catalyst": config.REFILL_MIN_CATALYST}
+
+
+def waiting(queue: dict, backlog: dict, theses: dict, now: datetime, ctx: dict | None = None) -> dict:
+    """{waiting: {task: n}, queued: {task: n}, by_group, skipped} exactly as the live feed counts them (narrativ/next.py
+    main, --peek: next.serve). `queued` is the ladder alone (queue.json + backlog.json, without the never-dry fallback)."""
+    from . import next as NX
+    c = ctx or context(theses, now)
+    out, queued, by_group, skipped = {}, {}, Counter(), Counter()
     for t in TASKS:
-        items, sk = NX.ladder(queue, backlog, theses, claims, pack_of, t, today, now, blocked)
+        items, sk = NX.ladder(queue, backlog, theses, c["claims"], c["pack_of"], t, c["today"], now, c["blocked"])
+        queued[t] = len(items)
+        items, sk = NX.refill(items, sk, theses, c["claims"], t, c["today"], now, c["blocked"])  # = NX.serve
         out[t] = len(items)
         if t == "review":  # the review ladder holds every task; catalyst runs leave out the review tasks
             by_group = Counter(NX._group(x, theses) or "other" for x in items)
             skipped = sk
-    return out, by_group, skipped
+    return {"waiting": out, "queued": queued, "by_group": by_group, "skipped": skipped}
+
+
+def built_at() -> str | None:
+    """IST time of the daily build (picks.json `updated`)."""
+    try:
+        t = datetime.fromisoformat(str(_load(OUT / "picks.json", {}).get("updated")))
+    except ValueError:
+        return None
+    return _ist(t if t.tzinfo else t.replace(tzinfo=timezone.utc))
 
 
 def runs(now: datetime) -> tuple[dict, dict]:
@@ -94,19 +126,22 @@ def runs(now: datetime) -> tuple[dict, dict]:
     return last, {t: sorted(v) for t, v in starts.items()}
 
 
-def build(now: datetime | None = None, queue: dict | None = None, theses: dict | None = None, prev: dict | None = None) -> dict:
-    """The status as it would be written now; `prev` (the file before) gives the history."""
+def build(now: datetime | None = None, queue: dict | None = None, theses: dict | None = None, prev: dict | None = None,
+          extra: dict | None = None) -> dict:
+    """The status as it would be written now; `prev` (the file before) gives the history; `extra` adds the refill's
+    fields (`refill`, `filings`)."""
     now = (now or datetime.now(IST)).astimezone(IST)
     queue = queue if queue is not None else _load(OUT / "queue.json", {})
     theses = theses if theses is not None else _load(OUT / "theses.json", {})
-    w, by_group, skipped = waiting(queue or {}, _load(OUT / "backlog.json", {}), theses or {}, now)
+    w = waiting(queue or {}, _load(OUT / "backlog.json", {}), theses or {}, now)
     last, starts = runs(now)
     at = _ist(now)
     cut = _ist(now - timedelta(hours=KEEP_HOURS)) or ""
     hist = [h for h in (prev or {}).get("history") or [] if isinstance(h, dict) and str(h.get("at") or "") >= cut]
-    hist.append({"at": at, **w})
-    return {"at": at, "waiting": w, "by_group": dict(sorted(by_group.items())), "skipped": dict(sorted(skipped.items())),
-            "last_runs": last, "starts": starts, "history": hist,
+    hist.append({"at": at, **w["waiting"]})
+    return {"at": at, "waiting": w["waiting"], "queued": w["queued"], "refill_min": thresholds(), "built": built_at(),
+            "by_group": dict(sorted(w["by_group"].items())), "skipped": dict(sorted(w["skipped"].items())),
+            "last_runs": last, "starts": starts, "history": hist, **(extra or {}),
             "source": "narrativ/queuewatch.py: the live research feed's counts (narrativ/next.py), read by the Worker's queue watch"}
 
 
@@ -114,12 +149,13 @@ def _core(st: dict) -> dict:
     return {k: v for k, v in st.items() if k not in ("at", "history")}
 
 
-def write(now: datetime | None = None, queue: dict | None = None, theses: dict | None = None, path: Path | None = None) -> bool:
+def write(now: datetime | None = None, queue: dict | None = None, theses: dict | None = None, path: Path | None = None,
+          extra: dict | None = None) -> bool:
     """Write the status when it changed or the last write is REFRESH_MIN old. Returns True when the file was written."""
     path = path or FILE
     now = (now or datetime.now(IST)).astimezone(IST)
     prev = _load(path, {})
-    st = build(now, queue, theses, prev)
+    st = build(now, queue, theses, prev, extra)
     try:
         age = now - datetime.fromisoformat(str(prev.get("at")))
     except (TypeError, ValueError):

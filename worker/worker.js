@@ -45,19 +45,27 @@
  *      empty feed (republish.yml started again, at most every 2 hours; "queue empty"), a research slot with no run ("research
  *      run missed: <task> <slot> IST"), a run idle while work waited ("research run idle with work waiting"), a status older
  *      than 90 minutes ("queue status stale"). Label "attention", one open issue per title, closed when the condition clears.
+ *      Queue refill (`refillPlan`; owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it
+ *      back ... we need a threshold"): when the items a run can take (`queued`) fall below 150 review or 150 catalyst
+ *      (`refill_min`), republish.yml is started (its `requeue --refill` tops up backlog.json from the research on disk,
+ *      narrativ/refill.py), at most every 30 minutes; when a task is still below after a refill, NSE filed new announcements
+ *      of tracked stocks since the daily build (`filings`), no daily run is queued or running, the IST time is outside 16:30
+ *      to 18:00 and none was started today, one extra daily.yml (retry=false) a day: R2 state `queue.daily`, heartbeat `daily`.
  *   5. reruns: failed and timed-out runs of the last 24 h in RUN_REPO (`rerunPlan`): the newest run of each workflow is
  *      rerun (failed jobs only) while run_attempt <= 3; when attempt 4 fails, "needs attention: <wf>" (label "attention",
  *      failed job names), closed once a later run succeeds. Startup failures cannot be rerun: a SCHEDULE job is started
  *      again up to 3 times, anything else gets the issue. NO_RERUN workflows (app release, Worker deploy, data trim, model
  *      trials) get the issue on the first failure.
  *   Then R2 watch/state.json (the queue watch's memory) and watch/heartbeat.json ({at, dispatched, rerun, flagged, closed,
- *   deferred, errors, calls}).
+ *   deferred, errors, calls}; with `below` (tasks under their refill threshold), `refill` (the republish start) and `daily`
+ *   ({at, why} of an extra daily run) when they apply).
  *  Budget per tick (Workers Free: 50 subrequests, 10 ms CPU): every GitHub and R2 call counts against TICK_BUDGET = 40, two of
  *   them kept for the R2 writes; whatever does not fit waits for the next tick (heartbeat `deferred`). Worst case by the caps:
  *   due jobs 2 x 4 (list + 3 dispatch tries), R2 4 (2 reads, 2 writes) + GitHub fallback 1, missed jobs 3 lists + 1 start
- *   again x 3 + 1 issue list, attention issue list 1, republish start 4 (at most every 2 hours), failed-run lists 2 (3 once
- *   an hour), workflow lists 6, reruns 3, job lists 2, issue writes 6 (16 at the watchdog tick, plus its 9 lists): about 45
- *   (64 at 09:00 IST), so the budget, not the caps, is the limit there. A quiet tick uses about 10. Run lists are small for
+ *   again x 3 + 1 issue list, attention issue list 1, republish start 4 (empty or short queue: at most every 30 minutes),
+ *   extra daily start 1 list + 3 tries (at most once a day), failed-run lists 2 (3 once an hour), workflow lists 6, reruns 3,
+ *   job lists 2, issue writes 6 (16 at the watchdog tick, plus its 9 lists): about 49 (68 at 09:00 IST), so the budget, not
+ *   the caps, is the limit there. A quiet tick uses about 10. Run lists are small for
  *   the CPU limit (a run row is about 12 KB of JSON: RUNS_PER_PAGE = 4 a workflow, 10 / 5 / 5 failed runs).
  * Secrets (wrangler secret): GH_TOKEN (fine-grained narrativ-runner: Narrativ contents + issues, narrativ-app actions);
  *  APP_KEY (sent by the app in X-App-Key, compared in constant time). The key is the only gate on the private data behind
@@ -606,6 +614,53 @@ export function queueWatch(status, nowMs, st = {}, open = new Set(), dailyBusy =
   return out;
 }
 
+// Queue refill (owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back, either rerun
+// the daily job, or atleast some parts of daily job which pulls new data ... we need a threshold"; agreed thresholds: 150
+// review, 150 catalyst items the next run can take).
+const REFILL_MIN = { review: 150, catalyst: 150 };   // = narrativ/config.py REFILL_MIN_*; the status carries its own (refill_min)
+const REFILL_EVERY_MIN = 30;       // republish.yml (requeue --refill) started for a short queue at most this often
+const DAILY_QUIET = [16 * 60 + 30, 18 * 60];  // IST minutes: no extra daily run here (the 17:10 IST daily run is due)
+
+/** The refill rules. `status`: queue_status.json; `st`: the watch's saved state; `dailyBusy`: a daily.yml run is queued or
+ * running (null: not known yet). Returns {refill, daily, check, below, why, state}.
+ *  (e) a task's servable queue.json + backlog.json items (`queued`, else `waiting`) under its threshold: start
+ *      republish.yml, whose requeue --refill tops up backlog.json from the research on disk (narrativ/refill.py), at most every
+ *      REFILL_EVERY_MIN minutes, and not when the status was written by a refill less than REFILL_EVERY_MIN minutes ago.
+ *  (f) still under after a refill (the status carries `refill`, the counts after it) AND NSE filed announcements of tracked
+ *      stocks since the daily build (`filings.new` > 0 for `filings.since` = `built`) AND the IST time is outside 16:30 to
+ *      18:00 AND no extra daily run was started this IST day (st.daily) AND no daily run is queued or running: start
+ *      daily.yml with retry=false (a full build that reads the new filings). `check` asks the caller for `dailyBusy` first;
+ *      the caller keeps state.daily only when the run started.
+ * Pure: tested. */
+export function refillPlan(status, nowMs, st = {}, dailyBusy = null) {
+  const out = { refill: false, daily: false, check: false, below: [], why: "", state: { ...st } };
+  const at = status ? Date.parse(status.at) : NaN;
+  if (!isFinite(at)) return out;
+  const mins = { ...REFILL_MIN, ...(status.refill_min || {}) }, counts = status.queued || status.waiting || {};
+  out.below = Object.keys(mins).filter((t) => (Number(counts[t]) || 0) < Number(mins[t]));
+  if (!out.below.length) { out.why = "every task at or above its threshold"; return out; }
+  const r = st.refill, recent = status.refill && nowMs - at < REFILL_EVERY_MIN * 60000;
+  if (!recent && (!r || nowMs - r.at >= REFILL_EVERY_MIN * 60000)) {  // (e)
+    out.refill = true;
+    out.state.refill = { at: nowMs };
+  }
+  const ist = new Date(nowMs + IST_MS), min = ist.getUTCHours() * 60 + ist.getUTCMinutes(), day = ist.toISOString().slice(0, 10);
+  const f = status.filings || {};
+  if (!status.refill) out.why = "below threshold; no refill since the daily build yet";  // (f)
+  else if (!(Number(f.new) > 0 && f.since && f.since === status.built)) out.why = "below threshold after the refill; no new filings since the daily build";
+  else if (min >= DAILY_QUIET[0] && min < DAILY_QUIET[1]) out.why = "below threshold with new filings; 16:30 to 18:00 IST: the daily run is due";
+  else if (st.daily && st.daily.day === day) out.why = `below threshold with new filings; an extra daily run was already started today (${fmtIST(st.daily.at)})`;
+  else if (dailyBusy === null) out.check = true;
+  else if (dailyBusy) out.why = "below threshold with new filings; a daily run is queued or running";
+  else {
+    out.daily = true;
+    out.state.daily = { at: nowMs, day };
+    out.why = `below threshold after the refill (${out.below.map((t) => `${t} ${Number(counts[t]) || 0} < ${mins[t]}`).join(", ")}), ` +
+      `${f.new} new filing(s) since the daily build of ${fmtIST(Date.parse(status.built))}`;
+  }
+  return out;
+}
+
 async function readQueueStatus(env, T) {
   if (env.DATA_R2) {
     spend(T);
@@ -633,14 +688,37 @@ async function queueTick(env, T, ms, att) {
     }
   }
   const plan = queueWatch(status, ms, T.state.queue || {}, new Set(att ? att.keys() : []), busy);
-  if (plan.dispatch) {
-    try { console.log(`queue empty: republish.yml ${await startJob(env, T, "republish.yml")}`); } catch (e) {
+  let rp = refillPlan(status, ms, plan.state);
+  if (rp.check) {  // one list call, only when every other condition for an extra daily run holds
+    try { rp = refillPlan(status, ms, plan.state, (await runsOf(env, T, "daily.yml")).some((x) => ACTIVE.has(x.status))); } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
       T.err(e);
-      plan.state.requeue = (T.state.queue || {}).requeue;  // not started: try again next tick
-      if (!plan.state.requeue) delete plan.state.requeue;
     }
   }
-  T.state.queue = plan.state;
+  const state = rp.state;
+  if (plan.dispatch || rp.refill) {
+    try {
+      const r = await startJob(env, T, "republish.yml");
+      console.log(`${plan.dispatch ? "queue empty" : "queue refill"}: republish.yml ${r}`);
+      if (rp.refill) T.hb.refill = r;
+    } catch (e) {
+      T.err(e);
+      for (const k of ["requeue", "refill"]) {  // not started: try again next tick
+        if ((T.state.queue || {})[k]) state[k] = T.state.queue[k];
+        else delete state[k];
+      }
+    }
+  }
+  if (rp.daily) {
+    let r = "";
+    try { r = await startJob(env, T, "daily.yml", { retry: "false" }); } catch (e) { T.err(e); }
+    console.log(`queue refill: extra daily.yml ${r || "not started"} (${rp.why})`);
+    if (r === "started") T.hb.daily = { at: new Date(ms).toISOString(), why: rp.why };
+    else if ((T.state.queue || {}).daily) state.daily = T.state.queue.daily;
+    else delete state.daily;
+  }
+  if (rp.below.length) T.hb.below = rp.below;
+  T.state.queue = state;
   if (!att) return;
   for (const o of plan.open) if (await openIssue(env, T, o.title, o.body + SIG, ["attention"])) att.set(o.title, 0);
   for (const c of plan.close) await closeIssue(env, T, att.get(c.title), `${c.why} Closed by the Worker's queue watch.`);
@@ -648,7 +726,7 @@ async function queueTick(env, T, ms, att) {
 
 // ---------------------------------------------------------------- tick state and heartbeat (R2)
 const HEARTBEAT = "watch/heartbeat.json";   // {at, dispatched, rerun, flagged, closed, deferred, errors, calls}: GET /health
-const WATCH_STATE = "watch/state.json";     // {queue: {requeue: {at, status_at}}}
+const WATCH_STATE = "watch/state.json";     // {queue: {requeue: {at, status_at}, refill: {at}, daily: {at, day}}}
 const HEALTH_MAX_MIN = 25;                  // /health says ok while the newest tick is at most this old
 
 async function r2Read(env, T, key) {

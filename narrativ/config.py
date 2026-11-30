@@ -47,6 +47,11 @@ SPILL_MAX = None  # was 60;                         # items that missed the 60 c
 PACK_MINUTES = 45
 FEED_SHOW = 200                        # feed.json lists the first 200 waiting items for the app (its `waiting` has the full count)
 CLAIM_MINUTES = 90                     # a stock taken by one research run is not served to another for this long
+# queue refill (owner, 30 Nov 2026: "whenever the queue runs out of stock, we need a mechanism to load it back ... we need a
+# threshold"): when fewer queue.json + backlog.json items than these are servable for a task, narrativ/refill.py tops up
+# backlog.json from what is on disk (every 30 minutes, republish.yml) and the Worker may start one extra daily run a day
+REFILL_MIN_REVIEW = 150
+REFILL_MIN_CATALYST = 150
 GAP_ENRICH_PER_DAY = None  # was 5;                 # enrich tasks that fill kill switches / must-go-right items missing a quote, source or due date
 
 # Bands (MAX_STOP_PCT and TARGET_R are unused since 20 Nov 2026: the one exit level is funnel.setup's stop)

@@ -1,0 +1,1254 @@
+{
+"date": "2026-11-30",
+"items": [
+{
+"symbol": "HEROMOTOCO.NS",
+"name": "Hero MotoCorp Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): Scan",
+"complete": [
+"Scan has no must-go-right item",
+"Audit has 2 matching check(s) of its own (needs 3, all matching the filing)"
+],
+"filings": [
+{
+"date": "2026-11-24",
+"text": "Pursuant to Regulation 30 of the Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) Regulations, 2015, please find attached the schedule of investor meeting.",
+"url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_24112026181042_StxIntimation241126.pdf"
+},
+{
+"date": "2026-11-17",
+"text": "Pursuant to Regulation 30 of the Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) Regulations, 2015, please find attached the schedule of investor meeting(s) / conference(s)",
+"url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_17112026165840_StxIntimation171126.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Pursuant to Regulation 30 read with Schedule III of the SEBI (Listing Obligations and Disclosure Requirements), Regulations 2015, please find attached the transcript of the earnings conference call held on October 29, 2026, for the quarter ",
+"url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_03112026134115_Stxintimationtranscript03112026.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Pursuant to Regulation 30 of the Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) Regulations, 2015, please find attached the schedule of investor meeting(s)/ conference(s).",
+"url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_02112026165522_StxintimationInvestorConference.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Hero MotoCorp Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/HEROMOTO_28102026200642_Stxintimationpresentation28102026.pdf"
+}
+],
+"priority": 72.2
+},
+{
+"symbol": "KAMDHENU.NS",
+"name": "Kamdhenu Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): No o",
+"complete": [
+"No outlook scan (guidance, order book, must-go-right items, kill switches, bull / base / bear)",
+"No dated driver with a verified due date"
+],
+"filings": [
+{
+"date": "2026-10-28",
+"text": "Kamdhenu Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/KAMDHENU_28102026182735_Investor_Presentation_October_2026_sign.pdf"
+},
+{
+"date": "2026-07-30",
+"text": "Kamdhenu Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/KAMDHENU_30072026123323_Investor_Presentation_30072026_sign.pdf"
+}
+],
+"priority": 69.8
+},
+{
+"symbol": "WINDLAS.NS",
+"name": "Windlas Biotech Limited",
+"task": "review",
+"pos": "candidate",
+"reason": "rules say Buy: full review (verify every number, connect the dots, verdict) before it is shown as buyable"
+},
+{
+"symbol": "SHAREINDIA.NS",
+"name": "Share India Securities Limited",
+"task": "review",
+"pos": "candidate",
+"reason": "rules say Buy: full review (verify every number, connect the dots, verdict) before it is shown as buyable"
+},
+{
+"symbol": "LICHSGFIN.NS",
+"name": "LIC Housing Finance Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Research changed after the audit of 2026-11-24 (drivers, scan, story): needs a fresh review)"
+],
+"filings": [
+{
+"date": "2026-11-06",
+"text": "LIC Housing Finance Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/LICHSGFIN_06112026164407_Transcript_of_Call_Q2.PDF"
+},
+{
+"date": "2026-11-02",
+"text": "LIC Housing Finance Limited has informed the Exchange about Presentation and Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/LICHSGFIN_02112026165646_Outcome_of_investor_meet_Q2.PDF"
+},
+{
+"date": "2026-10-30",
+"text": "LIC Housing Finance Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/LICHSGFIN_30102026214943_Investor_update_Combine.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "LIC Housing Finance Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/LICHSGFIN_28102026110214_Prior_Intimation_Earnings_Call_Q2.pdf"
+},
+{
+"date": "2026-09-03",
+"text": "Transcript of 37th AGM",
+"url": "https://nsearchives.nseindia.in/corporate/LICHSGFIN_03092026180917_Transcript_of_37th_AGM_28August2026.pdf"
+}
+],
+"priority": 68.4
+},
+{
+"symbol": "GEECEE.NS",
+"name": "GeeCee Ventures Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"priority": 88.2
+},
+{
+"symbol": "GULFOILLUB.NS",
+"name": "Gulf Oil Lubricants India Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-05",
+"text": "We enclose herewith the transcript of the Earnings Conference Call held on October 30, 2026 with Investors in connection with the Unaudited Financial Results (Standalone and Consolidated) for the second quarter and half year ended September",
+"url": "https://nsearchives.nseindia.in/corporate/GULFOILLUB_05112026153944_Transcript05102026.pdf"
+},
+{
+"date": "2026-10-30",
+"text": "The Company has conducted its Earnings Conference Call today viz. Friday, October 30, 2026 with several Analysts/ Institutional Investors in connection with the Unaudited Financial Results (Standalone and Consolidated) of the Company for th",
+"url": "https://nsearchives.nseindia.in/corporate/GULFOILLUB_30102026181118_Earningscalloutcome30102026.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "We hereby inform you that a Physical Meet is scheduled to be held with the InstitutionalInvestors/Analyst Groups on Thursday, October 29, 2026 in Mumbai.",
+"url": "https://nsearchives.nseindia.in/corporate/GULFOILLUB_26102026225127_Meeting29102026.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "We hereby inform you that an Earnings Conference Call is scheduled to be held on Friday, October 30, 2026 in connection with the Unaudited Financial Results (Standalone and Consolidated) of the Company for the second quarter and half year e",
+"url": "https://nsearchives.nseindia.in/corporate/GULFOILLUB_26102026211954_REVISEDInvestor_earningsConcallMeeting30102026.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "We hereby inform you that an Earnings Conference Call is scheduled to be held on Friday, October 30, 2026 in connection with the Unaudited Financial Results (Standalone and Consolidated) of the Company for the second quarter and half year e",
+"url": "https://nsearchives.nseindia.in/corporate/GULFOILLUB_26102026180908_EarningsConcallMeeting30102026.pdf"
+}
+],
+"priority": 78.5
+},
+{
+"symbol": "VOLTAMP.NS",
+"name": "Voltamp Transformers Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-05",
+"text": "Voltamp Transformers Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/VOLTAMP_05112026134042_ICM_Nov_2026_Signed.pdf"
+},
+{
+"date": "2026-08-06",
+"text": "Voltamp Transformers Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/VOLTAMP_06082026151916_ICM_Aug_2026_.pdf"
+}
+],
+"priority": 57.3
+},
+{
+"symbol": "NORTHARC.NS",
+"name": "Northern Arc Capital Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Research changed after the audit of 2026-11-25 (drivers, scan, story): needs a fresh review)"
+],
+"filings": [
+{
+"date": "2026-11-19",
+"text": "Northern Arc Capital Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/NACL2020_19112026182029_NAC_25112026_Sd.pdf"
+},
+{
+"date": "2026-11-09",
+"text": "Northern Arc Capital Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/NACL2020_09112026145941_NACL_Transcript_sd.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Northern Arc Capital Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/NACL2020_03112026230311_NACL_AV_Recordings_Q1_FY27_SD.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Northern Arc Capital Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/NACL2020_03112026181123_Investor_presentation_1.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Northern Arc Capital Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/NACL2020_29102026172303_NACL_Investor_conference_call_intimation_Q2_FY27_Sd.pdf"
+}
+],
+"priority": 71.6
+},
+{
+"symbol": "JINDRILL.NS",
+"name": "Jindal Drilling And Industries Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-23",
+"text": "Jindal Drilling And Industries Limited has informed the Exchange about Transcript of Earnings Conference Call held on 16th November, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/JINDRILL_23112026115656_JDILTranscript.pdf"
+},
+{
+"date": "2026-11-16",
+"text": "Jindal Drilling And Industries Limited has informed the Exchange about Link of Recording of Earning Conference Call held on 16th Novemebr, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/JINDRILL_16112026222642_RecordingIntimation.pdf"
+},
+{
+"date": "2026-11-15",
+"text": "Jindal Drilling And Industries Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/JINDRILL_15112026232901_Earning_Pressentationsd.pdf"
+},
+{
+"date": "2026-11-10",
+"text": "Jindal Drilling And Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/JINDRILL_10112026214302_EarningsCall.pdf"
+},
+{
+"date": "2026-08-14",
+"text": "Jindal Drilling And Industries Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/JINDRILL_14082026144235_JDILTranscript.pdf"
+}
+],
+"priority": 85.8
+},
+{
+"symbol": "KIRLOSBROS.NS",
+"name": "Kirloskar Brothers Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-25",
+"text": "Kirloskar Brothers Limited has informed the Exchange about Schedule of Analyst/ Investors meet",
+"url": "https://nsearchives.nseindia.in/corporate/KIRLOSBROS_25112026173236_In_Person_Group_Meeting_25112026_DT__signed.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Kirloskar Brothers Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/KIRLOSBROS_04112026112520_Earnings_Call_Transcript_Final_Signed.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Kirloskar Brothers Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/KIRLOSBROS_28102026173158_Earnings_Call_Audio_Recording_signed.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Kirloskar Brothers Limited has informed the Exchange about the updated Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/KIRLOSBROS_28102026114303_KBL_Investor_Presentation_Q2_H1FY27Signed.pdf"
+},
+{
+"date": "2026-10-27",
+"text": "Kirloskar Brothers Limited has informed the Exchange about Release",
+"url": "https://nsearchives.nseindia.in/corporate/KIRLOSBROS_27102026184853_KBL_PressRelease_Q2FY27_Signed.pdf"
+}
+],
+"priority": 71.2
+},
+{
+"symbol": "WAAREEENER.NS",
+"name": "Waaree Energies Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-25",
+"text": "Waaree Energies Limited has informed the Exchange about Plant Visit by Analyst/Institutional Investors scheduled to be held on Monday, November 30, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/WAAREE_25112026165836_Plant_Visit_Signed.pdf"
+},
+{
+"date": "2026-11-18",
+"text": "Waaree Energies Limited has informed the Exchange about Intimation of Plant Visit by Analyst/Institutional Investors scheduled to be held on Saturday, November 21, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/WAAREE_18112026172501_PlantVisit_signed.pdf"
+},
+{
+"date": "2026-11-12",
+"text": "Waaree Energies Limited has informed the Exchange about Analyst/Institutional Investors meet scheduled to be held on Tuesday, November 17, 2026 and Wednesday, November 18, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/WAAREE_12112026154149_InvestorMeet_signed.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Waaree Energies Limited has informed the Exchange about Transcript of Conference call for the Unaudited Financial Results (Standalone and Consolidated) for the Quarter and Half year ended September 30, 2026 held on Wednesday, October 28, 20",
+"url": "https://nsearchives.nseindia.in/corporate/WAAREE_04112026160637_Transcripts_Merged_Signed.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Waaree Energies Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/WAAREE_28102026002950_InvestorPresentation_signed.pdf"
+}
+],
+"priority": 65.8
+},
+{
+"symbol": "IOB.NS",
+"name": "Indian Overseas Bank",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-10-26",
+"text": "Indian Overseas Bank has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/IOB_26102026161138_investorpresentation.pdf"
+},
+{
+"date": "2026-07-24",
+"text": "Indian Overseas Bank has informed the Exchange about Transcript of Analyst Meet held on 20.07.2026",
+"url": "https://nsearchives.nseindia.in/corporate/IOB_24072026191845_TRANSCRIPTFORUPLOAD.pdf"
+},
+{
+"date": "2026-07-20",
+"text": "Indian Overseas Bank has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/IOB_20072026153744_INVESTORPRESENTATION.pdf"
+}
+],
+"priority": 68.9
+},
+{
+"symbol": "ARMANFIN.NS",
+"name": "Arman Financial Services Limited",
+"task": "review",
+"pos": "complete",
+"reason": "rules say Buy: the review passed but the research is not complete (RULES.md R7, R8; no verified badge until it is): queu",
+"complete": [
+"queued for Narrativ.ai's full review (Not yet verified by an independent audit)"
+],
+"filings": [
+{
+"date": "2026-11-25",
+"text": "Arman Financial Services Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/ARMANFIN_25112026165203_SE_Intimatation.pdf"
+},
+{
+"date": "2026-11-13",
+"text": "Arman Financial Services Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/ARMANFIN_13112026150941_CONCALL_TRANSCRIPT-_Q2FY27.pdf"
+},
+{
+"date": "2026-11-06",
+"text": "Arman Financial Services Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/ARMANFIN_06112026180933_Audio_Recording_Covering_Letter_06-11-2026.pdf"
+},
+{
+"date": "2026-11-05",
+"text": "Arman Financial Services Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/ARMANFIN_05112026190053_PresentationQ2FY202627.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Arman Financial Services Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/ARMANFIN_02112026115728_Conference_Call_intimation_Covering.pdf"
+}
+],
+"priority": 67.5
+},
+{
+"symbol": "GALAPREC.NS",
+"name": "Gala Precision Engineering Limited",
+"task": "review",
+"pos": "candidate",
+"reason": "rules say Buy: full review (verify every number, connect the dots, verdict) before it is shown as buyable",
+"filings": [
+{
+"date": "2026-11-25",
+"text": "Gala Precision Engineering Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/GALAPRE_25112026130714_Gala-_Investor_Presentation_cover_letter.pdf"
+},
+{
+"date": "2026-11-23",
+"text": "Gala Precision Engineering Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/GALAPRE_23112026120219_Intimation_of_inv_Meet_01122026.pdf"
+},
+{
+"date": "2026-11-11",
+"text": "Gala Precision Engineering Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/GALAPRE_11112026190341_Gala-_Earnings_call_Transcript.pdf"
+},
+{
+"date": "2026-11-07",
+"text": "Gala Precision Engineering Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/GALAPRE_07112026111609_Gala-_Investor_Presentation_Con_call_updates.pdf"
+},
+{
+"date": "2026-11-06",
+"text": "Gala Precision Engineering Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/GALAPRE_06112026120111_Gala_Earnings_Presentation.pdf"
+}
+],
+"priority": 67.2
+},
+{
+"symbol": "RACLGEAR.NS",
+"name": "RACL Geartech Limited",
+"task": "recheck",
+"pos": "overdue",
+"reason": "overdue: 1 must-go-right item past due and not resolved (oldest 37 days late): find the filed evidence and resolve each",
+"filings": [
+{
+"date": "2026-11-30",
+"text": "RACL Geartech Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/RACL1983_30112026112819_Stock_Exchange_Intimation_-_Final_PPT.pdf"
+}
+],
+"priority": 48.1
+},
+{
+"symbol": "SAHYADRI.NS",
+"name": "Sahyadri Industries Limited",
+"task": "recheck",
+"pos": "overdue",
+"reason": "overdue: 1 promise past due and not resolved (oldest 244 days late): find the filed evidence and resolve each",
+"filings": [],
+"priority": 56.1
+},
+{
+"symbol": "ONWARDTEC.NS",
+"name": "Onward Technologies Limited",
+"task": "recheck",
+"pos": "overdue",
+"reason": "overdue: 1 promise past due and not resolved (oldest 61 days late): find the filed evidence and resolve each",
+"filings": [],
+"priority": 82.7
+},
+{
+"symbol": "RAILTEL.NS",
+"name": "Railtel Corporation Of India Limited",
+"task": "recheck",
+"pos": "overdue",
+"reason": "overdue: 1 promise past due and not resolved (oldest 30 days late): find the filed evidence and resolve each",
+"filings": [],
+"priority": 80.6
+},
+{
+"symbol": "ESTER.NS",
+"name": "Ester Industries Limited",
+"task": "recheck",
+"pos": "bad_news",
+"reason": "bad news filed since the last research: check kill switches and the thesis",
+"filings": [
+{
+"date": "2026-11-12",
+"text": "Ester Industries Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/ESTER_12112026143742_Transcript.pdf"
+},
+{
+"date": "2026-11-05",
+"text": "Ester Industries Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/ESTER_05112026172631_EarningCallRecording.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Ester Industries Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/ESTER_04112026130042_InvestorPresentation.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Ester Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/ESTER_02112026180401_Intimationrevised.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Ester Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/ESTER_02112026160317_InvestorcallIntimation.pdf"
+}
+],
+"priority": 60.0
+},
+{
+"symbol": "HERITGFOOD.NS",
+"name": "Heritage Foods Limited",
+"task": "recheck",
+"pos": "bad_news",
+"reason": "bad news filed since the last research: check kill switches and the thesis",
+"filings": [
+{
+"date": "2026-10-19",
+"text": "Heritage Foods Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_19102026171125_Q2_Concall_Transcript.pdf"
+},
+{
+"date": "2026-10-16",
+"text": "Heritage Foods Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_16102026142219_Q2_Concall_AudioLink.pdf"
+},
+{
+"date": "2026-10-15",
+"text": "Heritage Foods Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_15102026170317_Investor_PPT.pdf"
+},
+{
+"date": "2026-10-07",
+"text": "Heritage Foods Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_07102026125937_Q2_Concall_Intimation.pdf"
+},
+{
+"date": "2026-09-15",
+"text": "Heritage Foods Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/HERITGFOOD_15092026182222_Analyst_Call_-_YES_Securities.pdf"
+}
+],
+"priority": 55.2
+},
+{
+"symbol": "LTF.NS",
+"name": "L&T Finance Limited",
+"task": "recheck",
+"pos": "bad_news",
+"reason": "bad news filed since the last research: check kill switches and the thesis",
+"filings": [
+{
+"date": "2026-11-28",
+"text": "L&T Finance Limited has informed the Exchange about Schedule of Analyst meet",
+"url": "https://nsearchives.nseindia.in/corporate/ltfinance_28112026163855_NSEBSEINTIMATION.pdf"
+},
+{
+"date": "2026-11-18",
+"text": "L&T Finance Limited has informed the Exchange about Schedule of Analyst meet",
+"url": "https://nsearchives.nseindia.in/corporate/ltfinance_18112026183845_NSEBSEINTIMATION.pdf"
+},
+{
+"date": "2026-11-11",
+"text": "L&T Finance Limited has informed the Exchange about Schedule of analyst meet",
+"url": "https://nsearchives.nseindia.in/corporate/ltfinance_11112026183607_NSEBSEINTIMATION.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "L&T Finance Limited has informed the Exchange about Schedule of Investor meet",
+"url": "https://nsearchives.nseindia.in/corporate/ltfinance_04112026194713_NSEBSEINTIMATION.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "L&T Finance Limited has informed the Exchange about Schedule of Analyst meet",
+"url": "https://nsearchives.nseindia.in/corporate/ltfinance_04112026190424_NSEBSEINTIMATION.pdf"
+}
+],
+"priority": 46.3
+},
+{
+"symbol": "APLAPOLLO.NS",
+"name": "APL Apollo Tubes Limited",
+"task": "recheck",
+"pos": "resource",
+"reason": "10 quote(s) cite AlphaStreet's transcription, which is no longer used: re-source each quote from the exchange or company",
+"filings": [
+{
+"date": "2026-11-23",
+"text": "APL Apollo Tubes Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/APLAPOLLO_23112026221305_ConCall_Recording_outcome.pdf"
+},
+{
+"date": "2026-11-23",
+"text": "APL Apollo Tubes Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/APLAPOLLO_23112026102713_Concall_Intimation_Covering.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "APL Apollo Tubes Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/APLAPOLLO_29102026202018_Covering_Letter.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "APL Apollo Tubes Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/APLAPOLLO_26102026202346_ConCall_Recording_outcome.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "APL Apollo Tubes Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/APLAPOLLO_26102026125000_Investor_Presentation.pdf"
+}
+],
+"priority": 57.3
+},
+{
+"symbol": "DOLATALGO.NS",
+"name": "Dolat Algotech Limited",
+"task": "recheck",
+"pos": "watch",
+"reason": "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): open the",
+"priority": 80.4
+},
+{
+"symbol": "JAGSNPHARM.NS",
+"name": "Jagsonpal Pharmaceuticals Limited",
+"task": "recheck",
+"pos": "watch",
+"reason": "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): open the",
+"filings": [
+{
+"date": "2026-11-03",
+"text": "Jagsonpal Pharmaceuticals Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/JAGSNPHARM_03112026172036_SignedTranscript.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Jagsonpal Pharmaceuticals Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/JAGSNPHARM_29102026163649_PressReleaseAudioRecording.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Jagsonpal Pharmaceuticals Limited has informed the Exchange about Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/JAGSNPHARM_28102026184300_PressRelease.pdf"
+},
+{
+"date": "2026-08-04",
+"text": "Jagsonpal Pharmaceuticals Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/JAGSNPHARM_04082026162239_SignedPressReleaseTrabscript.pdf"
+},
+{
+"date": "2026-08-04",
+"text": "Jagsonpal Pharmaceuticals Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/JAGSNPHARM_04082026162032_SignedPressReleaseTrabscript.pdf"
+}
+],
+"priority": 69.6
+},
+{
+"symbol": "LORDSCHLO.NS",
+"name": "Lords Chloro Alkali Limited",
+"task": "recheck",
+"pos": "watch",
+"reason": "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): open the",
+"filings": [
+{
+"date": "2026-11-11",
+"text": "Lords Chloro Alkali Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/LCAL_11112026152244_Transcript_of_earning.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Lords Chloro Alkali Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/LCAL_04112026152724_Earning_call_outcome.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Lords Chloro Alkali Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/LCAL_03112026185818_INvestor_prersentation.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Lords Chloro Alkali Limited has informed the Exchange about Earning call Intimation",
+"url": "https://nsearchives.nseindia.in/corporate/LCAL_29102026140758_Earning_call_intimation.pdf"
+},
+{
+"date": "2026-09-04",
+"text": "Lords Chloro Alkali Limited has informed the Exchange about cancellation of Investor meet",
+"url": "https://nsearchives.nseindia.in/corporate/LCAL_04092026163721_Cancellation_intimation.pdf"
+}
+],
+"priority": 56.6
+},
+{
+"symbol": "MEESHO.NS",
+"name": "Meesho Limited",
+"task": "recheck",
+"pos": "watch",
+"reason": "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): open the",
+"filings": [
+{
+"date": "2026-11-10",
+"text": "Meesho Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/MEESHO_10112026210212_MLinvestormeet10112026.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Meesho Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/MEESHO_28102026224146_MLoutcomeoftheearningscall28Oct2026.pdf"
+},
+{
+"date": "2026-10-21",
+"text": "Meesho Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/MEESHO_21102026203115_MLBMECQ228Oct2026.pdf"
+},
+{
+"date": "2026-09-23",
+"text": "Meesho Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/MEESHO_23092026163737_MLinvestormeet.pdf"
+},
+{
+"date": "2026-09-18",
+"text": "Meesho Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/MEESHO_18092026224207_MLinvestormeet.pdf"
+}
+],
+"priority": 47.4
+},
+{
+"symbol": "BALMLAWRIE.NS",
+"name": "Balmer Lawrie & Company Limited",
+"task": "recheck",
+"pos": "watch",
+"reason": "possible bad news filed since the last research (inspection observations, court, tax or pollution board order): open the",
+"priority": 82.5
+},
+{
+"symbol": "SEAMECLTD.NS",
+"name": "Seamec Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-10",
+"text": "Seamec Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/SEAMECLTD_10112026142332_BSENSETranscript10112026.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Seamec Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/SEAMECLTD_04112026171001_BSENSEAudioRecording04112026.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Seamec Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/SEAMECLTD_04112026165827_BSENSEAudioRecording04112026.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Seamec Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/SEAMECLTD_03112026174156_BSENSEIntimationofInvestorPResentation03112026.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Seamec Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/SEAMECLTD_29102026165748_BSENSEIntimationofInvestormeet29102026.pdf"
+}
+],
+"priority": 79.4
+},
+{
+"symbol": "JSL.NS",
+"name": "Jindal Stainless Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-26",
+"text": "Jindal Stainless Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/JSL_26112026175526_JSLInvestorsmeetingsonDecmeber32026sd.pdf"
+},
+{
+"date": "2026-11-11",
+"text": "Jindal Stainless Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/JSL_11112026164154_JSLInvestorsmeetingsonNovember162026sd.pdf"
+},
+{
+"date": "2026-10-28",
+"text": "Jindal Stainless Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/JSL_28102026212033_JSLSEintimationtranscripts.pdf"
+},
+{
+"date": "2026-10-23",
+"text": "Jindal Stainless Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/JSL_23102026200136_JSLAudiorecordingSD.pdf"
+},
+{
+"date": "2026-10-22",
+"text": "Jindal Stainless Limited has informed the Exchange about Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/JSL_22102026194917_JSLSTXEarningsPresentation.pdf"
+}
+],
+"priority": 60.8
+},
+{
+"symbol": "MARINE.NS",
+"name": "Marine Electricals (India) Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-09-23",
+"text": "Marine Electricals (India) Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/MARINE_23092026164132_Signed_Regulation_30_Institutional_Investor_Meet.pdf"
+}
+],
+"priority": 73.1
+},
+{
+"symbol": "ARVINDFASN.NS",
+"name": "Arvind Fashions Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-13",
+"text": "Arvind Fashions Limited has informed the Exchange about Schedule of meet.",
+"url": "https://nsearchives.nseindia.in/corporate/ARVINDFASN_13112026205537_IntimationInvestorConference.pdf"
+},
+{
+"date": "2026-11-09",
+"text": "Arvind Fashions Limited has informed the Exchange about Transcript.",
+"url": "https://nsearchives.nseindia.in/corporate/ARVINDFASN_09112026172757_TranscriptIntimation.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Arvind Fashions Limited has informed the Exchange about Link of Recording.",
+"url": "https://nsearchives.nseindia.in/corporate/ARVINDFASN_03112026201718_ECIntimation.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Arvind Fashions Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/ARVINDFASN_02112026182118_IPIntimation.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Arvind Fashions Limited has informed the Exchange about Schedule of meet.",
+"url": "https://nsearchives.nseindia.in/corporate/ARVINDFASN_29102026145517_AnalystIntimation.pdf"
+}
+],
+"priority": 49.3
+},
+{
+"symbol": "JAINREC.NS",
+"name": "Jain Resource Recycling Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-12",
+"text": "Jain Resource Recycling Limited has informed the Exchange about Schedule of Investors meet scheduled on November 27, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/JAINMETAL_12112026160538_ConferenceCall.pdf"
+},
+{
+"date": "2026-11-12",
+"text": "Jain Resource Recycling Limited has informed the Exchange about Transcript of the earnings call for the quarter ended September 30, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/JAINMETAL_12112026155628_NSEBSEEarningsCallTranscript.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "Jain Resource Recycling Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/JAINMETAL_03112026182927_NSEBSEIP.pdf"
+},
+{
+"date": "2026-10-30",
+"text": "Jain Resource Recycling Limited has informed the Exchange about Schedule of Earnings call meet scheduled to be held on November 4, 2026 at 12: 30 pm (IST)",
+"url": "https://nsearchives.nseindia.in/corporate/JAINMETAL_30102026180024_NSEBSEEC.pdf"
+},
+{
+"date": "2026-08-12",
+"text": "Jain Resource Recycling Limited has informed the Exchange about Schedule of Investor conference on August 19, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/JAINMETAL_12082026165249_InvestorCall.pdf"
+}
+],
+"priority": 54.6
+},
+{
+"symbol": "GRASIM.NS",
+"name": "Grasim Industries Limited",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-18",
+"text": "Intimation of schedule of Analysts / Institutional Investor Meeting",
+"url": "https://nsearchives.nseindia.in/corporate/GRASIM_18112026152313_SEintimation_Anlayst.pdf"
+},
+{
+"date": "2026-11-17",
+"text": "Transcript of Conference Call on the Unaudited Financial Results (Standalone & Consolidated) for the quarter and half year ended 30th September 2026",
+"url": "https://nsearchives.nseindia.in/corporate/GRASIM_17112026161954_SEIntimation.pdf"
+},
+{
+"date": "2026-11-13",
+"text": "Grasim Industries Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/GRASIM2_13112026143510_SEintimation_Final.pdf"
+},
+{
+"date": "2026-11-11",
+"text": "Intimation of schedule of Analysts / Institutional Investor Meet",
+"url": "https://nsearchives.nseindia.in/corporate/GRASIM_11112026162039_SEIntimation.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Intimation of schedule of Analysts / Institutional Investor Meet - Conference call on the Unaudited Financial Results of the Company",
+"url": "https://nsearchives.nseindia.in/corporate/GRASIM_02112026163333_SEIntimation.pdf"
+}
+],
+"priority": 28.0
+},
+{
+"symbol": "NH.NS",
+"name": "Narayana Hrudayalaya Ltd.",
+"task": "recheck",
+"pos": "news",
+"reason": "new announcement since the last research (order, capacity, approval or corporate action): update triggers",
+"filings": [
+{
+"date": "2026-11-17",
+"text": "Narayana Hrudayalaya Ltd. has informed the Exchange about Schedule of meet of investors to be held on November 19, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/Narayana_17112026133152_SE-_Investors_meeting_Novemeber_17_2026.pdf"
+},
+{
+"date": "2026-11-17",
+"text": "Narayana Hrudayalaya Ltd. has informed the Exchange about Schedule of meet of investors to be held on November 18, 2026",
+"url": "https://nsearchives.nseindia.in/corporate/Narayana_17112026133015_SE-_Investors_meeting_Novemeber_17_2026.pdf"
+},
+{
+"date": "2026-11-07",
+"text": "Narayana Hrudayalaya Ltd. has informed the Exchange about Transcript of Earnings Call for the quarter and half year ended September 30, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/Narayana_07112026140347_SE_Transcript_Nov_02_2026.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Narayana Hrudayalaya Ltd. has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/Narayana_02112026131159_NHLRevisedIRNov022026.pdf"
+},
+{
+"date": "2026-10-30",
+"text": "Narayana Hrudayalaya Ltd. has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/Narayana_30102026185651_SENHLInvestorPresentationOct_302026NHL.pdf"
+}
+],
+"priority": 44.5
+},
+{
+"symbol": "DEEPINDS.NS",
+"name": "Deep Industries Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 5 without a quote or source among kill switches / must-go-right items: add the verbatim quote, its source lin",
+"filings": [
+{
+"date": "2026-11-27",
+"text": "Deep Industries Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/DEEPINDS_27112026211913_Intimation.pdf"
+},
+{
+"date": "2026-11-25",
+"text": "Deep Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/DEEPINDS_25112026182704_Intimation-dsc.pdf"
+},
+{
+"date": "2026-11-25",
+"text": "Deep Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/DEEPINDS_25112026161238_Intimation.pdf"
+},
+{
+"date": "2026-11-25",
+"text": "Deep Industries Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/DEEPINDS_25112026160829_Intimation.pdf"
+},
+{
+"date": "2026-11-06",
+"text": "Deep Industries Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/DEEPINDS_06112026183732_Intimation.pdf"
+}
+],
+"priority": 68.4
+},
+{
+"symbol": "COSMOFIRST.NS",
+"name": "COSMO FIRST LIMITED",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-11-10",
+"text": "COSMO FIRST LIMITED has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/COSMOFILMS_10112026175502_Intimation_Transcript.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "COSMO FIRST LIMITED has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/COSMOFILMS_04112026174608_Intimation.pdf"
+},
+{
+"date": "2026-11-03",
+"text": "COSMO FIRST LIMITED has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/COSMOFILMS_03112026200753_intimation.pdf"
+},
+{
+"date": "2026-10-30",
+"text": "COSMO FIRST LIMITED has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/COSMOFILMS_30102026190605_Intimation_AnalystMeet.pdf"
+},
+{
+"date": "2026-09-18",
+"text": "COSMO FIRST LIMITED has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/COSMOFILMS_18092026173034_Intimation_18092026.pdf"
+}
+],
+"priority": 59.6
+},
+{
+"symbol": "GRSE.NS",
+"name": "Garden Reach Shipbuilders & Engineers Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-11-24",
+"text": "Garden Reach Shipbuilders & Engineers Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/GRSE_24112026154104_Transcript_of_Investors_Analyst_Conference_Call_for_Q2__FY_27.pdf"
+},
+{
+"date": "2026-11-14",
+"text": "In terms of Regulation 30 read with Para A of Part A of Schedule lll of the Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) Regulations, 2015, we wish to inform that Conference Call for Investors and",
+"url": "https://nsearchives.nseindia.in/corporate/GRSE_14112026103104_Intimation_Investors_and_Analyst_Meeting_Q2_H1_FY_26_27.pdf"
+},
+{
+"date": "2026-08-11",
+"text": "Further to our Intimation Letter No. SECY/GRSE/BD-69/AM/01/26-27 dated 03 Aug 2026, we wish to inform that Conference Call was held on Thursday, 06 August, 2026 at 03.30 P.M. to discuss the Unaudited Financial Results of the Company for the",
+"url": "https://nsearchives.nseindia.in/corporate/GRSE_11082026161819_Transcript_Investors_Analyst_Conference_Call_Q1_GRSE.pdf"
+},
+{
+"date": "2026-08-03",
+"text": "In terms of Regulation 30 read with para A of Part A of Schedule lll of the Securities and Exchange Board of India (Listing Obligations and Disclosure Requirements) Regulations, 2015, we wish to inform that Conference Call for Investors and",
+"url": "https://nsearchives.nseindia.in/corporate/GRSE_03082026113839_Intimation_of_Investors_and_Analyst_Meeting_-_Q1_-_FY_26-27_-_GRSE.pdf"
+}
+],
+"priority": 78.0
+},
+{
+"symbol": "PGHL.NS",
+"name": "Procter & Gamble Health Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"priority": 82.5
+},
+{
+"symbol": "IIFL.NS",
+"name": "IIFL Finance Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-10-22",
+"text": "IIFL Finance Limited has informed the Exchange about Transcript of Conference Call for Q2 FY27",
+"url": "https://nsearchives.nseindia.in/corporate/IIFL_22102026191526_SEIntimation.pdf"
+},
+{
+"date": "2026-10-21",
+"text": "IIFL Finance Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/IIFL_21102026192127_SEIntimation_Debt_Investor_Meet.pdf"
+},
+{
+"date": "2026-10-15",
+"text": "IIFL Finance Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/IIFL_15102026160833_SEIntimation.pdf"
+},
+{
+"date": "2026-10-09",
+"text": "IIFL Finance Limited has informed the Exchange about Schedule of Earnings Call for Q2FY27.",
+"url": "https://nsearchives.nseindia.in/corporate/IIFL_09102026121812_Investor_Call_Final.pdf"
+},
+{
+"date": "2026-09-17",
+"text": "IIFL Finance Limited has informed the Exchange regarding Schedule of Analyst/ Institutional Investor Meets scheduled to be held from September 22, 2026 to September 24, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/IIFL_17092026132116_SEIntimation_Investor_Meet.pdf"
+}
+],
+"priority": 53.4
+},
+{
+"symbol": "DIFFNKG.NS",
+"name": "Diffusion Engineers Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-11-17",
+"text": "Diffusion Engineers Limited has informed the Exchange about General Updates pertaining to Post- Intimation of Schedule of Analyst/Institutional Investor Meeting held on November 17, 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/DIFFUSION_17112026165344_Postintimation17112026.pdf"
+},
+{
+"date": "2026-11-10",
+"text": "Diffusion Engineers Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/DIFFUSION_10112026145433_Transcript10112026.pdf"
+},
+{
+"date": "2026-11-05",
+"text": "Diffusion Engineers Limited has informed the Exchange about Link of Recording",
+"url": "https://nsearchives.nseindia.in/corporate/DIFFUSION_05112026183403_Audiolink05112026.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Diffusion Engineers Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/DIFFUSION_04112026174121_Investorspresentation04112026.pdf"
+},
+{
+"date": "2026-11-02",
+"text": "Diffusion Engineers Limited has informed the Exchange about Schedule of meet",
+"url": "https://nsearchives.nseindia.in/corporate/DIFFUSION_02112026160341_EARNINGCALLINVITE05112026.pdf"
+}
+],
+"priority": 71.1
+},
+{
+"symbol": "MARKSANS.NS",
+"name": "Marksans Pharma Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-11-13",
+"text": "Marksans Pharma Limited has informed the Exchange about Transcript",
+"url": "https://nsearchives.nseindia.in/corporate/MARKSANS_13112026142026_SEIntimation.pdf"
+},
+{
+"date": "2026-11-04",
+"text": "Marksans Pharma Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/MARKSANS_04112026133717_Seintimation-IP_Q2_FY27.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "Marksans Pharma Limited has informed the Exchange about Schedule for Q2FY27 Earnings Conference Call",
+"url": "https://nsearchives.nseindia.in/corporate/MARKSANS_26102026164015_Seintimation.pdf"
+},
+{
+"date": "2026-09-01",
+"text": "Marksans Pharma Limited has informed the Exchange about Schedule of Investors Meet",
+"url": "https://nsearchives.nseindia.in/corporate/MARKSANS_01092026182501_Intimation_Analyst_Meet1.pdf"
+},
+{
+"date": "2026-08-20",
+"text": "Marksans Pharma Limited has informed the Exchange about Transcript of Investors/Analyst meet  Q1 FY 27 Financial Results",
+"url": "https://nsearchives.nseindia.in/corporate/MARKSANS_20082026114505_Seintimation.pdf"
+}
+],
+"priority": 75.4
+},
+{
+"symbol": "CASTROLIND.NS",
+"name": "Castrol India Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"filings": [
+{
+"date": "2026-11-16",
+"text": "Castrol India Limited has informed the Exchange about Investor Presentation",
+"url": "https://nsearchives.nseindia.in/corporate/CASTROLINDIA_16112026174708_CL_SEIntimation_AnalystsMeetPPT_17Nov2026Final.pdf"
+},
+{
+"date": "2026-11-12",
+"text": "Intimation of schedule of analyst/investor meet is enclosed.",
+"url": "https://nsearchives.nseindia.in/corporate/CASTROLINDIA_12112026130628_CL_SE_Intimation_Conference_Call_12112026_Signed.pdf"
+},
+{
+"date": "2026-10-29",
+"text": "Transcript of audio recording of the Post Earnings Call for 3Q & 9M FY 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/CASTROLINDIA_29102026172507_CLSE_IntimationAnalystCall_26_Oct_2026_TranscriptSigned.pdf"
+},
+{
+"date": "2026-10-26",
+"text": "Castrol India Limited has informed the Exchange about Link of Recording of Post Earnings Call for 3Q FY 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/CASTROLINDIA_26102026163631_SE_Intimation_AnalystCall_26Oct2026_recording.pdf"
+},
+{
+"date": "2026-10-07",
+"text": "Castrol India Limited has informed the Exchange about Schedule of Post Earnings Call for 3Q FY 2026.",
+"url": "https://nsearchives.nseindia.in/corporate/CASTROLINDIA_07102026190531_SE_Intimation_Post_Earnings_Call_26Oct2026.pdf"
+}
+],
+"priority": 64.7
+},
+{
+"symbol": "MANAKSTEEL.NS",
+"name": "Manaksia Steels Limited",
+"task": "enrich",
+"pos": "gaps",
+"reason": "scan gaps: 1 without a due date among kill switches / must-go-right items: add the verbatim quote, its source link and t",
+"priority": 57.2
+},
+{
+"symbol": "INDIAHOMES.BO",
+"name": "India Homes Limited",
+"task": "review_flag",
+"pos": "flag",
+"reason": "subject-line red flag(s) A2: open the filing, confirm or dismiss",
+"filings": [
+{
+"date": "2026-11-05",
+"text": "Investor presentation for the Quarter ended 30 09 2026  FY 2027",
+"url": "https://www.bseindia.com/xml-data/corpfiling/AttachLive/0180edfd-0815-4e55-99b2-dec83f260aed.pdf"
+},
+{
+"date": "2026-09-21",
+"text": "Pursuant to Regulation 30(6) of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015 ('the Listing Regulations') read with part A of Schedule III of the Listing ....",
+"url": "https://www.bseindia.com/xml-data/corpfiling/AttachLive/7f4277d8-0c4f-4ada-b852-03dabe61384c.pdf"
+},
+{
+"date": "2026-08-13",
+"text": "Disclosure regarding investor presentation for the quarter ended 30 06 2026",
+"url": "https://www.bseindia.com/xml-data/corpfiling/AttachLive/d4a4d942-992b-4eac-8cfa-ef031b898ec1.pdf"
+}
+],
+"priority": 48.3
+}
+]
+}

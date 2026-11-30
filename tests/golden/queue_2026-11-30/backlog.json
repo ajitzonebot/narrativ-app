@@ -1,0 +1,53 @@
+{
+"date": "2026-11-30",
+"items": [
+{
+"symbol": "KSCL.NS",
+"name": "Kaveri Seed Company Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 57.8): quick check first (is something changing, can the compan",
+"priority": 57.8
+},
+{
+"symbol": "KARURVYSYA.NS",
+"name": "Karur Vysya Bank Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 53.4): quick check first (is something changing, can the compan",
+"priority": 53.4
+},
+{
+"symbol": "APARINDS.NS",
+"name": "Apar Industries Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 44.8): quick check first (is something changing, can the compan",
+"priority": 44.8
+},
+{
+"symbol": "BLAL.NS",
+"name": "BEML Land Assets Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 60.2): quick check first (is something changing, can the compan",
+"priority": 60.2
+},
+{
+"symbol": "BUTTERFLY.NS",
+"name": "Butterfly Gandhimathi Appliances Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 55.2): quick check first (is something changing, can the compan",
+"priority": 55.2
+},
+{
+"symbol": "JLHL.NS",
+"name": "Jupiter Life Line Hospitals Limited",
+"task": "enrich",
+"pos": "first_study",
+"reason": "first study: never studied, passes every check (priority 37.7): quick check first (is something changing, can the compan",
+"priority": 37.7
+}
+]
+}

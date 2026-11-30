@@ -57,6 +57,12 @@ FIRST_REASON = ("first study: never studied, passes every check: quick check fir
                 "any dated driver")
 
 
+def first_study_item(sym: str, name: str | None, priority, verdict) -> dict:
+    """A first-study backlog item (run.py's backlog and narrativ/refill.py build them the same way)."""
+    return {"symbol": sym, "name": name or sym, "task": "enrich", "pos": "first_study", "priority": priority, "verdict": verdict,
+            "reason": FIRST_REASON.replace("passes every check:", f"passes every check (priority {priority}):", 1)}
+
+
 def _group(it: dict, theses: dict | None = None) -> str | None:
     """The item's serve group. A driver hunt on a stock never studied is a first study (quick check first): the 28 Nov 2026
     uncapped build queued the never-studied stocks as 'no forward driver yet' hunts."""
@@ -150,6 +156,14 @@ def refill(items: list, skipped: Counter, theses: dict, claims: dict, task: str,
     return more, skipped + sk
 
 
+def serve(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task: str, today: str, now: datetime,
+          blocked: set | None = None) -> tuple[list, Counter]:
+    """Everything `main` would serve now, best first: the ladder over queue.json and backlog.json, else the never-dry
+    fallback (`refill`). narrativ/queuewatch.py counts this same list, so its `waiting` is what a run can take."""
+    items, skipped = ladder(queue, backlog, theses, claims, pack_of, task, today, now, blocked)
+    return refill(items, skipped, theses, claims, task, today, now, blocked)
+
+
 def feed_order(items: list) -> list:
     """Items in the order the feed serves them (review tasks first, then the slots), so the daily run's time-capped document
     search (config.PACK_MINUTES) reaches the items the runs will take first."""
@@ -167,8 +181,7 @@ def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
 
     def pack_of(s):
         return _load(OUT / "packs" / f"{s}.json", None)
-    items, skipped = ladder(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
-    items, skipped = refill(items, skipped, theses, {"items": {}}, "review", str(now.date()), now, live(theses, now.date()))
+    items, skipped = serve(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
     return {"date": queue.get("date"), "waiting": len(items), "items": [as_served(x, theses) for x in items[:config.FEED_SHOW]],
             "skipped": dict(skipped),
             "source": "the live research feed (narrativ/next.py): today's queue less the work done, then the backlog"}
@@ -215,8 +228,7 @@ def main(argv=None) -> dict:
     def pack_of(s):
         return _load(OUT / "packs" / f"{s}.json", None)
     from .blocked import live
-    items, skipped = ladder(queue, backlog, theses, claims, pack_of, a.task, today, now, live(theses, now.date()))
-    items, skipped = refill(items, skipped, theses, claims, a.task, today, now, live(theses, now.date()))
+    items, skipped = serve(queue, backlog, theses, claims, pack_of, a.task, today, now, live(theses, now.date()))
     first = [x for x in backlog.get("items") or [] if _group(x, theses) == "first_study"]
     stats = {"queue_date": queue.get("date"), "waiting": len(items), "skipped": dict(skipped),
              "first_studies_waiting": sum(1 for x in items if _group(x, theses) == "first_study"), "first_studies_listed": len(first)}
