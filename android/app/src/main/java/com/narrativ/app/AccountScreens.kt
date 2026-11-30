@@ -165,8 +165,8 @@ private val MIX_GOAL get() = listOf(Triple("Multibagger", 2, TierC.darkGreen), T
 @Composable
 fun TrackRecordScreen(st: AppState) {
     // cache-first; the two reads of calls.json share one request
-    val cf by produceState(st.repo.peekF<CallsFile>("data/calls.json")) { st.repo.cacheFirst<CallsFile>("data/calls.json") { value = Fetched(it) } }
-    val mat by produceState(st.repo.peek<CallsMat>("data/calls.json")) { st.repo.cacheFirst<CallsMat>("data/calls.json") { value = it } }
+    val cf by produceFiles(st.repo.peekF<CallsFile>("data/calls.json"), st, "data/calls.json") { st.repo.cacheFirst<CallsFile>("data/calls.json") { value = Fetched(it) } }
+    val mat by produceFiles(st.repo.peek<CallsMat>("data/calls.json"), st, "data/calls.json") { st.repo.cacheFirst<CallsMat>("data/calls.json") { value = it } }
     val c = cf?.v
     val v = c?.calls.orEmpty().filter { it.kind == "verified" }
     // feedback #287: the list keeps its place when a stock opened from it is closed (state held in AppState)
@@ -414,12 +414,12 @@ private data class SrcRow(val name: String, val figure: String, val pct: Double?
 fun DataPipelineScreen(st: AppState) {
     // Fetched: null while loading (placeholders), Fetched(null) when the file is missing or offline (empty text)
     // cache-first: memory / phone copy at once, then the network copy if it changed
-    val hhF by produceState(st.repo.peek2<Health, HealthU>("data/health.json")?.let { Fetched(it) }) {
+    val hhF by produceFiles(st.repo.peek2<Health, HealthU>("data/health.json")?.let { Fetched(it) }, st, "data/health.json") {
         st.repo.cacheFirst2<Health, HealthU>("data/health.json") { value = Fetched(it) } }
-    val iiF by produceState(st.repo.peek2<IssuesFile, IssuesU>("data/data_issues.json")?.let { Fetched(it) }) {
+    val iiF by produceFiles(st.repo.peek2<IssuesFile, IssuesU>("data/data_issues.json")?.let { Fetched(it) }, st, "data/data_issues.json") {
         st.repo.cacheFirst2<IssuesFile, IssuesU>("data/data_issues.json") { value = Fetched(it) } }
-    val schedF by produceState(st.repo.peekF<Schedule>("data/schedule.json")) { st.repo.cacheFirst<Schedule>("data/schedule.json") { value = Fetched(it) } }
-    val runsF by produceState(st.repo.peekF<List<RunRec>>("data/runs.json")) { st.repo.cacheFirst<List<RunRec>>("data/runs.json") { value = Fetched(it) } }
+    val schedF by produceFiles(st.repo.peekF<Schedule>("data/schedule.json"), st, "data/schedule.json") { st.repo.cacheFirst<Schedule>("data/schedule.json") { value = Fetched(it) } }
+    val runsF by produceFiles(st.repo.peekF<List<RunRec>>("data/runs.json"), st, "data/runs.json") { st.repo.cacheFirst<List<RunRec>>("data/runs.json") { value = Fetched(it) } }
     val hh = hhF?.v; val ii = iiF?.v; val sched = schedF?.v; val runs = runsF?.v
     val scope = rememberCoroutineScope()
     val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
@@ -643,7 +643,7 @@ fun ResearchQueueScreen(st: AppState) {
     var qFilter by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }  // feedback #188: one search over the queue and completed work
     val focus = LocalFocusManager.current
-    val done by produceState<DoneFile?>(null) { value = st.repo.get<DoneFile>("data/research_done.json") }
+    val done by produceFiles<DoneFile?>(null, st, "data/research_done.json") { value = st.repo.get<DoneFile>("data/research_done.json") }
     val nDone = done?.runs.orEmpty().sumOf { r -> r.items.size }
     if (info) QueueInfoSheet { info = false }
     // feedback #116: swipe left / right switches Waiting and Completed

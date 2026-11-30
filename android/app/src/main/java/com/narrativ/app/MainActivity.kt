@@ -89,6 +89,10 @@ data class Sent(val kind: String = "", val text: String = "", val date: String =
 /** Stocks whose pages are preloaded after each data update (about 25 KB each; two files per stock). */
 const val PRELOAD_STOCKS = 25
 
+const val PICKS = "data/picks.json"
+/** The files AppState itself holds (auto refresh always watches them; screens' own files when they hold them). */
+val CORE_FILES = listOf(PICKS, "data/research.json", "data/rotation.json", "data/memory.json", "data/feed.json", "data/ipo_today.json")
+
 class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Screen.Home)) {
     val repo = Repo(ctx)
     private val prefs = ctx.getSharedPreferences("narrativ", Context.MODE_PRIVATE)
@@ -170,27 +174,168 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
     }
 
     var lastLoad = 0L
-    /** Called when the app comes back to the screen: re-check published data if the last check is over 15 minutes old. */
-    suspend fun autoRefresh() {
-        if (System.currentTimeMillis() - lastLoad < 15 * 60_000L) return
-        val before = picks?.updated; val rb = research.size to research.values.mapNotNull { it.updated }.maxOrNull()
+
+    /** The full load (every file of [load] re-checked) with its toasts; auto refresh's fallback when the version route fails. */
+    private suspend fun fullRefresh() {
+        val before = picks?.updated; val rb = researchStamp()
         load()
+        toastIfNew(before, rb)
+    }
+
+    private fun researchStamp() = research.size to research.values.mapNotNull { it.updated }.maxOrNull()
+
+    private fun toastIfNew(before: String?, rb: Pair<Int, String?>) {
         if (before != null && picks?.updated != before) toast = "Updated to data of ${shortDate(picks?.date)} · ${istTime(picks?.updated)}"
-        else if (before != null && (research.size to research.values.mapNotNull { it.updated }.maxOrNull()) != rb) toast = "New Narrativ.ai research loaded"
+        else if (before != null && researchStamp() != rb) toast = "New Narrativ.ai research loaded"
+    }
+
+    private fun nowHm(): String =
+        java.time.LocalTime.now(java.time.ZoneId.of("Asia/Kolkata")).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+    // ---------------------------------------------------------------- auto refresh (AutoRefresh.kt)
+    // Owner, 30 Nov 2026: "app auto refresh ... I need the latest data all the time". One small request a minute while the
+    // app is open; only files whose version moved are read again, and the screen, scroll and back stack stay as they are.
+    private val checkLock = kotlinx.coroutines.sync.Mutex()
+    /** Work that must not hold up the caller (the version asked beside a full load); lives as long as the app's state. */
+    private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+    private var verAns: DataVer? = null   // the last version answer
+    private var verTag: String? = null    // its ETag (the Worker answers 304 while nothing changed)
+    private var verAt = 0L                // when it was last received or confirmed
+    private val seen = HashMap<String, String>()  // path -> version of the copy held (read or confirmed)
+    private var unreachable = 0
+    private var appVerAt = 0L
+    /** Bumped when auto refresh re-read a file a screen shows; screens key their loads on it and show the new copy. */
+    val gens = mutableStateMapOf<String, Int>()
+    fun gen(path: String): Int = gens[path] ?: 0
+
+    private fun openStockFiles(): List<String> = stack.filterIsInstance<Screen.Stock>().map { it.symbol }.distinct()
+        .takeLast(DataVersions.MAX_OPEN_STOCKS).flatMap { DataVersions.stockFiles(it) }
+
+    private enum class Ver { OK, FAILED, OFFLINE }
+
+    /** One ask of data/_version (with the held answer's ETag): the answer is kept in [verAns]. */
+    private suspend fun fetchVersion(extra: List<String>): Ver {
+        val c = repo.apiCond(DataVersions.PATH + DataVersions.query(extra), verTag.takeIf { verAns != null }) ?: return Ver.OFFLINE
+        val d = when (c.code) {
+            304 -> verAns
+            200 -> c.body?.let { DataVersions.parse(it) }?.also { verTag = c.etag }
+            else -> null
+        } ?: return Ver.FAILED
+        verAns = d
+        verAt = System.currentTimeMillis()
+        return Ver.OK
+    }
+
+    /** At the start of a full load: the answer the files read next are newer than, so the next check does not read them again. */
+    private suspend fun primeVersion() {
+        if (!checkLock.tryLock()) return
+        try { fetchVersion(openStockFiles()) } finally { checkLock.unlock() }
+    }
+
+    /**
+     * Auto refresh: asks data/_version and reads again only what moved (picks, research, the queue, the open stock's files,
+     * other files screens hold). [resumed]: the first check after a return to the app (also re-checks app/version.json when
+     * 15 minutes old, as the old return-to-app load did). The route failing: the full load at most every 15 minutes.
+     * Unreachable: the phone copy stays, no message (Home's data line says offline after two misses in a row).
+     */
+    suspend fun checkData(resumed: Boolean = false) {
+        if (!checkLock.tryLock()) return
+        try {
+            val now = System.currentTimeMillis()
+            if (resumed && now - appVerAt >= DataVersions.FULL_LOAD_MS) checkAppVersion()
+            val extra = openStockFiles()
+            val before = verAns; val beforeAt = verAt
+            when (fetchVersion(extra)) {
+                Ver.OFFLINE -> { if (++unreachable >= 2) offline = true; return }
+                Ver.FAILED -> { unreachable = 0; if (now - lastLoad >= DataVersions.FULL_LOAD_MS) fullRefresh(); return }
+                Ver.OK -> unreachable = 0
+            }
+            val d = verAns ?: return
+            val paths = CORE_FILES + Repo.heldPaths().filter { DataVersions.topLevel(it) } + extra
+            val plan = DataVersions.plan(seen, d, paths, before, beforeAt) { Repo.netAt(it) }
+            seen.putAll(plan.baseline)
+            var ok = true
+            if (plan.reload.isNotEmpty()) {
+                val pb = picks?.updated; val rb = researchStamp()
+                coroutineScope {
+                    plan.reload.forEach { p -> launch { if (reloadOne(p)) seen[p] = DataVersions.of(d, p) else ok = false } }
+                }
+                toastIfNew(pb, rb)
+                if (PICKS in plan.reload) preloadIfNew()
+            }
+            if (ok) { offline = false; updatedAt = nowHm() }
+        } finally { checkLock.unlock() }
+    }
+
+    private suspend fun checkAppVersion() {
+        appVerAt = System.currentTimeMillis()
+        repo.get<VersionInfo>("app/version.json")?.let { v ->
+            version = v
+            if (v.versionCode > BuildConfig.VERSION_CODE && prefs.getInt("dismissed", 0) < v.versionCode) showUpdate = true
+        }
+    }
+
+    /** Reads [p] again from the network; true when the network answered (the copy held is then that version). */
+    private suspend fun reloadOne(p: String): Boolean = when (p) {
+        PICKS -> repo.textSrc(PICKS)?.takeIf { it.second }?.let { (body, _) ->
+            repo.decodeOff<PicksFile>(PICKS, body)?.let { if (it.v >= 2 && it !== picks) applyPicks(it) }
+            true
+        } ?: false
+        "data/research.json" -> repo.getSrc<Map<String, Research>>(p)?.takeIf { it.net }?.let { research = it.value; true } ?: false
+        "data/rotation.json" -> repo.getSrc<RotationFile>(p)?.takeIf { it.net }?.let { rotation = it.value; true } ?: false
+        "data/memory.json" -> repo.getSrc<MemoryFile>(p)?.takeIf { it.net }?.let { memory = it.value; true } ?: false
+        "data/ipo_today.json" -> repo.getSrc<IpoToday>(p)?.takeIf { it.net }?.let { ipo = it.value; true } ?: false
+        "data/feed.json", "data/queue.json" -> {
+            val q = repo.getSrc<QueueFile>("data/feed.json") ?: repo.getSrc<QueueFile>("data/queue.json")
+            q?.takeIf { it.net }?.let { queue = it.value; true } ?: false
+        }
+        else -> {
+            val sym = p.substringAfterLast('/').removeSuffix(".json").let { java.net.URLDecoder.decode(it, "UTF-8") }
+            if (p.startsWith("data/fin/")) details.remove(sym)
+            if (p.startsWith("data/charts/")) staleChart(sym)
+            val net = repo.textSrc(p)?.second == true
+            if (net) gens[p] = gen(p) + 1
+            net
+        }
+    }
+
+    /** New picks on screen without leaving it: the stack, scroll and tabs stay; stock pages are read again on their next open. */
+    private fun applyPicks(pf: PicksFile) { picks = pf; details.clear(); clearChartCache() }
+
+    /** Once per data update: the stock pages most likely opened next, in the background (feedback #107: slow first open).
+     *  The stamp of the data the pages were preloaded for is kept across cold starts: unchanged data costs no 50 requests
+     *  (cost report 26 Nov 2026). Only the daily run (updated / date) and republish (research_updated) write fin and charts
+     *  files, and both rewrite picks.json, so a change in either stamp preloads again. */
+    private fun preloadIfNew() {
+        val pf = picks ?: return
+        val stamp = listOf(pf.updated, pf.date, pf.researchUpdated).joinToString("|")  // same text as before ("null" when missing)
+        if (stamp == preloadedFor) return
+        preloadedFor = stamp
+        prefs.edit().putString("preloadedFor", stamp).apply()
+        repo.preload(preloadPaths())
     }
 
     /** [picksText]: a picks.json request already started (App starts it during the phone-copy pass). */
     suspend fun load(fresh: Boolean = true, picksText: Deferred<Pair<String, Boolean>?>? = null) {
-        if (fresh) lastLoad = System.currentTimeMillis()
+        if (fresh) {
+            lastLoad = System.currentTimeMillis(); appVerAt = lastLoad
+            // beside the load, not before it (a slow answer must not hold the screen): the files read below are newer than
+            // this answer, so the next check need not read them again
+            bg.launch { primeVersion() }
+        }
+        loadFiles(fresh, picksText)
+    }
+
+    private suspend fun loadFiles(fresh: Boolean, picksText: Deferred<Pair<String, Boolean>?>?) {
         loading = true; error = null
-        val src = if (picksText != null) picksText.await() else repo.textSrc("data/picks.json", fresh)
-        val got = src?.let { (body, net) -> repo.decodeOff<PicksFile>("data/picks.json", body)?.let { Repo.Loaded(it, net) } }
+        val src = if (picksText != null) picksText.await() else repo.textSrc(PICKS, fresh)
+        val got = src?.let { (body, net) -> repo.decodeOff<PicksFile>(PICKS, body)?.let { Repo.Loaded(it, net) } }
         if (got != null && got.value.v >= 2) {
-            picks = got.value; details.clear(); clearChartCache()
+            applyPicks(got.value)
             if (fresh) {
                 if (got.net) {
                     offline = false
-                    updatedAt = java.time.LocalTime.now(java.time.ZoneId.of("Asia/Kolkata")).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                    updatedAt = nowHm()
                 } else {
                     offline = true  // the phone copy, not an update: no "Updated" time
                     lastLoad = System.currentTimeMillis() - 10 * 60_000L  // look again in about 5 minutes
@@ -216,17 +361,7 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
                 }
             }
         }
-        // once per data update: the stock pages most likely opened next, in the background (feedback #107: slow first open)
-        val pf = picks
-        // the stamp of the data the pages were preloaded for, kept across cold starts: unchanged data costs no 50 requests
-        // (cost report 26 Nov 2026). Only the daily run (updated / date) and republish (research_updated) write fin and
-        // charts files, and both rewrite picks.json, so a change in either stamp preloads again.
-        val stamp = pf?.let { "${it.updated}|${it.date}|${it.researchUpdated}" }
-        if (fresh && got?.net == true && pf != null && stamp != preloadedFor) {
-            preloadedFor = stamp
-            prefs.edit().putString("preloadedFor", stamp).apply()
-            repo.preload(preloadPaths())
-        }
+        if (fresh && got?.net == true) preloadIfNew()
     }
 
     private var preloadedFor: String? = prefs.getString("preloadedFor", null)
@@ -339,15 +474,9 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     LaunchedEffect(st.askNotif) { if (st.askNotif) { st.askNotif = false; askNotifPerm() } }
-    // auto-update (no Refresh tap needed): re-check published data whenever the app returns to the screen
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && st.lastLoad > 0) scope.launch { st.autoRefresh() }
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
+    // auto refresh (no Refresh tap needed): the data version at once whenever the app returns to the screen, then every
+    // minute while it stays there; only what changed is read again (AutoRefresh.kt)
+    AutoRefresh(st)
     LaunchedEffect(Unit) {
         val picksNet = async { st.repo.textSrc("data/picks.json") }  // the network check runs while the phone copy is shown
         if (st.ipoAlerts && !ci) {

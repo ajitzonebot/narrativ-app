@@ -6,7 +6,7 @@ import math
 import re
 from datetime import date, timedelta
 
-from hypothesis import given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
 
 from narrativ import funnel as FN
 from narrativ import ledger as L
@@ -302,6 +302,10 @@ def test_quoted_in_tolerates_added_or_dropped_spaces(q, left, right, gaps):
 @given(word, quotes, word, word, word)
 def test_quoted_in_never_matches_inside_a_word(w1, mid, w2, a, b):
     q = f"{w1} {mid} {w2}"
-    # the match may not start or end inside a word: glue a letter to both edges and it is gone
-    # (unless the quote also occurs elsewhere on boundaries, which this source cannot hold)
-    assert not V.quoted_in(q, f"{a}{q}{b}")
+    src = f"{a}{q}{b}"
+    # the match may not start or end inside a word: glue a letter to both edges and it is gone, unless the quote also
+    # occurs elsewhere with its spaces moved ('a aaaa a' is 'aa aaaa' squeezed: the spacing tolerance accepts that by
+    # design), so only sources where the squeezed quote occurs once are judged
+    a2, (b2, _) = V.norm(q).replace(" ", ""), V._squeezed(V.norm(src))
+    assume(len(list(V._finds(a2, b2))) == 1)
+    assert not V.quoted_in(q, src)

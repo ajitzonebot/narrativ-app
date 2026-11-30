@@ -49,7 +49,8 @@ class IndustryWhyData(val reasons: IndReasonsFile?, val packs: IndPacksFile?)
 @Composable
 fun rememberIndustryWhy(st: AppState): IndustryWhyData {
     // cache-first, both files at once; each shows as soon as it is read
-    val d by produceState(IndustryWhyData(st.repo.peek<IndReasonsFile>("data/industry_reasons.json"), st.repo.peek<IndPacksFile>("data/industry_packs.json"))) {
+    val d by produceFiles(IndustryWhyData(st.repo.peek<IndReasonsFile>("data/industry_reasons.json"), st.repo.peek<IndPacksFile>("data/industry_packs.json")),
+        st, "data/industry_reasons.json", "data/industry_packs.json") {
         launch { st.repo.cacheFirst<IndReasonsFile>("data/industry_reasons.json") { if (it != null) value = IndustryWhyData(it, value.packs) } }
         launch { st.repo.cacheFirst<IndPacksFile>("data/industry_packs.json") { if (it != null) value = IndustryWhyData(value.reasons, it) } }
     }

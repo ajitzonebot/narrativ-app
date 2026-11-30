@@ -319,7 +319,7 @@ fun PortfolioScreen(st: AppState) {
     val ctx = LocalContext.current
     var store by remember { mutableStateOf(Portfolio.load(ctx)) }
     val scope = rememberCoroutineScope()
-    val extra by produceState(st.repo.peek<ExtraPrices>("data/extra_prices.json")) { st.repo.cacheFirst<ExtraPrices>("data/extra_prices.json") { if (it != null) value = it } }
+    val extra by produceFiles(st.repo.peek<ExtraPrices>("data/extra_prices.json"), st, "data/extra_prices.json") { st.repo.cacheFirst<ExtraPrices>("data/extra_prices.json") { if (it != null) value = it } }
     LaunchedEffect(store.holdings) { if (store.holdings.isNotEmpty()) { Portfolio.snapshot(ctx, st.repo, st.picks); store = withContext(Dispatchers.IO) { Portfolio.load(ctx) } } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult

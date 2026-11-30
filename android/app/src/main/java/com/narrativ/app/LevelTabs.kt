@@ -442,9 +442,12 @@ fun PromisesSheet(st: AppState, sym: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val r = st.research[sym]
     val proms = r?.promises.orEmpty()
-    val hist by produceState(st.repo.peek<StockHistory>("data/stocks/${Repo.seg(sym)}.json"), sym) {
+    val histPath = "data/stocks/${Repo.seg(sym)}.json"
+    val histSym = remember { arrayOf(sym) }
+    val hist by produceState(st.repo.peek<StockHistory>(histPath), sym, st.gen(histPath)) {
         val path = "data/stocks/${Repo.seg(sym)}.json"
-        value = st.repo.peek<StockHistory>(path)  // another symbol: never keep the previous stock's history
+        // another symbol: never keep the previous stock's history (auto refresh of the same symbol keeps it until the new copy)
+        if (histSym[0] != sym) { histSym[0] = sym; value = st.repo.peek<StockHistory>(path) }
         st.repo.cacheFirst<StockHistory>(path) { if (it != null) value = it }
     }
     BottomSheet(onDismiss, "Promises", aside = "Management") {

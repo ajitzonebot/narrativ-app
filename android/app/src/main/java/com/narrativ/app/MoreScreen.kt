@@ -53,7 +53,7 @@ private fun SetRow(icon: ImageVector, title: String, sub: String, onClick: () ->
 fun SettingsScreen(st: AppState) {
     val ctx = LocalContext.current
     val v = st.version
-    val callsF by produceState(st.repo.peekF<CallsFile>("data/calls.json")) { st.repo.cacheFirst<CallsFile>("data/calls.json") { value = Fetched(it) } }
+    val callsF by produceFiles(st.repo.peekF<CallsFile>("data/calls.json"), st, "data/calls.json") { st.repo.cacheFirst<CallsFile>("data/calls.json") { value = Fetched(it) } }
     val calls = callsF?.v
     val newer = v != null && v.versionCode > BuildConfig.VERSION_CODE
     val buys = calls?.calls.orEmpty().count { it.kind == "verified" }
@@ -85,7 +85,7 @@ fun SettingsScreen(st: AppState) {
                     if (calls == null) null else vsNifty(avgVs), plColor(avgVs), figureLoading = callsF == null)
                 HLineDivider(Modifier.padding(horizontal = 14.dp))
                 // feedback #207 (owner, 27 Nov 2026): the queue is opened often, so it sits in Settings; the rest goes to Advanced
-                val done by produceState(st.repo.peek<DoneFile>("data/research_done.json")) { st.repo.cacheFirst<DoneFile>("data/research_done.json") { value = it } }
+                val done by produceFiles(st.repo.peek<DoneFile>("data/research_done.json"), st, "data/research_done.json") { st.repo.cacheFirst<DoneFile>("data/research_done.json") { value = it } }
                 val nDone = done?.runs.orEmpty().sumOf { r -> r.items.size }
                 SetRow(Icons.Rounded.Science, "Research queue", "${st.queue?.waiting ?: st.queue?.items?.size ?: 0} waiting" + (done?.let { " · $nDone done in ${it.days} days" } ?: ""),
                     { st.go(Screen.Queue) })
@@ -103,7 +103,7 @@ fun SettingsScreen(st: AppState) {
 @Composable
 fun AdvancedScreen(st: AppState) {
     val ctx = LocalContext.current
-    val runs by produceState(st.repo.peek<List<RunRec>>("data/runs.json")) { st.repo.cacheFirst<List<RunRec>>("data/runs.json") { value = it } }
+    val runs by produceFiles(st.repo.peek<List<RunRec>>("data/runs.json"), st, "data/runs.json") { st.repo.cacheFirst<List<RunRec>>("data/runs.json") { value = it } }
     val q = st.queue
     val today = remember { java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")) }
     val cps = st.memory?.stocks.orEmpty().flatMap { it.checkpoints }

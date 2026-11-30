@@ -231,6 +231,23 @@ class Repo(private val ctx: Context) {
         } catch (e: Exception) { null }
     }
 
+    /** Answer of a conditional API GET: status (0 = no API set up), body (200 only) and ETag. */
+    class Cond(val code: Int, val body: String?, val etag: String?)
+
+    /** GET [endpoint] from the API with [etag] as If-None-Match (auto refresh's data/_version); null when unreachable. */
+    suspend fun apiCond(endpoint: String, etag: String?): Cond? = withContext(Dispatchers.IO) {
+        if (api.isEmpty()) return@withContext Cond(0, null, null)
+        try {
+            val c = open("$api/$endpoint", etag)
+            val code = c.responseCode
+            val body = if (code == 200) c.inputStream.bufferedReader().use { it.readText() } else null
+            if (code != 200) runCatching { (c.errorStream ?: c.inputStream)?.close() }
+            Cond(code, body, c.getHeaderField("ETag"))
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+
     /** POST to the API (feedback, scan). Returns the GitHub issue number or an error message. */
     suspend fun post(endpoint: String, body: JsonObject): Result<Int> = withContext(Dispatchers.IO) {
         if (api.isEmpty()) return@withContext Result.failure(Exception("The Narrativ server is not set up yet"))
@@ -307,6 +324,12 @@ class Repo(private val ctx: Context) {
                 val e = it.next(); memChars -= e.value.body.length; it.remove()
             }
         }
+
+        /** Paths held in memory (the files screens have read lately; auto refresh watches the top-level ones). */
+        fun heldPaths(): List<String> = synchronized(mem) { mem.keys.toList() }
+
+        /** When the network last confirmed the memory copy of [path] (0 = never / not held). */
+        fun netAt(path: String): Long = synchronized(mem) { mem[path]?.netAt ?: 0L }
 
         fun checkedRecently(path: String): Boolean = synchronized(mem) {
             mem[path]?.let { it.netAt > 0 && System.currentTimeMillis() - it.netAt < RECHECK_MS } ?: false

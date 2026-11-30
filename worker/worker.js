@@ -15,6 +15,15 @@
  *                         "main") is the branch the generated files come from; the freshness check compares against it and
  *                         GitHub reads use it. Files people and Claude write (MAIN_PATHS) and paths outside data/ always come
  *                         from main and never from R2.
+ *  GET  /data/_version[?f=data/fin/X.json,...] -> the app's auto refresh (owner, 30 Nov 2026: "I need the latest data all
+ *                         the time"; asked once a minute while the app is open): {ok, v, sha, ct, at, ref, tip, main, files:
+ *                         {path: version}} for every top-level data/*.json file the R2 manifest lists, MAIN_PATHS and up to
+ *                         24 paths named in f (the open stock's files). A version is the manifest's blob id when /data serves
+ *                         R2's copy (or, for a MAIN_PATHS file, while main has not changed it since the manifest commit),
+ *                         else "@<tip sha>" of the branch GitHub serves it from; v changes whenever anything may have.
+ *                         Without R2 every version is "@<tip sha>". Content ETag and 304; no-store. Manifest held 30 s and
+ *                         the freshness state 60 s in isolate memory (shared with /data), branch tips 60 s: 0 to 4
+ *                         subrequests a call, usually 0 or 1.
  *  POST /feedback      -> issue in the private repo, label "feedback"
  *  POST /scan          -> issue "scan: SYMBOL", label "scan" (the daily pipeline queues it for Claude research)
  *  GET  /feedback/stats -> open / closed counts and the latest in-app feedback issues
@@ -739,6 +748,48 @@ function refFor(env, st, path) {
 let freshPending = null;
 let freshPendingAt = 0;
 
+// The R2 manifest, parsed, held in isolate memory for MAN_TTL_MS: the freshness check and /data/_version share one read and
+// one parse (the manifest lists every docs/data file, about 6,000). A re-read is conditional (R2 answers without the body when
+// the manifest did not change). man = { at, m } with m = { etag, sha, ct, at, ref, failed: Set, blobs: {path: blob id} } or
+// null (nothing uploaded yet).
+const MAN_TTL_MS = 30 * 1000;
+let man = null;
+let manPending = null;
+let manPendingAt = 0;
+
+async function readManifest(env) {
+  const prev = man && man.m;
+  const obj = await env.DATA_R2.get(R2_MANIFEST, prev && prev.etag ? { onlyIf: { etagDoesNotMatch: prev.etag } } : undefined);
+  let m = null;
+  if (obj !== null && typeof obj.text === "function") {  // a body: the manifest changed (or the first read)
+    const j = JSON.parse(await obj.text());
+    m = {
+      etag: obj.etag,
+      sha: typeof j.sha === "string" && /^[0-9a-f]{40}$/.test(j.sha) ? j.sha : null,
+      ct: Number(j.ct) || 0,
+      at: typeof j.at === "string" ? j.at : null,
+      ref: REFS.has(j.ref) ? j.ref : null,
+      failed: new Set(Array.isArray(j.failed) ? j.failed : []),
+      blobs: j.blobs && typeof j.blobs === "object" && !Array.isArray(j.blobs) ? j.blobs : {},
+    };
+  } else if (obj !== null) m = prev || null;  // unchanged since the copy held
+  man = { at: Date.now(), m };
+  return m;
+}
+
+// The manifest (see readManifest), read again when the copy held is MAN_TTL_MS old. Throws when R2 fails.
+async function manifest(env) {
+  if (man && Date.now() - man.at < MAN_TTL_MS) return man.m;
+  if (!manPending || Date.now() - manPendingAt > PENDING_MAX_MS) {
+    manPendingAt = Date.now();
+    const mine = readManifest(env).finally(() => {
+      if (manPending === mine) manPending = null;
+    });
+    manPending = mine;
+  }
+  return within(manPending, PENDING_WAIT_MS);
+}
+
 function dataMemSet(enc, e) {
   const old = dataMem.get(enc);
   if (old) {
@@ -789,20 +840,15 @@ async function readData(env, enc, held, ref = "main") {
 // served files older than main (audit).
 async function checkFresh(env) {
   const prev = fresh;
-  const st = { at: Date.now(), mEtag: null, sha: null, ref: defaultRef(env), failed: new Set(), main: null, mainEtag: null, stale: null };
-  const obj = await env.DATA_R2.get(R2_MANIFEST, prev && prev.mEtag ? { onlyIf: { etagDoesNotMatch: prev.mEtag } } : undefined);
-  if (obj === null) return st;  // nothing uploaded yet
-  if (typeof obj.text === "function") {  // a body: the manifest changed (or the first read)
-    const m = JSON.parse(await obj.text());
-    st.sha = typeof m.sha === "string" && /^[0-9a-f]{40}$/.test(m.sha) ? m.sha : null;
-    st.failed = new Set(Array.isArray(m.failed) ? m.failed : []);
-    if (REFS.has(m.ref)) st.ref = m.ref;
-  } else {  // unchanged since prev
-    st.sha = prev.sha;
-    st.failed = prev.failed;
-    st.ref = prev.ref || st.ref;
-  }
-  st.mEtag = obj.etag;
+  const st = { at: Date.now(), mEtag: null, sha: null, ref: defaultRef(env), failed: new Set(), main: null, mainEtag: null, stale: null,
+    blobs: null };
+  const m = await manifest(env);
+  if (m === null) return st;  // nothing uploaded yet
+  st.sha = m.sha;
+  st.failed = m.failed;
+  st.blobs = m.blobs;  // the blob ids at st.sha (/data/_version: a MAIN_PATHS file unchanged since then has that version on main)
+  if (m.ref) st.ref = m.ref;
+  st.mEtag = m.etag;
   if (!st.sha) return st;
   // `main` / `mainEtag` hold the tip of st.ref; a branch switch starts afresh (nothing of the other branch carries over)
   const sameRef = prev && (prev.ref || "main") === st.ref;
@@ -941,6 +987,111 @@ async function loadData(env, ctx, enc, path, held) {
   }
   if (err) throw err;
   return got;
+}
+
+// ---------------------------------------------------------------- /data/_version (app auto refresh)
+// Owner, 30 Nov 2026: "app auto refresh ... I need the latest data all the time". The app asks this once a minute while it is
+// open (usually a 304) and reloads only the files whose version moved. A file's version names what GET /data/<path> serves
+// now: the R2 manifest's blob id for a file R2 serves (r2Serves), the same blob id for a MAIN_PATHS file unchanged on main
+// since the manifest commit, else "@<tip sha>" of the branch GitHub serves it from (it moves with every commit there, so a
+// change is never missed; the app's re-read is then a 304 when the bytes did not change).
+const VERSION_EXTRA_MAX = 24;      // ?f= paths beyond the top-level data/*.json files (the stocks open in the app)
+const TIP_TTL_MS = 60 * 1000;      // a branch tip read for /data/_version is held this long (one call, 304 when unchanged)
+const tipMem = new Map();          // ref -> { at, sha, etag }
+const BLOB = /^[0-9a-f]{40}$/;
+
+// Tip sha of `ref` on GitHub (held TIP_TTL_MS per isolate), or the last one known when GitHub cannot be read. Only used when
+// the freshness state has no tip for that branch: the data branch is live (MAIN_PATHS need main's tip) or there is no R2.
+async function branchTip(env, ref) {
+  const held = tipMem.get(ref);
+  if (held && Date.now() - held.at < TIP_TTL_MS) return held.sha;
+  if (held) held.at = Date.now();  // concurrent requests use the held sha while this one asks
+  try {
+    const h = { accept: "application/vnd.github.sha" };
+    if (held && held.etag) h["if-none-match"] = held.etag;
+    const r = await gh(env, `/commits/${ref}`, { headers: h });
+    if (r.status === 304 && held) return held.sha;
+    if (r.ok) {
+      const sha = (await r.text()).trim();
+      if (BLOB.test(sha)) {
+        tipMem.set(ref, { at: Date.now(), sha, etag: r.headers.get("etag") });
+        return sha;
+      }
+    } else if (r.body) r.body.cancel().catch(() => {});
+  } catch {
+    // network: the last tip known
+  }
+  return held ? held.sha : null;
+}
+
+/** Version of one /data path (see above), or null when nothing can be said. `m`: the R2 manifest; `st`: the freshness state
+ *  (null without R2); `tip`: tip of the branch generated files come from; `mainTip`: tip of main. Pure: tested. */
+export function fileVersion(path, m, st, tip, mainTip) {
+  const ok = (b) => (typeof b === "string" && BLOB.test(b) ? b : null);
+  const at = (sha) => (sha ? `@${sha}` : null);
+  if (!path.startsWith("data/") || MAIN_PATHS.has(path)) {
+    // read from main: the manifest commit's blob while main has not changed the file since (data branch: never known)
+    if (st && st.ref === "main" && st.sha && st.stale && !st.stale.has(path) && !st.failed.has(path) && st.blobs) {
+      const b = ok(st.blobs[path]);
+      if (b) return b;
+    }
+    return at(mainTip);
+  }
+  const mb = m && m.blobs ? ok(m.blobs[path]) : null;
+  if (r2Serves(st, path) && m && m.blobs && path in m.blobs) {
+    // R2's copy: the newest manifest's blob ("?" while an upload of it is under way: the freshness state's, then the tip)
+    return mb || (st.blobs ? ok(st.blobs[path]) : null) || at(tip);
+  }
+  return at(tip) || mb;  // GitHub at the tip; when GitHub cannot be read loadData falls back to R2's copy
+}
+
+/** The /data/_version answer (without "ok"): manifest commit, commit time, upload time, branch, tips, the version of every
+ *  top-level data/*.json file the manifest lists plus MAIN_PATHS and `extra`, and `v`, one string that changes whenever
+ *  anything served may have changed (the app's fallback for a path missing from `files`). Pure apart from hashing. */
+export async function versionBody(m, st, tip, mainTip, extra = []) {
+  const paths = new Set(extra);
+  if (m && m.blobs) for (const p of Object.keys(m.blobs)) if (/^data\/[^/]+\.json$/.test(p)) paths.add(p);
+  for (const p of MAIN_PATHS) if (p.endsWith(".json")) paths.add(p);
+  const files = {};
+  for (const p of [...paths].sort()) {
+    const v = fileVersion(p, m, st, tip, mainTip);
+    if (v) files[p] = v;
+  }
+  const ref = (m && m.ref) || (st && st.ref) || "main";
+  const v = (await sha256Hex(new TextEncoder().encode(JSON.stringify([m ? m.etag : null, tip, mainTip, files])))).slice(0, 16);
+  return { v, sha: m ? m.sha : null, ct: m ? m.ct : 0, at: m ? m.at : null, ref, tip: tip || null, main: mainTip || null, files };
+}
+
+// GET /data/_version[?f=data/fin/X.json,...]: see the header. Subrequests: R2 manifest 0-1 (held MAN_TTL_MS), the freshness
+// check 0-2 (at most once a minute, shared with /data), branch tips 0-2 (held TIP_TTL_MS; only with the data branch or no R2).
+async function dataVersion(env, ctx, req, url) {
+  const extra = [];
+  for (const raw of (url.searchParams.get("f") || "").split(",")) {
+    const p = raw.trim();
+    if (!p) continue;
+    if (!/^data\/[\w\-./&]+\.json$/.test(p) || p.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) return bad(400, "path");
+    if (!extra.includes(p)) extra.push(p);
+    if (extra.length > VERSION_EXTRA_MAX) return bad(400, "too many paths");
+  }
+  let m = null, st = null;
+  if (env.DATA_R2) {
+    try {
+      m = await manifest(env);
+    } catch (e) {
+      console.error(`r2 manifest: ${String(e).slice(0, 200)}`);
+      m = man ? man.m : null;
+    }
+    st = await r2State(env, ctx);
+  }
+  const ref = (m && m.ref) || (st && st.ref) || defaultRef(env);
+  // the tip the /data route works from (the freshness state's), so a version always names what /data serves
+  const tip = st && st.sha && st.ref === ref ? st.main : await branchTip(env, ref);
+  const mainTip = ref === "main" ? tip : await branchTip(env, "main");
+  const body = JSON.stringify({ ok: true, ...(await versionBody(m, st, tip, mainTip, extra)) });
+  const etag = `"v${await sha256Hex(new TextEncoder().encode(body))}"`;
+  const hdr = { ...JSON_HDR, "cache-control": "no-store", etag };
+  if (etagMatches(req.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers: hdr });
+  return new Response(body, { headers: hdr });
 }
 
 // If-None-Match against our ETag; weak and strong forms compare equal (Cloudflare may weaken an ETag when it compresses).
@@ -1164,6 +1315,8 @@ export default {
       ])).filter(Boolean);
       return new Response(JSON.stringify({ ok: true, items }), { headers: { ...JSON_HDR, "cache-control": "no-store" } });
     }
+
+    if (req.method === "GET" && url.pathname === "/data/_version") return dataVersion(env, ctx, req, url);
 
     if (req.method === "GET" && url.pathname.startsWith("/data/")) {
       // Decode once, then validate the DECODED path: %26 -> & works (M&M.NS, J&KBANK.NS), %2e%2e%2f is seen as ../ and refused.

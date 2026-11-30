@@ -85,8 +85,8 @@ fun HomeScreen(st: AppState) {
     val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
     val ipoOpen = st.ipo?.takeIf { it.date == today }?.actionable.orEmpty()
     // memory / phone copy at once (no wait on the network each time Home opens), then the network copy if it changed
-    val rp by produceState(st.repo.peek<ReplayFile>("data/replay.json")) { st.repo.cacheFirst<ReplayFile>("data/replay.json") { if (it != null) value = it } }
-    val cf by produceState(st.repo.peek<CallsFile>("data/calls.json")) { st.repo.cacheFirst<CallsFile>("data/calls.json") { if (it != null) value = it } }
+    val rp by produceFiles(st.repo.peek<ReplayFile>("data/replay.json"), st, "data/replay.json") { st.repo.cacheFirst<ReplayFile>("data/replay.json") { if (it != null) value = it } }
+    val cf by produceFiles(st.repo.peek<CallsFile>("data/calls.json"), st, "data/calls.json") { st.repo.cacheFirst<CallsFile>("data/calls.json") { if (it != null) value = it } }
 
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(refreshing, { scope.launch { refreshing = true; st.load(); refreshing = false } },
         Modifier.fillMaxSize().pageBackground()) {
@@ -180,13 +180,14 @@ fun istHm(iso: String?): String? = runCatching {
     java.time.OffsetDateTime.parse(iso!!).atZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata")).toLocalTime().toString().take(5)
 }.getOrNull()
 
-/** "Data of 20 Nov · run finished 01:11 IST · research 09:08", or offline / updating. */
+/** "Data of 20 Nov · run finished 01:11 IST · research 09:08 · Updated 09:31", or offline / updating. */
 @Composable
 fun DataLine(st: AppState) {
     val pf = st.picks ?: return
     val txt = when {
         st.loading -> "Updating…"
-        else -> listOfNotNull("Data of ${shortDate(pf.date)}", istHm(pf.updated)?.let { "run finished $it IST" }, istHm(pf.researchUpdated)?.let { "research $it" })
+        else -> listOfNotNull("Data of ${shortDate(pf.date)}", istHm(pf.updated)?.let { "run finished $it IST" }, istHm(pf.researchUpdated)?.let { "research $it" },
+            st.updatedAt?.takeIf { !st.offline }?.let { "Updated $it" })  // auto refresh: the last time the server confirmed the data
             .joinToString(" · ") + if (st.offline) " · offline, phone copy" else ""
     }
     T(txt, 12.sp, if (st.offline) C.amber else C.dim, modifier = Modifier.fillMaxWidth().padding(top = 18.dp, start = 16.dp, end = 16.dp),
@@ -667,6 +668,11 @@ private val chartCache = object : LinkedHashMap<String, Pair<Int, Chart>>(16, 0.
 
 /** Called when the published data is refreshed: charts already held still show at once, and are checked again on their next view. */
 fun clearChartCache() { chartGen++ }
+
+/** Auto refresh read [sym]'s chart file again: the held chart still shows at once and is replaced on its next load. */
+fun staleChart(sym: String) {
+    synchronized(chartCache) { chartCache[sym]?.let { chartCache[sym] = -1 to it.second } }
+}
 
 /** The chart held in memory, if any (no I/O): the stock page's first frame shows it instead of a placeholder. */
 fun cachedChart(sym: String): Chart? = synchronized(chartCache) { chartCache[sym]?.second }

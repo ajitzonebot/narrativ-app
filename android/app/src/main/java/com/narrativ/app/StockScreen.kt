@@ -64,14 +64,15 @@ fun StockScreen(st: AppState, sym: String, startTab: Int = 0) {
     // loading vs missing: placeholders until each load attempt has finished, only then "not in today's data" / "no chart"
     var detLoaded by remember(sym) { mutableStateOf(false) }
     var chartLoaded by remember(sym) { mutableStateOf(false) }
-    val det by produceState<Detail?>(null, sym) {
+    // keyed on the files' auto-refresh generation too: a changed file is shown in place (screen, tab and scroll stay)
+    val det by produceState<Detail?>(null, sym, st.gen("data/fin/${Repo.seg(sym)}.json")) {
         try {
             st.cachedDetail(sym)?.let { value = it }  // instant from the phone copy
             st.detail(sym)?.let { value = it }        // then today's data
         } finally { detLoaded = true }
     }
     // held / phone copy at once (no placeholder while the network answers), then the network copy if it changed
-    val chart by produceState(cachedChart(sym), sym) {
+    val chart by produceState(cachedChart(sym), sym, st.gen("data/charts/${Repo.seg(sym)}.json")) {
         value = cachedChart(sym)  // another symbol on the same screen: never keep the previous stock's chart
         try { loadChart(st, sym) { value = it; chartLoaded = true } } finally { chartLoaded = true }
     }

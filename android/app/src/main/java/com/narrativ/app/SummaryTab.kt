@@ -1235,7 +1235,7 @@ private fun PaperWhyBody(st: AppState, sym: String, p: P?, det: Detail?, dd: Dec
         other.forEach { WhyLine("~", C.amber, null, it) }
     }
     // 7 · rating history: rating changes and this stock's calls, latest first; two shown, the rest behind a toggle
-    val cf by produceState(st.repo.peek<CallsFile>("data/calls.json")) { st.repo.cacheFirst<CallsFile>("data/calls.json") { if (it != null) value = it } }
+    val cf by produceFiles(st.repo.peek<CallsFile>("data/calls.json"), st, "data/calls.json") { st.repo.cacheFirst<CallsFile>("data/calls.json") { if (it != null) value = it } }
     val events = buildList {
         det?.verdictLog.orEmpty().forEach { e ->
             add(Triple(e.d, verdictColor(e.v), (e.from?.let { "$it → " } ?: "") + e.v + (if (e.from == null) " (first rating)" else e.cause?.let { " ($it)" } ?: "")))
