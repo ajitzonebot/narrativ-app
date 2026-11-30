@@ -502,6 +502,21 @@ def context(text: str, quote: str, around: int = 1500) -> str:
 
 
 CHECK_TRIES = 2  # a row whose check call failed is tried once more in the same run
+# Server busy (HTTP 500 / 502 / 503 / 504, timeouts): 248 of 286 checks failed with 503 on 30 Nov 2026 because a busy reply was
+# retried once at once. Now a busy row goes back to the queue up to BUSY_TRIES times, and the lane waits before its next call:
+# BUSY_BASE seconds doubling with each busy reply in a row, at most BUSY_MAX; after BUSY_PAUSE_AFTER in a row it pauses
+# BUSY_PAUSE seconds. Any good reply resets the wait.
+BUSY_CODES = (500, 502, 503, 504)
+BUSY_TRIES, BUSY_BASE, BUSY_MAX, BUSY_PAUSE_AFTER, BUSY_PAUSE = 5, 5, 120, 8, 300
+
+
+def busy_wait(streak: int) -> float:
+    """Seconds to wait after `streak` busy replies in a row (0 when the last reply was good)."""
+    if streak <= 0:
+        return 0.0
+    if streak % BUSY_PAUSE_AFTER == 0:
+        return float(BUSY_PAUSE)
+    return float(min(BUSY_BASE * 2 ** (streak - 1), BUSY_MAX))
 
 CHECK_PROMPT = """You check one row extracted from an Indian company's filed document. Use only the text below.
 Extracted: value={value} unit={unit} due={due} (due = end of the period the statement refers to, YYYY-MM-DD)
@@ -519,15 +534,22 @@ def check_rows(lane: list[str], checks: list, done_flag: threading.Event, key: s
     unreadable reply puts the row back once (CHECK_TRIES); error kinds are counted in `check_err` (cost audit 26 Nov 2026:
     497 of 593 checks failed on 26 Nov with no record of why)."""
     tries: dict = {}
+    busy = [0]  # busy replies in a row
 
-    def failed(item, kind):
+    def failed(item, kind, limit=CHECK_TRIES):
         log["check_errors"] += 1
         log.setdefault("check_err", {})
         log["check_err"][kind] = log["check_err"].get(kind, 0) + 1
         k = item[:3]
         tries[k] = tries.get(k, 0) + 1
-        if tries[k] < CHECK_TRIES:
+        if tries[k] < limit:
             checks.append(item)
+
+    def server_busy(item, kind):
+        failed(item, kind, BUSY_TRIES)
+        busy[0] += 1
+        log["check_busy_waits"] = log.get("check_busy_waits", 0) + 1
+        time.sleep(max(0.0, min(busy_wait(busy[0]), stop_at - time.time())))
 
     while time.time() < stop_at:
         if not checks:
@@ -544,7 +566,10 @@ def check_rows(lane: list[str], checks: list, done_flag: threading.Event, key: s
             res = requests.post(f"{API}/models/{model}:generateContent", headers={"x-goog-api-key": key}, timeout=(30, 120),
                                 json={"contents": [{"parts": [{"text": p}]}], "generationConfig": {"temperature": 0}})
         except requests.RequestException as e:
-            failed((url, name, i, ctx, r), "timeout" if isinstance(e, requests.Timeout) else "network")
+            if isinstance(e, requests.Timeout):
+                server_busy((url, name, i, ctx, r), "timeout")
+            else:
+                failed((url, name, i, ctx, r), "network")
             continue
         if res.status_code == 429:
             if quota.refused(model):
@@ -557,9 +582,12 @@ def check_rows(lane: list[str], checks: list, done_flag: threading.Event, key: s
                 log.setdefault("check_err", {})
                 log["check_err"][f"http_{res.status_code}"] = log["check_err"].get(f"http_{res.status_code}", 0) + 1
                 quota.gone(model)
+            elif res.status_code in BUSY_CODES:
+                server_busy((url, name, i, ctx, r), f"http_{res.status_code}")
             else:
                 failed((url, name, i, ctx, r), f"http_{res.status_code}")
             continue
+        busy[0] = 0
         try:
             parts = res.json()["candidates"][0]["content"]["parts"]  # Gemma 4 may put its thinking first (thought=true)
             t = "".join(p.get("text", "") for p in parts if not p.get("thought")) or "".join(p.get("text", "") for p in parts)
