@@ -63,7 +63,7 @@ THESIS_STALE_DAYS = 90
 # Investor communication (owner, 30 Nov 2026; RULES.md "Talking to investors", narrativ/comms.py, funnel.comm_apply):
 # C10 regular earnings calls, C11 calls stopped (caution), D10 started talking. False: the three checks are shown on the
 # Management and Discovery levels for information only and change no score, tier or text. True: they score as RULES.md says.
-COMM_SIGNALS_SCORE = False
+COMM_SIGNALS_SCORE = True  # owner, 30 Nov 2026: "Switch on as built: scores move, decisions don't" -> "yes"
 
 # Readiness ranking (owner, 30 Nov 2026; RULES.md Ranking): the entry-setup tier no longer orders the review queue and the
 # Top 10. Top 10 order test (BENCHMARK.md, 30 Nov 2026): the readiness blend without the setup tier beat the order with it in
