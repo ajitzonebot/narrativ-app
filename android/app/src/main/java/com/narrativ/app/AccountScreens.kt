@@ -270,16 +270,45 @@ private fun OnePortfolioCard(p: CallPortfolio?) {
 
 private fun callVs(c: CallRec): Double? = if (c.ended != null) c.toEndVsNifty else c.nowVsNifty
 
+/** One stock in "Every Buy vs Nifty": its latest verified call and the stock's earlier calls, newest first. */
+data class BuyStock(val latest: CallRec, val earlier: List<CallRec>)
+
+/**
+ * Feedback #353 ("talbro repeated twice"): calls.json keeps one call per holding, so a stock bought again after its exit
+ * level broke (TALBROAUTO: 16 Nov, exit 23 Nov, bought again 30 Nov once the price was back above the exit level) has two
+ * verified calls. The list shows one row per stock: the latest call, with the earlier ones under it. Each call still counts
+ * once in the averages above (each was a separate holding). Order: by the latest call vs Nifty, best first, no figure last.
+ */
+fun buyStocks(v: List<CallRec>): List<BuyStock> =
+    v.groupBy { it.symbol }.values.map { l ->
+        val s = l.sortedWith(compareBy<CallRec> { it.date }.thenBy { it.ended == null })
+        BuyStock(s.last(), s.dropLast(1).reversed())
+    }.sortedWith(compareBy<BuyStock> { callVs(it.latest) == null }.thenByDescending { callVs(it.latest) ?: 0.0 })
+
+/** An earlier call of the same stock, in words: "Bought before on 16 Nov, closed 23 Nov (exit level ₹399.06 hit) · −3.9 pts vs Nifty". */
+fun earlierCallLine(c: CallRec): String {
+    val how = when {
+        c.ended == null -> null
+        c.endDecision?.startsWith("Exit level") == true -> "exit level" + (c.stop?.let { " ₹" + skFx(it, 2) } ?: "") + " hit"
+        c.endDecision == "Sell" || c.endDecision == "Strong Sell" -> "rated ${c.endDecision}"
+        else -> c.endDecision?.takeIf { it.isNotBlank() }?.let { it.replaceFirstChar { ch -> ch.lowercase() } }
+    }
+    val head = "Bought before on ${skDay(c.date)}" + (c.ended?.let { ", closed ${skDay(it)}" } ?: "") + (how?.let { " ($it)" } ?: "")
+    return head + (callVs(c)?.let { " · ${vsNifty(it)} vs Nifty" } ?: "")
+}
+
 @Composable
 private fun EveryBuyCard(st: AppState, v: List<CallRec>) {
-    val sorted = v.sortedWith(compareBy<CallRec> { callVs(it) == null }.thenByDescending { callVs(it) ?: 0.0 })
-    val mx = sorted.mapNotNull { callVs(it)?.let { x -> abs(x) } }.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    val sorted = buyStocks(v)
+    val mx = v.mapNotNull { callVs(it)?.let { x -> abs(x) } }.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     var all by st::trackAll  // kept with the scroll position (feedback #287), so a Buy past the first 15 is still there on return
     val shown = if (all) sorted else sorted.take(15)
     Card(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(), pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Every Buy vs Nifty", 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            T("${v.count { it.ended == null }} open · ${v.count { it.ended != null }} closed", 12.sp, C.dim)
+            val again = sorted.count { it.earlier.isNotEmpty() }
+            T("${sorted.count { it.latest.ended == null }} open · ${sorted.count { it.latest.ended != null }} closed" +
+                (if (again > 0) " · $again bought again" else ""), 12.sp, C.dim)
         }
         if (v.isEmpty()) { T("No verified Buy yet.", 13.sp, C.dim, modifier = Modifier.padding(top = 8.dp)); return@Card }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -289,9 +318,10 @@ private fun EveryBuyCard(st: AppState, v: List<CallRec>) {
             }
             T("pts", 11.sp, C.dim, modifier = Modifier.width(56.dp), align = TextAlign.End)
         }
-        shown.forEachIndexed { i, c ->
+        shown.forEach { b ->
             HLineDivider()
-            BuyRow(c, mx, st.pick(c.symbol)) { st.go(Screen.Stock(c.symbol)) }
+            val c = b.latest
+            BuyRow(c, mx, st.pick(c.symbol), b.earlier) { st.go(Screen.Stock(c.symbol)) }
         }
         if (sorted.size > 15) MoreLink(if (all) "Show fewer" else "${sorted.size - 15} more Buys") { all = !all }
     }
@@ -299,8 +329,12 @@ private fun EveryBuyCard(st: AppState, v: List<CallRec>) {
 
 /** One Buy: code and date, a bar left (behind Nifty) or right (ahead) of the centre line, points vs Nifty. Hollow bar = closed, "day 0" = no return yet. */
 @Composable
-private fun BuyRow(c: CallRec, mx: Double, p: P? = null, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+private fun BuyRow(c: CallRec, mx: Double, p: P? = null, earlier: List<CallRec> = emptyList(), onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
     BuyBarRow(c, mx)
+    // the stock's earlier calls (feedback #353), one line each, under its one row
+    if (earlier.isNotEmpty()) Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        earlier.forEach { e -> ExitLine(C.dim) { T(earlierCallLine(e), 11.5.sp, C.dim, lineHeight = 17.sp) } }
+    }
     exitLevelLines(c, p)?.let { (hit, still) ->
         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             ExitLine(C.amber) { T(hit, 11.5.sp, C.amber, lineHeight = 17.sp) }
@@ -596,7 +630,7 @@ private fun sourceRows(h: Health, u: HealthU): List<SrcRow> {
 
 // ---------------------------------------------------------------- a07 Research queue
 /** Queue task -> colour (task names and meanings are in QUEUE_TASKS). */
-private val TASK_COLOR get() = mapOf("review" to TierC.lightGreen, "review_flag" to C.amber, "recheck" to C.grey, "enrich" to C.muted)
+private val TASK_COLOR get() = mapOf("review" to TierC.lightGreen, "review_flag" to C.amber, "recheck" to C.grey, "enrich" to C.muted, "promise_history" to C.muted)
 fun queueTaskColor(task: String?): Color = TASK_COLOR[task] ?: C.dim
 fun queueTaskName(task: String?): String = (QUEUE_TASKS[task] ?: QUEUE_TASKS.getValue("scan")).first
 
@@ -880,7 +914,7 @@ fun etaWords(t: java.time.LocalDateTime): String {
 fun QueueInfoSheet(onDismiss: () -> Unit) {
     BottomSheet(onDismiss, "What the queue means") {
         PaperLabel("Waiting", size = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
-        QUEUE_TASKS.filterKeys { it in setOf("review", "recheck", "enrich", "review_flag") }.forEach { (k, v) ->
+        QUEUE_TASKS.filterKeys { it in setOf("review", "recheck", "enrich", "review_flag", "promise_history") }.forEach { (k, v) ->
             Column(Modifier.padding(vertical = 4.dp)) { T(v.first, 13.sp, queueTaskColor(k), FontWeight.SemiBold); T(v.second, 12.sp, C.muted, lineHeight = 16.sp) }
         }
         PaperLabel("Completed · results", size = 11.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
@@ -1080,12 +1114,9 @@ private fun DoneRow(st: AppState, it: DoneItem, time: String? = null) {
                         append(" · ")
                         withStyle(SpanStyle(color = o.color, fontWeight = FontWeight.SemiBold)) { append(o.result) }
                     }
-                }, fontSize = 12.sp, color = C.dim, lineHeight = 16.sp, maxLines = 2)
-                // what the quick check found, in its own sentence (owner, 30 Nov 2026), when this row is that check
-                det?.triage?.takeIf { tr -> (o.what == "First study" || o.what == "Quick check") &&
-                    (tr.o == "no_story") == ("no story" in (it.r ?: "").lowercase().replace('_', ' ')) }?.t?.let { t ->
-                    T(t, 12.sp, C.white, lineHeight = 16.sp, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
-                }
+                }, fontSize = 12.sp, color = C.dim, lineHeight = 16.sp)
+                // feedback #354 (owner, 30 Nov 2026): the row says only the one plain sentence above; the quick check's own
+                // words, why and what was read are in the box the arrow opens, in full (they were cut at 3 lines here)
             }
             time?.let { t -> T(t, 11.sp, C.dim, maxLines = 1, modifier = Modifier.padding(start = 8.dp)) }
             if (det != null) {
@@ -1105,8 +1136,15 @@ private fun DoneDetailCard(d: DoneDetail) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Column(Modifier.fillMaxWidth().padding(start = 29.dp, end = 14.dp, bottom = 10.dp).clip(rr(6.dp)).background(C.card)
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // feedback #354: the quick check / first study in full (the row keeps one sentence), wrapped, never cut
+        d.triage?.let { tr ->
+            T(triageHead(tr), 10.sp, C.dim, FontWeight.Bold)
+            T(cap(triageResult(tr.o == "no_story", tr.f)), 13.sp, if (tr.o == "no_story") C.white else TierC.lightGreen, FontWeight.SemiBold, lineHeight = 17.sp)
+            tr.t?.takeIf { t -> t.isNotBlank() }?.let { t -> T(t, 12.sp, lineHeight = 16.sp) }
+            triageBasis(tr.basis)?.let { b -> T(b, 11.sp, C.dim, lineHeight = 15.sp) }
+        }
         if (d.drivers.isNotEmpty()) {
-            T("DATED DRIVERS ON RECORD", 10.sp, C.dim, FontWeight.Bold)
+            T("DATED DRIVERS ON RECORD", 10.sp, C.dim, FontWeight.Bold, modifier = Modifier.padding(top = if (d.triage != null) 2.dp else 0.dp))
             d.drivers.forEach { x ->
                 Column {
                     T(x.t, 13.sp, lineHeight = 17.sp)
@@ -1179,7 +1217,7 @@ fun LazyListScope.completedList(st: AppState, d: DoneFile?, filter: String = "Al
     val cnt = all.groupingBy { doneGroup(it.r) }.eachCount()
     item {
         // owner, 27 Nov 2026: one filter button (was a row of result chips)
-        FilterMenu(listOf(Triple("All", "All", all.size)) + listOf("Pass", "Caution", "Fail", "Flags checked", "Recheck", "Catalyst", "First studies", "Other")
+        FilterMenu(listOf(Triple("All", "All", all.size)) + listOf("Pass", "Caution", "Fail", "Flags checked", "Recheck", "Catalyst", "First studies", "Promise history", "Other")
             .mapNotNull { g -> cnt[g]?.let { n -> Triple(g, g, n) } }, filter, { g -> doneGroupColor(g) }, onFilter)
     }
     d.runs.map { r -> r.copy(items = r.items.filter { filter == "All" || doneGroup(it.r) == filter }) }.filter { it.items.isNotEmpty() }.forEach { r ->

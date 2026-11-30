@@ -131,6 +131,29 @@ def summary(runs: list[dict] | None = None) -> dict:
 
 
 DONE = Path("docs/data/research_done.json")
+# a sentence or clause end: ". " before a capital, bracket or quote (not "Rs. 1" or "e.g. the"), "; ", or the text's end
+_SENT_END = re.compile(r"[.!?](?=\s+[A-Z(\"“‘'₹]|\s*$)|;(?=\s)")
+HARD_CAP = 600  # a single sentence longer than this is cut at a word, with "…"
+
+
+def whole(s, cap: int) -> str | None:
+    """The text kept to about `cap` characters at a sentence end, never mid-sentence (feedback #354: Completed rows showed
+    reviews, red-flag notes and filing reasons cut mid-word, "the company says the probe does not"). Whole sentences that
+    fit; when the first sentence is already longer, that whole sentence (up to HARD_CAP, then cut at a word with "…")."""
+    s = " ".join(str(s or "").split())
+    if len(s) <= cap:
+        return s or None
+    ends = [m.end() for m in _SENT_END.finditer(s)]
+    fit = [e for e in ends if e <= cap]
+    longer = [e for e in ends if cap < e <= HARD_CAP]
+    if fit or longer:
+        e = fit[-1] if fit else longer[0]
+        out = s[:e].rstrip()
+        return out[:-1] + "." if out.endswith(";") else out
+    if len(s) <= HARD_CAP:  # one sentence with no end mark: kept whole
+        return s
+    cut = s[:HARD_CAP].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return cut + "…"
 
 
 def detail(th: dict | None) -> dict | None:
@@ -144,7 +167,7 @@ def detail(th: dict | None) -> dict | None:
         return None
     from .funnel import research_missing
     out = {}
-    dr = [{"t": str(d.get("text") or "")[:160], "k": d.get("kind"), "due": str(d.get("due") or "")[:10] or None,
+    dr = [{"t": whole(d.get("text"), 160) or "", "k": d.get("kind"), "due": str(d.get("due") or "")[:10] or None,
            "on": str(d.get("date") or "")[:10] or None, "src": d.get("source")}
           for d in th.get("drivers") or [] if d.get("due_verified")]
     if dr:
@@ -152,8 +175,8 @@ def detail(th: dict | None) -> dict | None:
     au = th.get("audit") or {}
     if au.get("verdict"):
         out["review"] = {"v": au["verdict"], "date": str(au.get("date") or "")[:10] or None, "checks": len(au.get("checks") or []),
-                         "ok": sum(1 for c in au.get("checks") or [] if c.get("ok")), "summary": str(au.get("summary") or "")[:200] or None}
-    fl = {k: {"v": v.get("verdict"), "note": str(v.get("note") or "")[:160]} for k, v in (th.get("flag_reviews") or {}).items() if isinstance(v, dict)}
+                         "ok": sum(1 for c in au.get("checks") or [] if c.get("ok")), "summary": whole(au.get("summary"), 300)}
+    fl = {k: {"v": v.get("verdict"), "note": whole(v.get("note"), 300) or ""} for k, v in (th.get("flag_reviews") or {}).items() if isinstance(v, dict)}
     if fl:
         out["flags"] = fl
     # feedback #326 (29 Nov 2026, "don't know what is false alarm here"): the warning filings the research read, newest
@@ -166,17 +189,17 @@ def detail(th: dict | None) -> dict | None:
         if key in seen:
             continue
         seen.add(key)
-        news.append({"v": n.get("verdict"), "filed": str(n.get("filed") or "")[:10] or None, "why": str(n.get("why") or "")[:200] or None,
-                     "quote": str(n.get("quote") or "")[:200] or None, "src": n.get("source") or n.get("url")})
+        news.append({"v": n.get("verdict"), "filed": str(n.get("filed") or "")[:10] or None, "why": whole(n.get("why"), 300),
+                     "quote": whole(n.get("quote"), 300), "src": n.get("source") or n.get("url")})
     if news:
         out["news"] = news[:4]
     tr = th.get("triage") or {}  # the quick check / first study (RESEARCH.md): what it found, in one plain sentence
     if tr.get("outcome") in ("story", "no_story"):
-        out["triage"] = {"o": tr["outcome"], "f": tr.get("fails_on"), "t": str(tr.get("story") or "")[:300] or None,
+        out["triage"] = {"o": tr["outcome"], "f": tr.get("fails_on"), "t": whole(tr.get("story"), 400),
                          "date": str(tr.get("date") or "")[:10] or None, "basis": tr.get("basis")}
     st = th.get("story") or {}
     if st.get("status"):
-        out["story"] = {"status": st["status"], "t": str(st.get("text") or "")[:160]}
+        out["story"] = {"status": st["status"], "t": whole(st.get("text"), 160) or ""}
     if th.get("scan") or th.get("scan_raw"):
         out["scan"] = True
     if au.get("verdict") == "pass" and (gaps := research_missing({**th, "scan_raw": th.get("scan") or th.get("scan_raw")})):

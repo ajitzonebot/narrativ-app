@@ -598,6 +598,29 @@ def valuation(Mx, btype, mkey, cur, hist, peer, lender):
 
 
 # ------------------------------------------------------------------ L4 Management evaluation
+MGMT_PASS = 45  # management score below this (out of 100, on the checks with data) removes the stock
+MGMT_SHORT = {"C1": "promoter holding", "C2": "ownership", "C3": "promoter buying", "C4": "promoter pledge", "C6": "promises kept",
+              "C7": "leadership", "C8": "capital allocation", "C9": "dividends"}
+
+
+def mgmt_removal(score: float, avail: float, items: list[dict], total: float = 100) -> str:
+    """Why a management score removed the stock, in plain words (feedback #356, KINGFA: "conviction 45/100 with 85%
+    coverage" read as a pass and used the word conviction, which the app keeps for the Buy proof score). The score has one
+    decimal when the whole number would read as the pass mark (44.7, not 45); the checks that failed outright are named
+    with their values, else the partly met ones that lost the most points."""
+    sc = f"{score:.1f}" if round(score) >= MGMT_PASS else f"{score:.0f}"
+    txt = f"scored {sc} of 100, below the {MGMT_PASS} needed"
+    if avail < total:  # total: the points that apply (no promoter group: 65)
+        txt += f" (on the {avail:.0f} of {total:.0f} points with data)"
+    lost = [i for i in items if i.get("pts") and i.get("m") is not None and i["pts"][0] < i["pts"][1] and i.get("v")]
+    named = [i for i in lost if i["m"] == 0] or sorted(lost, key=lambda i: i["pts"][0] - i["pts"][1])[:2]
+    if named:
+        parts = [f"{MGMT_SHORT.get(i['id'], i['n'].lower())} ({i['v']})" for i in named]
+        txt += "; failed on " if named[0]["m"] == 0 else "; lost points on "
+        txt += parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return txt
+
+
 def management(Mx, prom_hist, research, lender, ann=None, nse=None):
     items = []
     for id_, n in (("G1", "No SEBI/RBI/exchange order or penalty (24 months)"), ("G2", "No search, fraud or forensic audit (24 months)"),
@@ -740,8 +763,8 @@ def management(Mx, prom_hist, research, lender, ann=None, nse=None):
         tier, out, rm = 5, True, flag
     elif cov < 0.6 or score is None:
         tier, out, rm = 0, False, None
-    elif score < 45:
-        tier, out, rm = 4, True, f"conviction {score:.0f}/100 with {cov * 100:.0f}% coverage"
+    elif score < MGMT_PASS:
+        tier, out, rm = 4, True, mgmt_removal(score, avail, items, 100 - na_w)
     else:
         tier, out, rm = (1 if score >= 80 else 2 if score >= 65 else 3), False, None
     best, worst = _first(items, 2), _first(items, 0)
@@ -946,6 +969,12 @@ COMM_REGULAR_PTS = 5
 COMM_STOP_PTS, COMM_STOP_DOWN_PTS = 10, 15
 COMM_SRC = "NSE / BSE announcements (subject line)"
 COMM_INFO = "information only, not scored yet"
+
+
+# Why the price is down (owner, 30 Nov 2026; RULES.md, narrativ/pricebreak.py): Momentum item PB, information only. Added
+# after the level is built (tier, score, coverage, live count unchanged); m is None so no score, statement, standout, key
+# risk or gate reads it, and not_rated_reason does not count it as a data gap.
+INFO_IDS = ("PB",)
 
 
 def _comm_off(i) -> bool:
@@ -1394,7 +1423,7 @@ def not_rated_reason(L: dict, vd: str | None, th: dict | None, qpos: int | None 
         for k in grey:
             for i in L[k]["items"]:
                 note = str(i.get("note") or "")
-                if i["m"] is None and note != PENDING and "research" not in note and i["id"] not in COMM_IDS:
+                if i["m"] is None and note != PENDING and "research" not in note and i["id"] not in COMM_IDS + INFO_IDS:
                     f = FACT.get(i["id"], i["n"].lower())
                     if f not in gaps:
                         gaps.append(f)
@@ -1912,6 +1941,15 @@ def _canon(o):
     return o
 
 
+def _audited(th: dict, k: str):
+    """The audited field as hashed: a driver's `outcome` (graded after its due date, owner 30 Nov 2026) records what happened
+    later, not what was audited, so it is left out of the drivers only (other fields keep any `outcome` key they carry)."""
+    v = th.get(k)
+    if k == "drivers" and isinstance(v, list):
+        return [{a: b for a, b in d.items() if a != "outcome"} if isinstance(d, dict) else d for d in v]
+    return v
+
+
 def _hash(o, canon=True) -> str:
     import hashlib
     import json
@@ -1935,7 +1973,7 @@ def stamp_audits(raw: dict, stamps: dict, today, syms=None) -> dict[str, list[st
         if not isinstance(au, dict) or not au:
             stamps.pop(s, None)
             continue
-        aid, cur = _hash(au, canon=False), {k: _hash(th.get(k)) for k in AUDITED}
+        aid, cur = _hash(au, canon=False), {k: _hash(_audited(th, k)) for k in AUDITED}
         st = stamps.get(s)
         d = str(au.get("date") or "")[:10]
         if not st or st.get("audit") != aid:
@@ -1963,7 +2001,7 @@ def repair_stamps(stamps: dict, version_at) -> dict[str, str]:
         if not old:
             out[s] = "kept (no history)"
             continue
-        st["fields"] = {k: _hash(old.get(k)) for k in AUDITED}
+        st["fields"] = {k: _hash(_audited(old, k)) for k in AUDITED}
         st.pop("edited_after", None)
         st["repaired"] = True
         out[s] = "baseline from history"

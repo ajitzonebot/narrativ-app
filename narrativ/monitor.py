@@ -16,6 +16,10 @@ Three monitors, run daily on the ledger (narrativ/ledger.py) and the filed quart
              filing that names a capacity or event target's plant, site or product = "announced" (good); a red filing (default,
              fraud, downgrade, adverse inspection, auditor or top-management exit ...) is bad for the stock's open targets,
              linked to the one it names; a watch filing is a flag when the stock has a material target. Each filing once.
+  graded     (owner, 30 Nov 2026) a promise or driver target Narrativ.ai graded from the filings (promise `status`, driver
+             `outcome.status`: delivered / beat / partly / missed / delayed) is kept as `graded` and gets no "due passed" flag.
+             An item first seen with its event older than CONTEXT_DAYS (a promise-history read of past calls) dates its
+             signals by the event, so old news is neither recent for conviction nor a reason to queue a recheck.
 Only Narrativ.ai's verified targets (ledger src "narrativ") make signals. Stage 4: conviction v3 reads `context()` (size,
 credibility, the last CONTEXT_DAYS of signals) and run.py queues a recheck for a material target gone wrong; no rating or
 gate reads it. State in data/ledger_state.json (kept), signals in data/ledger_signals.json (last SIGNAL_DAYS).
@@ -157,6 +161,7 @@ def _status(v: float, lo: float, hi: float, tol: float, absolute: bool, k: int) 
     return "ahead" if v > up else "on track" if v >= down else "behind"
 
 
+GRADED = ("delivered", "beat", "partly", "missed", "delayed")  # graded by Narrativ.ai: a promise's status, a driver's outcome
 GOOD = {"ahead", "beat", "met", "raised", "announced", "order win", "met on orders"}
 BAD = {"behind", "missed", "lowered", "red filing"}
 ORDER_PCT = 10.0     # a single order of 10%+ of last year's revenue (as R4 T3)
@@ -256,10 +261,12 @@ def run(theses: dict, today: date, fins: dict | None = None, events: dict | None
     items = state.setdefault("items", {})
     sig, seen = [], set()
 
-    def signal(r, kind, status, detail):
+    def signal(r, kind, status, detail, when=None):
+        """`when`: the day the event happened, used only when it is older than CONTEXT_DAYS (see below); else today."""
         d = "good" if status in GOOD else "bad" if status in BAD else "neutral" if status == "on track" else "flag"
-        sig.append({"date": str(today), "sym": r["sym"], "item": r["id"], "kind": kind, "status": status, "dir": d,
-                    "material": r.get("material"), "measure": r.get("measure"), "text": r.get("text"), "detail": detail})
+        old = when is not None and when < today - timedelta(days=CONTEXT_DAYS)
+        sig.append({"date": str(when if old else today), "sym": r["sym"], "item": r["id"], "kind": kind, "status": status,
+                    "dir": d, "material": r.get("material"), "measure": r.get("measure"), "text": r.get("text"), "detail": detail})
 
     quarter = {s: (t or {}).get("quarter") for s, t in theses.items()}
     for r in rows:
@@ -270,23 +277,29 @@ def run(theses: dict, today: date, fins: dict | None = None, events: dict | None
         st.update({"sym": r["sym"], "text": r["text"], "measure": r.get("measure"), "period": r.get("period"), "due": r.get("due"),
                    "src": r.get("src"), "material": r.get("material"), "quarter": quarter.get(r["sym"]), "last_seen": str(today)})
         st.pop("gone_on", None)
+        if r.get("status") in GRADED:  # Narrativ.ai graded it from the filings (a promise's status, a driver's outcome)
+            st["graded"] = r["status"]
         if r.get("src") != "narrativ":
             continue
+        # an item first seen today that was said long ago (a promise-history read, owner 30 Nov 2026): its signals carry the
+        # date the event happened (said on, filed, due), so an old raise or miss neither counts as recent for conviction
+        # (CONTEXT_DAYS) nor queues a recheck; items already tracked keep today's date as before
         if new and r.get("change") in ("raised", "lowered"):
-            signal(r, "restatement", r["change"], {"prev": r.get("prev")})
+            signal(r, "restatement", r["change"], {"prev": r.get("prev")}, _d(r.get("made")) if new else None)
         pr = check_progress(r, bases.series(r["sym"]), today)
         if pr:
             old = (st.get("progress") or {}).get("status")
             st["progress"] = pr
             if pr["status"] != old and pr["status"] != "early" and not (old is None and pr["status"] == "on track"):
-                signal(r, "resolution" if pr["k"] == 4 else "progress", pr["status"], pr)
+                signal(r, "resolution" if pr["k"] == 4 else "progress", pr["status"], pr, _d(pr.get("filed")) if new else None)
             if pr["k"] == 4:
                 st["outcome"] = pr["status"]
-        elif r.get("ftype") != "financial" and r.get("due") and not st.get("outcome") and not st.get("due_flagged"):
+        elif r.get("ftype") != "financial" and r.get("due") and not st.get("outcome") and not st.get("due_flagged") \
+                and r.get("status") not in GRADED:
             dd = _d(r["due"])
             if dd and today > dd + timedelta(days=DUE_GRACE):
                 st["due_flagged"] = str(today)
-                signal(r, "due passed", "check", {"due": r["due"]})
+                signal(r, "due passed", "check", {"due": r["due"]}, dd + timedelta(days=DUE_GRACE) if new else None)
     # stage 3: filings and orders linked to targets
     seen_ev = set(state.get("seen_events") or [])
     by_sym: dict = {}
@@ -305,7 +318,9 @@ def run(theses: dict, today: date, fins: dict | None = None, events: dict | None
                      "text": "(the stock's open targets)"}
             elif stt in ("announced", "met on orders"):
                 items.setdefault(r["id"], {})["evidence"] = {"status": stt, **{k: det.get(k) for k in ("date", "url", "announced_cr")}}
-            signal(r, "order" if stt in ("order win", "met on orders") else "filing", stt, det)
+            # any filing older than CONTEXT_DAYS seen for the first time (a past promise moved the stock's first target back, or
+            # an event store backfill) carries its own date: an old filing is not news for conviction and queues no recheck
+            signal(r, "order" if stt in ("order win", "met on orders") else "filing", stt, det, _d(det.get("date")))
     state["seen_events"] = sorted(seen_ev)[-20000:]
     for iid, st in items.items():
         if iid in seen or st.get("gone_on"):

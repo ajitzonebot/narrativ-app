@@ -71,6 +71,7 @@ class DoneWordsTest {
         assertEquals("Recheck", doneGroup("news false alarm"))
         assertEquals("Pass", doneGroup("pass (scan)"))
         assertEquals("First studies", doneGroup("first study story"))
+        assertEquals("Promise history", doneGroup("promise_history 4 calls"))
     }
 
     /** Every result in the real file (docs/data/research_done.json, 7 days) reads in plain words: no codes, no "false alarm". */

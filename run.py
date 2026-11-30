@@ -14,6 +14,7 @@ from narrativ import nsedaily as NSED
 from narrativ import shp as SHP
 from narrativ import corpfil as CF
 from narrativ import health as H
+from narrativ import pricebreak as PBK
 from narrativ.util import iso_date, prune, write_if_changed
 
 OUT = Path("docs/data")
@@ -747,6 +748,53 @@ def main(limit: int | None) -> None:
 
     H.mark("forward ledger")
 
+    # ---------- Why the price is down (narrativ/pricebreak.py, RULES.md; owner, 30 Nov 2026) ----------
+    # information only: a Momentum item (PB) added after every score, tier and decision is set; nothing reads it
+    pbr: dict = {}
+    try:
+        pb_moves = PBK.Moves({s: px[s]["Close"] for s in syms if s in px}, ind_of, bench_close)
+        pb_acts = CF.splits()  # split / bonus ratios from the exchanges' corporate actions (the split repair's list)
+        pb_cand: dict = {}
+        for x in prices.LAST_SPLITS.get("candidates") or []:  # "SYM 2024-01-01 x2.0 (ex ...)": moves the split check left to verify
+            a_ = str(x).split()
+            if len(a_) >= 2:
+                pb_cand.setdefault(a_[0], set()).add(a_[1])
+        pb_deliv = nsed.get("deliv") or {}
+
+        def pb_ctx(s):
+            th = theses.get(s) or {}
+            st_ = bse_ann if s.endswith(".BO") else ann_st
+            fq_ = (fins.get(s) or {}).get("quarters") or {}
+            code = s[:-3] if s.endswith(".NS") else f"B:{str(s0i.loc[s, 'bse_code']).lstrip('0')}"
+            missed = [{"date": ((p.get("updates") or [{}])[-1].get("date")), "text": p.get("promise"),
+                       "url": ((p.get("updates") or [{}])[-1].get("source")) or p.get("source")}
+                      for p in th.get("promises") or [] if p.get("status") == "missed"]
+            return {"quarterly": mx[s].get("quarterly"), "pe_now": MX.val(mx[s], "pe"),
+                    "filed": {qe: min((str(b["filed"])[:10] for b in (x or {}).values() if isinstance(b, dict) and b.get("filed")), default=None)
+                              for qe, x in fq_.items()},
+                    "events": (mem.get(s) or {}).get("events") or ANN.recent_events(st_, s, limit=None),
+                    "events_all": ANN.recent_events(st_, s, limit=None, info=True),
+                    "false_alarms": {n.get("url") for n in th.get("news_reviews") or [] if n.get("verdict") == "false_alarm"},
+                    "downgrade": (rat.get(s) or {}).get("downgrade"), "promoter": prom_hist(s), "shp": (shp_st.get(s) or {}).get("q"),
+                    "pit": ((cf_st.get("pit") or {}).get(s) or {}).get("rows"), "pref": ((cf_st.get("pref") or {}).get("rows") or {}).get(s),
+                    "bulk": bulk.get(s), "missed": missed, "deliv": {d_: v_[code] for d_, v_ in pb_deliv.items() if code in v_}}
+        for s in syms:
+            if s not in px:
+                continue
+            try:
+                large = s.endswith(".NS") and ((nsed.get("idx") or {}).get(s[:-3]) or [None])[0] in ("Nifty 50", "Nifty 100")
+                pbr[s] = PBK.explain(px[s]["Close"], moves=pb_moves, sym=s, large=large, volume=px[s].get("Volume"),
+                                     ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s),
+                                     research=(theses.get(s) or {}).get("price_break"), today=today)
+                PBK.apply(ev[s]["L"], pbr[s])
+            except Exception as e:  # noqa: BLE001
+                print(f"[pricebreak] {s}: {type(e).__name__}: {e}")
+        pb_n = pd.Series([r["cls"].split(":")[0] for r in pbr.values() if r]).value_counts().to_dict() if any(pbr.values()) else {}
+        H.source("why the price is down", broken=sum(1 for r in pbr.values() if r), **{k.replace(" ", "_").replace(",", ""): int(v) for k, v in pb_n.items()})
+        print(f"[pricebreak] {pb_n}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[pricebreak] failed: {e}")
+
     # ---------- Claude queue (PLAN.md section 4) ----------
     queue, seen, spill = [], set(), []  # spill: items past the cap, kept for the live feed (backlog.json, narrativ/next.py)
 
@@ -823,7 +871,7 @@ def main(limit: int | None) -> None:
     def new_docs(s):
         return PK.new_documents((ex.get(s) or {}).get("filings"), (raw_theses.get(s) or theses.get(s) or {}).get("updated"))
     hold_buy = {s for s in syms if dec[s].get("d") in ("Strong Buy", "Buy", "Hold") or dec[s].get("candidate") in ("Strong Buy", "Buy")}
-    odp = OD.plan(raw_theses, mem, today, new_docs, hold_buy, config.OVERDUE_COOLDOWN_DAYS)
+    odp = OD.plan(raw_theses, mem, today, new_docs, hold_buy, config.OVERDUE_COOLDOWN_DAYS, verified=theses)
     od_syms = {s for s, _, _ in odp["overdue"]}
 
     def q_overdue(top):
@@ -945,6 +993,28 @@ def main(limit: int | None) -> None:
         u = iso_date(th.get("updated"))
         if u and (today - u).days > config.THESIS_STALE_DAYS and (s in od_syms or new_docs(s) or evs_any(s, th)):
             q(s, "thesis older than 90 days and something new is filed", "recheck", pos="stale")
+    # grading (owner, 30 Nov 2026: "on the promise tracking, can we also add them in queue"): drivers' forward targets past due
+    # and not graded, after every other group, no cap (narrativ/overdue.py plan "grade"; cooldown and new-document rules as overdue)
+    for s, items in odp["grade"]:
+        q(s, OD.grade_reason(items), "recheck", {"overdue": items[:8], "filings": new_docs(s)[:3]}, "grade")
+    grade_of = dict(odp["grade"])
+    for x in queue + spill:  # a stock queued in an earlier group carries its ungraded targets into the pack
+        if x["symbol"] in grade_of and "overdue" not in x:
+            x["overdue"] = grade_of[x["symbol"]][:8]
+    # unexplained price falls (narrativ/pricebreak.py; owner, 30 Nov 2026: no cap): good stocks first, then the rest, by priority;
+    # a stock already queued for something else carries the ask on its item instead
+    try:  # fail-soft: a price-break error must not stop the queue being written
+        for s, g in PBK.to_research(pbr, {s: ev[s]["L"] for s in pbr if s in ev}, {s: ev[s]["pr"] for s in pbr if s in ev}):
+            ask = PBK.reason(pbr[s], g)
+            cur = next((x for x in queue + spill if x["symbol"] == s), None)
+            if cur is not None:
+                cur["price_break"] = ask
+                continue
+            q(s, ask, "recheck" if s in raw_theses else "enrich",
+              {"price_break": pbr[s]["line"]} | ({} if s in raw_theses else {"first_study": True}),
+              "price_break" if g else "price_break_other")
+    except Exception as e:  # noqa: BLE001
+        print(f"[pricebreak] queue failed: {type(e).__name__}: {e}")
     gap_of = dict(odp["gaps"])
     for x in queue:  # every queued stock carries its scan gaps into the pack
         if x["symbol"] in gap_of and "scan_gaps" not in x:
@@ -962,6 +1032,23 @@ def main(limit: int | None) -> None:
                                             "Quick check); only if it passes, write the outlook scan and any dated driver",
          "why_pos": f"Never studied: {i + 1} of {len(first)} unread stories, served when the queue's top work is done"}
         for i, s in enumerate(first)]
+    # promise history (narrativ/promisehist.py; owner, 30 Nov 2026: "upto 2 - 3 years of calls would be good"): every researched
+    # stock whose past calls are not read back 3 years, after all other work, no cap; verified Buys, Buy candidates, readiness.
+    # Kept out of the packs (the item lists its past calls); written to backlog.json after the backlog
+    from narrativ import promisehist as PH
+    hist_items, in_q = [], seen | {x["symbol"] for x in backlog}
+    for s in sorted((s for s in raw_theses if s in dec and s not in in_q),
+                    key=lambda s: PH.order_key(dec[s].get("d"), dec[s].get("verified"), dec[s].get("candidate"), rank_of.get(s))):
+        try:
+            rows_ = CM.rows_for(s, cm_st, ann_st, bse_ann, today)[0]
+        except Exception:  # noqa: BLE001
+            rows_ = []
+        if (h := PH.item(s, (mem.get(s) or {}).get("name"), raw_theses.get(s), rows_, today)):
+            hist_items.append(h)
+    for i, h in enumerate(hist_items):
+        h["why_pos"] = (f"Promise history: {i + 1} of {len(hist_items)}, served after all other work (verified Buys first, then Buy "
+                        "candidates, then how ready it is to buy)")
+    print(f"[queue] grading {len(odp['grade'])} stocks, promise history {len(hist_items)} stocks")
     queued = {x["symbol"] for x in queue if x["task"] in ("scan", "triage", "enrich", "review_flag", "audit", "review")} | set(req_syms)
     qpos = {x["symbol"]: i + 1 for i, x in reversed(list(enumerate(queue)))}
     for s in syms:  # Not rated: name the gap (filed data, research not done yet, or researched without a driver)
@@ -1134,13 +1221,18 @@ def main(limit: int | None) -> None:
                                                           indent=1, ensure_ascii=False))
     except Exception as e:  # noqa: BLE001
         print(f"[falsealarms] failed: {e}")
-    (OUT / "backlog.json").write_text(json.dumps({"date": str(today), "items": backlog}, indent=1, ensure_ascii=False))
+    (OUT / "backlog.json").write_text(json.dumps({"date": str(today), "items": backlog + hist_items}, indent=1, ensure_ascii=False))
     try:  # the app's Research queue: what the live feed will serve (narrativ/next.py waiting_list; refreshed by requeue)
         from narrativ import next as NX
         (OUT / "feed.json").write_text(json.dumps(NX.waiting_list({"date": str(today), "items": queue}, theses, datetime.now(IST)),
                                                   indent=0, ensure_ascii=False))
     except Exception as e:  # noqa: BLE001
         print(f"[feed] failed: {e}")
+    try:  # the Worker's research queue watch reads docs/data/queue_status.json (narrativ/queuewatch.py; requeue refreshes it)
+        from narrativ import queuewatch as QW
+        QW.write(datetime.now(IST), {"date": str(today), "items": queue}, theses)
+    except Exception as e:  # noqa: BLE001
+        print(f"[queuewatch] failed: {e}")
     (OUT / "funnel.json").write_text(json.dumps({"date": str(today), "funnel": funnel,
         "removed_by": {FN.LEVEL_NAMES[FN.LEVELS[i]]: sum(1 for s in syms if ev[s]["out"] and ev[s]["out"][0] == i + 1) for i in range(7)},
         "industry": {k: v for k, v in istats.items() if v}}, separators=(",", ":"), ensure_ascii=False))

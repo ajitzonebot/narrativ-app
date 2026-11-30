@@ -109,7 +109,7 @@ private val DC_PLURAL = mapOf("Strong Buy" to "Strong Buys", "Buy" to "Buys", "H
 private val CALL_LABEL = mapOf("Verified Buys" to "Verified Buys", "All Buys" to "All Buys", "Pending Buys" to "Buys with research pending",
     "Holds" to "Holds", "Sells" to "Sells and Strong Sells", "Any" to "Any")
 private val MCAP_TEXT = mapOf("< 1k cr" to "under ₹1,000 cr", "1k–5k cr" to "₹1,000–5,000 cr", "5k–20k cr" to "₹5,000–20,000 cr", "> 20k cr" to "over ₹20,000 cr")
-/** Setup words as the stock rows and More filters say them (setupName): Breaking out, Dip in uptrend, Near entry, Wait. */
+/** Setup words as the stock rows and More filters say them (setupName): Breaking out, Dip in uptrend, Near entry, Wait for entry. */
 private val SETUP_TEXT = mapOf("Breakout" to "a breakout", "Pullback" to "a dip in an uptrend", "Base" to "a base near entry", "No setup" to "no setup yet")
 private val CROSS_TEXT = mapOf("Golden cross, last month" to "a golden cross in the last month", "Golden cross, last 3 months" to "a golden cross in the last 3 months",
     "50-day above 200-day" to "the 50-day average above the 200-day", "Death cross, last 3 months" to "a death cross in the last 3 months")

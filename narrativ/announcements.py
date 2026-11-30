@@ -284,8 +284,19 @@ def _hit(rows, key, since, extra=None):
             continue
         if extra and not extra(s):
             continue
-        out.append({"d": d, "t": (txt or cat)[:160], "u": url if str(url or "").startswith("http") else None})  # 5b56412333
+        out.append({"d": d, "t": (txt or cat)[:160], "x": txt or cat,  # x: the whole row (exit_role reads past 160 characters)
+                    "u": url if str(url or "").startswith("http") else None})  # 5b56412333
     return out
+
+
+def exit_role(t: str) -> str:
+    """The part of a filing row that names the CEO / MD / CFO exit. A form with several people ("Resignation of Chief
+    Technology Officer (...); Resignation of Chief Financial Officer (...)") showed only its first 90 characters, which
+    named the CTO and not the CFO the check had found (KINGFA, feedback #356). The whole row when no part matches."""
+    for part in re.split(r"; |\. Reason: ", t or ""):
+        if X["CFO"].search(part) or X["CEO"].search(part):
+            return part
+    return t or ""
 
 
 def checks(st: dict, sym: str, today: date, bse: dict | None = None) -> dict | None:
@@ -329,7 +340,7 @@ def checks(st: dict, sym: str, today: date, bse: dict | None = None) -> dict | N
     if len(ex) >= 2:
         res["C7"] = (1, f"{len(ex)} CEO/MD/CFO exits, latest {ex[0]['d']}", "filings found; subject line only", ex[0]["u"])
     elif ex:
-        res["C7"] = (1, f"1 CEO/MD/CFO exit, {ex[0]['d']}: {ex[0]['t'][:90]}", "filing found; subject line only", ex[0]["u"])
+        res["C7"] = (1, f"1 CEO/MD/CFO exit, {ex[0]['d']}: {exit_role(ex[0]['x'])[:90]}", "filing found; subject line only", ex[0]["u"])
     else:
         res["C7"] = (2, "no CEO/MD/CFO exit filed (24 months)", src, None)
     return res

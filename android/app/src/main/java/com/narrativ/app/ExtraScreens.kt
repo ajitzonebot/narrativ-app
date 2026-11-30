@@ -33,6 +33,7 @@ val QUEUE_TASKS = linkedMapOf(
     "enrich" to ("Find catalyst" to "Looks only for a dated reason the price could move (order, capacity, guidance)."),
     "review_flag" to ("Check a flag" to "Opens a filing that raised a warning and says whether it matters."),
     "recheck" to ("Recheck" to "New results since Narrativ.ai's notes: updates them."),
+    "promise_history" to ("Promise history" to "Reads past earnings calls: what management promised and whether it delivered."),
     "audit" to ("Audit" to "Re-checks a stock already rated Buy against its latest filing."),
     "triage" to ("Quick look" to "Decides whether a stock is worth a full read."),
     "scan" to ("First read" to "Narrativ.ai reads the latest filings for the first time."),

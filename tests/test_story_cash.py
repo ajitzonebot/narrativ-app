@@ -4,7 +4,14 @@ from narrativ.story import going
 
 def test_cash_conversion_added():
     g = going({"rev_yoy_pct": {"v": 19.8}, "pat_yoy_pct": {"v": 231}, "cfo_to_ebitda_pct": {"v": 61, "exact": 61.2, "in": {"years": 3}}})
-    assert g["text"].endswith("Most of the profit turns into cash: 61% cash conversion over 3 years (cash from operations ÷ operating profit).")
+    assert g["text"].endswith("Most of the profit turns into cash: 61% cash conversion over 3 years.")
+
+
+def test_cash_statement_has_no_formula():
+    """Feedback #355 (EPL): the story states the cash conversion without its formula."""
+    g = going({"pat_yoy_pct": {"v": 6}, "rev_yoy_pct": {"v": 30}, "cfo_to_ebitda_pct": {"v": 84, "exact": 84.2, "in": {"years": 3}}})
+    assert "÷" not in g["text"] and "cash from operations" not in g["text"]
+    assert "Profits are turning into cash: 84% cash conversion over 3 years." in g["text"]
 
 
 def test_no_cash_line_when_not_meaningful():

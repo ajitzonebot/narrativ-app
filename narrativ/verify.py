@@ -824,6 +824,71 @@ def verify_scan(sc: dict, other_quotes: str) -> tuple[dict, list]:
     return out, rej
 
 
+OUTCOMES = ("delivered", "beat", "partly", "missed", "delayed", "unverified")  # a graded driver target (RESEARCH.md Status rules)
+HISTORY_UPDATES = ("actual", "delayed")  # a past promise's updates: what happened, not a later restatement (a promise of its own)
+
+
+def _iso(x) -> date | None:
+    try:
+        return date.fromisoformat(str(x)[:10]) if x else None
+    except ValueError:
+        return None
+
+
+def outcome_check(oc) -> tuple[dict | None, str | None]:
+    """A driver's graded `outcome` (owner, 30 Nov 2026: past-due targets are graded like promises): `status` (OUTCOMES),
+    `date` (the filing that settles it), one-line `text`, and the verbatim `quote` + `source` from that filing. `unverified`
+    (nothing filed either way) needs only `date` and `text` saying what was read; a number in its text still needs a quote."""
+    if not isinstance(oc, dict) or oc.get("status") not in OUTCOMES:
+        return None, f"outcome status must be one of {', '.join(OUTCOMES)}"
+    if not _iso(oc.get("date")) or not str(oc.get("text") or "").strip():
+        return None, "outcome needs date (YYYY-MM-DD, the filing that settles it) and text"
+    if oc["status"] != "unverified" or oc.get("quote") or nums(oc.get("text", "")):
+        w = check(oc, ("text",))
+        if w:
+            return None, f"outcome: {w}"
+    return {k: oc.get(k) for k in ("status", "date", "text", "quote", "source") if oc.get(k)}, None
+
+
+def history_check(p: dict) -> str | None:
+    """A promise found by a promise-history read (`from_history: true`): said on a past call (`made_on`, not after today);
+    its status is an outcome or pending, never `raised`, and its updates record only what happened (`actual`, `delayed`):
+    a restatement in a later call is that call's own promise (the ledger links the two and reads raised / lowered), so an
+    old raise never counts as a new one (T8, guidance moves)."""
+    m = _iso(p.get("made_on"))
+    if not m or m > date.today():
+        return "from_history needs made_on (YYYY-MM-DD, the call it was said on, not after today)"
+    if p.get("status") == "raised":
+        return "a past promise is not 'raised': record the later call's figure as that call's own promise"
+    bad = sorted({str(u.get("type")) for u in p.get("updates") or [] if u.get("type") not in HISTORY_UPDATES})
+    if bad:
+        return f"a past promise's updates are {' / '.join(HISTORY_UPDATES)} only (got {', '.join(bad)}): a restatement is the later call's own promise"
+    return None
+
+
+def history_progress(ph, rej: list) -> dict | None:
+    """The stock's `promise_history` progress (narrativ/promisehist.py): every call read with its date and transcript url,
+    `done` (no older call exists) with a `note` saying what was checked. Calls without a date or url are dropped."""
+    if not isinstance(ph, dict):
+        rej.append({"id": "promise_history", "field": "promise_history", "reason": "must be an object"})
+        return None
+    calls = []
+    for c in ph.get("calls") or []:
+        if not isinstance(c, dict) or not _iso(c.get("date")) or not str(c.get("url") or "").startswith("http"):
+            rej.append({"id": "promise_history", "field": "calls", "reason": "each call needs date (YYYY-MM-DD) and url (the transcript)"})
+            continue
+        calls.append({k: c.get(k) for k in ("call", "date", "url", "promises") if c.get(k) is not None})
+    done = bool(ph.get("done"))
+    if done and not str(ph.get("note") or "").strip():
+        rej.append({"id": "promise_history", "field": "done", "reason": "done needs a note: what was checked (no older call)"})
+        done = False
+    out = {"calls": sorted(calls, key=lambda c: c["date"], reverse=True), "done": done}
+    out |= {k: ph.get(k) for k in ("note", "updated") if ph.get(k)}
+    if calls:
+        out["oldest"] = out["calls"][-1]["date"]
+    return out
+
+
 def verify_all(theses: dict) -> tuple[dict, dict]:
     """Returns (verified theses for the app, report)."""
     out, report = {}, {}
@@ -838,6 +903,9 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
             why = check(raw, ("promise",))
             if why:
                 rej.append({"id": raw.get("id"), "field": "promise", "reason": why})
+                continue
+            if raw.get("from_history") and (why := history_check(raw)):  # promise history (owner, 30 Nov 2026)
+                rej.append({"id": raw.get("id"), "field": "from_history", "reason": why})
                 continue
             all_quotes += " " + raw["quote"]
             p = raw  # the verified promise: due basis and checked target added below
@@ -900,6 +968,12 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
                 if basis is None:
                     rej.append({"id": "driver due", "field": it.get("text", "")[:60],
                                 "reason": f"due {it['due']} not stated in the quote -> not a dated trigger (R4)"})
+            if it.get("outcome") is not None:  # a past-due target graded (owner, 30 Nov 2026): a failing grade is dropped, the driver stays
+                oc, ow = outcome_check(it["outcome"])
+                if oc:
+                    d["outcome"] = oc
+                else:
+                    rej.append({"id": "driver outcome", "field": it.get("text", "")[:60], "reason": ow})
             drivers.append(d)
         v["drivers"] = drivers
         # red-flag reviews: Claude opened the flagged filing; verdict needs a verbatim quote from it
@@ -1101,6 +1175,17 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
             else:
                 v["triage"] = {k: tr.get(k) for k in ("date", "outcome", "type", "story", "fails_on", "basis", "note", "read", "quote", "source")
                                if tr.get(k)}
+        if th.get("promise_history") is not None:  # promise-history progress (narrativ/promisehist.py; owner, 30 Nov 2026)
+            ph = history_progress(th["promise_history"], rej)
+            if ph:
+                v["promise_history"] = ph
+        if th.get("price_break"):  # why the price is down (owner, 30 Nov 2026; RESEARCH.md "Why the price is down")
+            from .pricebreak import verify as pb_verify
+            pbv, w = pb_verify(th["price_break"], check)
+            if w:
+                rej.append({"id": "price_break", "field": "price_break", "reason": w})
+            else:
+                v["price_break"] = pbv
         v["sentiment_score"] = None  # not shown until a sourced news-sentiment method exists
         out[sym] = v
         report[sym] = {"rejected": rej, "promises_verified": len(promises)}

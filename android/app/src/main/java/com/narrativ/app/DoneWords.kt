@@ -86,6 +86,13 @@ fun triageResult(noStory: Boolean, failsOn: String?): String = when {
     else -> "no growth story found yet"
 }
 
+/** The heading of the quick check in a Completed row's box: "QUICK CHECK · 29 NOV" (feedback #354). */
+fun triageHead(tr: DoneTriage): String = "QUICK CHECK" + (tr.date?.takeIf { it.isNotBlank() }?.let { " · " + skDay(it).uppercase() } ?: "")
+
+/** What the quick check read, in words: "results+annual_report" -> "Read: results, annual report"; null when not recorded. */
+fun triageBasis(basis: String?): String? = basis?.split('+', ',')?.map { it.trim().replace('_', ' ') }?.filter { it.isNotEmpty() }
+    ?.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Read: ")
+
 private fun failsOnIn(low: String): String? = when {
     "priced" in low -> "priced"
     "capture" in low -> "capture"
@@ -189,6 +196,7 @@ fun doneGroup(r: String?): String {
         x.startsWith("full review") -> if ("fail" in x) "Fail" else if ("caution" in x) "Caution" else "Pass"
         x.startsWith("review_flag") || "flag" in x || Regex("[a-g]\\d").matches(w) -> "Flags checked"
         x.startsWith("first") || x.startsWith("story") || x.startsWith("no_story") || x.startsWith("triage") -> "First studies"
+        x.startsWith("promise_history") || x.startsWith("promise history") -> "Promise history"  // owner, 30 Nov 2026
         x.startsWith("enrich") || x.startsWith("fund_use") -> "Catalyst"
         x.startsWith("recheck") || x.startsWith("news") || x.startsWith("skipped") || "no change" in x -> "Recheck"
         else -> "Other"

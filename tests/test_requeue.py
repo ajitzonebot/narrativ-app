@@ -49,10 +49,13 @@ def test_every_item_says_why_it_sits_where_it_does(monkeypatch):
 
 
 def test_last_group_and_unknown_items():
-    items = [{"symbol": "S.NS", "task": "recheck", "pos": "stale"}, {"symbol": "X.NS", "task": "scan", "reason": "something else"}]
+    items = [{"symbol": "S.NS", "task": "recheck", "pos": "history"}, {"symbol": "X.NS", "task": "scan", "reason": "something else"},
+             {"symbol": "T.NS", "task": "recheck", "pos": "stale"}, {"symbol": "P.NS", "task": "recheck", "pos": "price_break_other"}]
     requeue.label_positions(items)
-    assert items[0]["why_pos"].endswith("Comes after other forward-driver hunts; last in the order.")
+    assert items[0]["why_pos"].endswith("Comes after other unexplained price falls; last in the order.")  # promise history (30 Nov 2026)
     assert "why_pos" not in items[1]
+    assert items[2]["why_pos"].endswith("Comes after other forward-driver hunts, before forward targets to grade.")
+    assert items[3]["why_pos"].endswith("Comes after unexplained price falls in good stocks, before promise history.")
 
 
 def test_dated_driver_searched_recently_is_not_requeued(monkeypatch):
@@ -62,3 +65,10 @@ def test_dated_driver_searched_recently_is_not_requeued(monkeypatch):
     th = {"A.NS": {"no_dated_driver": {"date": "2026-11-28", "read": ["https://x/y.pdf"]}}}
     requeue.resort(q, picks, th, [], today="2026-11-29")
     assert [x["symbol"] for x in q["items"]] == ["B.NS"]
+
+
+def test_price_break_group_from_reason():  # code review, 30 Nov 2026: a non-good stock's fall is not in the good-stock group
+    from narrativ import pricebreak as PBK
+    res = {"line": "Unexplained: down 20%.", "window": ["2026-07-10", "2026-11-30"]}
+    assert requeue.pos_group({"reason": PBK.reason(res, True)}) == "price_break"
+    assert requeue.pos_group({"reason": PBK.reason(res, False)}) == "price_break_other"

@@ -107,7 +107,7 @@ def prune_queue(done: dict, built_at: str | None, queue: dict) -> int:
                 continue
             word = r.split()[0].split("(")[0].split("+")[0].lower() if r else ""
             tasks = {"review", "review_flag", "audit"} if word in REVIEW_RESULTS else {"review_flag"} if word == "review_flag" \
-                else {word} if word in ("enrich", "recheck") else set()
+                else {word} if word in ("enrich", "recheck", "promise_history") else set()
             cleared.setdefault(s, set()).update(tasks)
     items = queue.get("items") or []
     keep = [x for x in items if x.get("task") not in cleared.get(x.get("symbol"), set())]

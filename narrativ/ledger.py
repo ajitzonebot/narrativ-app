@@ -15,6 +15,7 @@ Fields per item (`size_item`):
   trend_pct the company's own 3-year growth of that measure, as filed by the statement date
   material  1 / 0 by MATERIAL below; None when the size is unknown (`why` says what is missing)
   direction up / down / flat
+  status    a promise's status; a driver's graded `outcome.status` once Narrativ.ai graded it after its due date (30 Nov 2026)
 Lineage (`link`): the same financial target (stock, measure, period) restated later points to its earlier version
 (`prev`) and says how it changed (`change`: raised / lowered / reaffirmed); other targets are linked by
 conviction._same_target.
@@ -412,7 +413,7 @@ def rows_from_theses(theses: dict) -> list[dict]:
             if x.get("text"):
                 out.append({"id": item_id(s, "claude", [x["text"], x.get("due")]), "sym": s, "origin": "claude", "kind": x.get("kind"), "text": x["text"], "value": x.get("value"),
                             "unit": x.get("unit"), "due": x.get("due"), "made": x.get("date"), "verified": bool(x.get("due_verified")),
-                            "target": x.get("target")})
+                            "target": x.get("target"), "status": (x.get("outcome") or {}).get("status")})  # graded after its due
         for x in t.get("promises") or []:
             if x.get("promise"):
                 out.append({"id": item_id(s, "promise", [x.get("id") or x["promise"]]), "sym": s, "origin": "promise", "kind": x.get("kind"),

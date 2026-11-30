@@ -113,7 +113,7 @@ fun LevelTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, i: I
 
 /** The one line under the tier: always "X of N checks pass" first, the level's key figures in brackets. */
 private fun headLine(k: String, lv: Level, det: Detail, st: AppState, sym: String): String? {
-    val n = lv.items.size; val pass = lv.items.count { it.m == 2 }
+    val n = lv.items.count { it.id != "PB" }; val pass = lv.items.count { it.m == 2 }  // PB: why the price is down, information only
     fun lead(extra: List<String?>): String = "$pass of $n checks pass" +
         extra.filterNotNull().filter { it.isNotBlank() }.joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" } + "."
     return when (k) {
@@ -534,7 +534,14 @@ private fun MomentumBody(st: AppState, p: P?, det: Detail, lv: Level, chart: Cha
         if (e1.size >= 2) KeyCheck(lv.status("E1"), "Growth trend", "${skFx(e1[0], 1)}% vs ${skFx(e1[1], 1)}%", "revenue YoY, faster",
             says = "Revenue growth ${skFx(e1[0], 1)}% now, ${skFx(e1[1], 1)}% before") else null,
     )
-    KeyChecksCard(orGeneric(rows, lv), lv.items.size, onAll)
+    KeyChecksCard(orGeneric(rows, lv), lv.items.count { it.id != "PB" }, onAll)
+    // Why the price is down (owner, 30 Nov 2026; narrativ/pricebreak.py): one plain line, information only, not scored
+    lv.item("PB")?.v?.let { line ->
+        SectionCard("Why the price is down", "not scored") {
+            T(line, 13.sp, C.white, lineHeight = 18.sp)
+            lv.item("PB")?.note?.let { T(it, 11.sp, C.dim, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp)) }
+        }
+    }
     chart?.let { CrossCard(it, p?.let { pk -> st.picks?.date } ) }  // feedback #133: golden / death cross, shown not scored
     if (s.rsPct != null || s.stage != null) Card(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

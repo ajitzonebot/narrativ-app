@@ -1,15 +1,21 @@
 """Research-queue hygiene: what is overdue, what is missing, and whether a recheck has anything to check.
 
 Overdue (past its due date, not resolved): kill switches and must-go-right items of the deep scan, promises still
-pending / unverified, results checkpoints. These go first among the rechecks (a kill switch on a Buy or Hold above everything
+pending / unverified, drivers' forward targets with no graded `outcome` (owner, 30 Nov 2026: "on the promise tracking, can
+we also add them in queue"; read from the verified research, where the verifier also dates a driver from its quote),
+results checkpoints. These go first among the rechecks (a kill switch on a Buy or Hold above everything
 except reviews). Gaps: kill switches / must-go-right items with no quote or source, or no due date: an `enrich` task fills them.
 A recheck needs a reason to exist: a new document (narrativ.packs.new_documents) or an overdue item.
+Grading (`plan`'s "grade"): a stock whose only overdue items are forward targets is its own queue group, after the other
+groups (run.py, requeue.POS "grade"); a stock with other overdue items carries its targets in the same recheck.
 """
 from datetime import date
 
-KIND_RANK = {"kill_switch": 0, "must_go_right": 1, "promise": 2, "results": 3}
-KIND_NAME = {"kill_switch": "kill switch", "must_go_right": "must-go-right item", "promise": "promise", "results": "results checkpoint"}
+KIND_RANK = {"kill_switch": 0, "must_go_right": 1, "promise": 2, "target": 3, "results": 4}
+KIND_NAME = {"kill_switch": "kill switch", "must_go_right": "must-go-right item", "promise": "promise", "target": "forward target",
+             "results": "results checkpoint"}
 OPEN_STATES = ("open", "due", "expired")  # checkpoint states that mean "nobody has checked it yet"
+GRADED = ("delivered", "beat", "partly", "missed", "delayed")  # a driver's `outcome.status` that settles it (RESEARCH.md)
 
 
 def _days(due, today: date) -> int | None:
@@ -19,8 +25,11 @@ def _days(due, today: date) -> int | None:
         return None
 
 
-def past_due(th: dict | None, mem_rec: dict | None, today: date) -> list[dict]:
-    """Unresolved items whose due date has passed, hardest first (kill switch, must-go-right, promise, results checkpoint)."""
+def past_due(th: dict | None, mem_rec: dict | None, today: date, vth: dict | None = None, sym: str = "") -> list[dict]:
+    """Unresolved items whose due date has passed, hardest first (kill switch, must-go-right, promise, forward target, results
+    checkpoint). `vth`: the stock's verified research (docs/data/research.json): its drivers carry the due dates the verifier
+    read from the quotes; without it the drivers of `th` are read. A driver counts when its due is confirmed (`due_verified`,
+    or no verifier field on raw research) and its `outcome` is missing or `unverified`."""
     th = th or {}
     resolved = th.get("resolved") or {}
     cps = {c.get("id"): c for c in (mem_rec or {}).get("checkpoints") or []}
@@ -38,6 +47,12 @@ def past_due(th: dict | None, mem_rec: dict | None, today: date) -> list[dict]:
         late = _days(p.get("due"), today) if p.get("due") else None
         if late and late > 0 and p.get("status") in ("unverified", "pending") and f"promise-{p.get('id')}" not in resolved:
             out.append({"kind": "promise", "id": f"promise-{p.get('id')}", "what": p.get("promise", ""), "due": str(p["due"])[:10], "days_late": late})
+    for d in (vth if vth is not None else th).get("drivers") or []:
+        late = _days(d.get("due"), today) if d.get("due") and d.get("due_verified", True) else None
+        if late and late > 0 and d.get("text") and (d.get("outcome") or {}).get("status") not in GRADED:
+            from .ledger import item_id
+            out.append({"kind": "target", "id": f"target-{item_id(sym, 'claude', [d['text'], d.get('due')])}", "what": d["text"],
+                        "due": str(d["due"])[:10], "days_late": late})
     for c in (mem_rec or {}).get("checkpoints") or []:
         late = _days(c.get("due"), today) if c.get("due") else None
         if c.get("type") == "results" and c.get("status") in ("open", "due") and late and late > 0 and c.get("id") not in resolved:
@@ -70,6 +85,16 @@ def reason(items: list[dict]) -> str:
     return f"overdue: {parts} past due and not resolved (oldest {max(x['days_late'] for x in items)} days late): find the filed evidence and resolve each"
 
 
+def grade_reason(items: list[dict]) -> str:
+    """The grading group's reason (plain words, shown in the app): promises and forward targets past due and not graded."""
+    n = len(items)
+    kinds = [w for k, w in (("promise", "promise"), ("target", "forward target")) if any(x["kind"] == k for x in items)]
+    words = " or ".join(f"{w}s" if n > 1 else w for w in kinds)
+    return (f"grade: {n} {words} past due and not graded (oldest {max(x['days_late'] for x in items)} days late): find the filed "
+            "results or filing and grade each delivered / beat / partly / missed / delayed with the quote (unverified when "
+            "nothing is filed yet)")
+
+
 def gap_reason(gp: list[dict]) -> str:
     q = sum(1 for g in gp if "quote" in g["missing"] or "source" in g["missing"])
     d = sum(1 for g in gp if "due" in g["missing"])
@@ -77,22 +102,29 @@ def gap_reason(gp: list[dict]) -> str:
     return f"scan gaps: {' and '.join(bits)} among kill switches / must-go-right items: add the verbatim quote, its source link and the due date"
 
 
-def plan(raw_theses: dict, mem: dict, today: date, new_docs_of, hold_buy: set, cooldown_days: int) -> dict:
-    """-> {"overdue": [(sym, items, top)] in queue order, "gaps": [(sym, gaps)] in queue order}.
+def plan(raw_theses: dict, mem: dict, today: date, new_docs_of, hold_buy: set, cooldown_days: int,
+         verified: dict | None = None) -> dict:
+    """-> {"overdue": [(sym, items, top)] in queue order, "grade": [(sym, items)] (only forward targets overdue) in queue
+    order, "gaps": [(sym, gaps)] in queue order}. `verified`: the verified research (drivers' due dates and outcomes).
     `new_docs_of(sym)` -> the real documents filed since the thesis was last updated. An overdue stock researched within
     `cooldown_days` is skipped unless a new document arrived (the last run found nothing to resolve it with).
     Results checkpoints alone count only when the results document is out (a new document exists)."""
-    od, gp = [], []
+    od, gr, gp = [], [], []
     for s, th in raw_theses.items():
         u = (th or {}).get("updated")
         recent = bool(u) and (today - date.fromisoformat(str(u)[:10])).days < cooldown_days
         nd = new_docs_of(s)
-        items = [x for x in past_due(th, (mem or {}).get(s), today) if x["kind"] != "results" or nd]
+        vth = (verified or {}).get(s) if verified is not None else None
+        items = [x for x in past_due(th, (mem or {}).get(s), today, vth, s) if x["kind"] != "results" or nd]
         if items and (nd or not recent):
-            od.append((s, items, s in hold_buy and any(x["kind"] == "kill_switch" for x in items)))
+            if all(x["kind"] == "target" for x in items):
+                gr.append((s, items))
+            else:
+                od.append((s, items, s in hold_buy and any(x["kind"] == "kill_switch" for x in items)))
         g = gaps(th)
         if g and not recent:
             gp.append((s, g))
     od.sort(key=lambda r: (not r[2], sort_key(r[1])))
+    gr.sort(key=lambda r: sort_key(r[1]))
     gp.sort(key=lambda r: (-sum("quote" in g["missing"] for g in r[1]), -len(r[1])))
-    return {"overdue": od, "gaps": gp}
+    return {"overdue": od, "grade": gr, "gaps": gp}

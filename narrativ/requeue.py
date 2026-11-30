@@ -47,6 +47,15 @@ POS = {"requested": (0, "You asked for this review"),
        "flag": (17, "Red flag in a filing's subject line"),
        "no_driver": (18, "Forward-driver hunt: no forward driver yet"),
        "stale": (19, f"Research older than {config.THESIS_STALE_DAYS} days and something new is filed")}
+# promise tracking (owner, 30 Nov 2026: "on the promise tracking, can we also add them in queue"): grading past-due forward
+# targets after every other group; why the price is down (owner, 30 Nov 2026; narrativ/pricebreak.py): unexplained price falls
+# after it, no cap, good stocks first; promise history (narrativ/promisehist.py) only in backlog.json, after all other work
+POS_SLOTS += ["forward targets to grade", "unexplained price falls in good stocks", "other unexplained price falls",
+              "promise history"]
+POS |= {"grade": (20, "Forward targets past their due date and not graded"),
+        "price_break": (21, "The price is broken and our data shows no cause, in a good stock (Quality strong, Stability passed)"),
+        "price_break_other": (22, "The price is broken and our data shows no cause"),
+        "history": (23, "Promise history: past earnings calls not read back 3 years")}
 POS_RANKED = ("complete", "candidate", "trigger")  # ordered by readiness inside the group: say "N of M"
 POS_BY_PRIORITY = ("checkpoint", "near", "no_scan", "no_driver")  # ordered by priority, highest first
 _POS_PREFIX = (("rules say", None), ("overdue:", "overdue"), ("scores say buy but no dated trigger", "trigger"),
@@ -54,7 +63,9 @@ _POS_PREFIX = (("rules say", None), ("overdue:", "overdue"), ("scores say buy bu
                ("source link no longer opens", "dead_link"), ("checkpoint due", "checkpoint"), ("possible bad news", "watch"),
                ("new announcement", "news"), ("price shock", "shock"), ("one forward driver away", "near"),
                ("outlook scan missing", "no_scan"), ("scan gaps", "gaps"), ("subject-line red flag", "flag"),
-               ("no forward driver yet", "no_driver"), ("thesis older than", "stale"))
+               ("no forward driver yet", "no_driver"), ("thesis older than", "stale"), ("grade:", "grade"),
+               ("promise history:", "history"), ("price broken with no visible cause (a good stock", "price_break"),
+               ("price broken", "price_break_other"))
 
 
 def pos_group(it: dict) -> str | None:
@@ -90,7 +101,7 @@ def why_pos(it: dict, rank: int | None = None, n: int | None = None) -> str | No
         out.append(f"{rank} of {n} in this group, " + ("those with a dated statement already found in the filings first, then "
                                                        if g == "trigger" else "") + "by how ready it is to buy")
     od = [x.get("days_late") for x in it.get("overdue") or [] if isinstance(x, dict) and x.get("days_late")]
-    if g in ("overdue", "overdue_top") and od:
+    if g in ("overdue", "overdue_top", "grade") and od:
         out.append(f"Oldest item {max(od)} days late")
     if g in POS_BY_PRIORITY and isinstance(it.get("priority"), (int, float)):
         out.append(f"Priority {it['priority']:g}, highest first")
@@ -271,6 +282,12 @@ def main() -> dict:
         print(f"[requeue] feed list failed: {e}")
     if changed:
         qp.write_text(json.dumps(q, indent=1, ensure_ascii=False))
+    try:  # the Worker's research queue watch reads docs/data/queue_status.json (narrativ/queuewatch.py; owner, 30 Nov 2026)
+        from datetime import datetime, timedelta, timezone
+        from . import queuewatch as QW
+        changed = QW.write(datetime.now(timezone(timedelta(hours=5, minutes=30))), q, theses) or changed
+    except Exception as e:  # noqa: BLE001
+        print(f"[requeue] queue status failed: {e}")
     print(f"[requeue] {n} done item(s) dropped, {len(added)} added ({', '.join(added) or 'none'}), "
           f"top: {[x['symbol'] for x in q['items'][:5]]}")
     return {"changed": changed, "dropped": n, "added": added}

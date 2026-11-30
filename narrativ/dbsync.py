@@ -205,8 +205,16 @@ def upsert_changed(st: Store, man: Manifest, table: str, cols: list[str], rows: 
 FWD_NEW = (("ftype", "TEXT"), ("measure", "TEXT"), ("period", "TEXT"), ("amount", "REAL"), ("base", "REAL"), ("size_pct", "REAL"),
            ("trend_pct", "REAL"), ("material", "INTEGER"), ("size_why", "TEXT"), ("prev_id", "TEXT"), ("change", "TEXT"),
            # stage 2 (narrativ/monitor.py): progress at the last filing, its projection, and the outcome once the year is filed
-           ("progress", "TEXT"), ("projected", "REAL"), ("outcome", "TEXT"))
+           ("progress", "TEXT"), ("projected", "REAL"), ("outcome", "TEXT"),
+           # promise history (narrativ/promisehist.py, 30 Nov 2026): 1 = a promise read from a past call (`from_history`)
+           ("history", "INTEGER"))
 SNAP_NEW = (("decision", "TEXT"), ("candidate", "TEXT"), ("verified", "TEXT"), ("rk", "INTEGER"), ("mb", "INTEGER"), ("conviction", "TEXT"))
+
+
+def driver_status(x: dict) -> str:
+    """forward_item.status of a verified driver: its graded outcome once Narrativ.ai graded it after the due date (delivered /
+    beat / partly / missed / delayed / unverified; owner, 30 Nov 2026), else verified (due date confirmed from the quote) or open."""
+    return (x.get("outcome") or {}).get("status") or ("verified" if x.get("due_verified") else "open")
 
 
 def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dict, fins: dict, mem: dict, theses: dict,
@@ -552,22 +560,23 @@ def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dic
             rows from every document read (status unconfirmed). first_seen is kept from the first write."""
             rows, led = [], []
 
-            def add(sym, origin, key, kind, text, value, unit, due, direction, status, quote, url, doc_date, target=None):
+            def add(sym, origin, key, kind, text, value, unit, due, direction, status, quote, url, doc_date, target=None, hist=None):
                 i = isin.get(sym)
                 if i and text:
                     rid = digest([sym, origin.split(":")[0], key], 20)
                     rows.append([rid, i, kind, text, value if isinstance(value, (int, float)) else None,
                                  unit, due, direction, status, origin, quote, url, doc_date, d, d])
                     led.append({"id": rid, "sym": sym, "grp": "reader" if origin.startswith("reader") else "narrativ", "kind": kind,
-                                "text": text, "value": value, "unit": unit, "due": due, "made": doc_date, "target": target})
+                                "text": text, "value": value, "unit": unit, "due": due, "made": doc_date, "target": target, "hist": hist})
             for s, t in theses.items():
                 for x in t.get("drivers") or []:
                     add(s, "claude", [x.get("text"), x.get("due")], x.get("kind"), x.get("text"), x.get("value"), x.get("unit"), x.get("due"),
-                        x.get("direction"), "verified" if x.get("due_verified") else "open", x.get("quote"), x.get("source"), x.get("date"),
+                        x.get("direction"), driver_status(x), x.get("quote"), x.get("source"), x.get("date"),
                         x.get("target"))
                 for x in t.get("promises") or []:
                     add(s, "promise", [x.get("id") or x.get("promise")], x.get("kind"), x.get("promise"), None, None, x.get("due"), None,
-                        x.get("status") or "open", x.get("quote"), x.get("source"), x.get("made_on"), x.get("target"))
+                        x.get("status") or "open", x.get("quote"), x.get("source"), x.get("made_on"), x.get("target"),
+                        1 if x.get("from_history") else None)  # a past call's promise (promise history, 30 Nov 2026)
             rp = Path("data/reader/store.json")
             for url, e in (json.loads(rp.read_text()) if rp.exists() else {}).items():
                 r = next((e[m] for m in ("flash", "lite") if "rows" in (e.get(m) or {})), None)
@@ -602,7 +611,7 @@ def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dic
             for row, r in zip(rows, led):
                 pg = (mon.get(r["id"]) or {}).get("progress") or {} if r["grp"] == "narrativ" else {}
                 row.extend([*(r.get(k) for k in lf), pg.get("status"), pg.get("projected", pg.get("actual")),
-                            (mon.get(r["id"]) or {}).get("outcome") if r["grp"] == "narrativ" else None])
+                            (mon.get(r["id"]) or {}).get("outcome") if r["grp"] == "narrativ" else None, r.get("hist")])
             seen, uniq = set(), []
             for r in rows:
                 if r[0] not in seen:
@@ -668,8 +677,14 @@ def sync(today: date, s0i, btypes: dict, lender: dict, picks: list, details: dic
             from . import issuelog as IL
             return upsert_changed(st, man, "issue_log", IL.COLS, IL.d1_rows(), ["id"])[0]
 
+        def queue_status():  # narrativ/queuewatch.py: the research feed's waiting counts, one row per status write (small)
+            from . import queuewatch as QW
+            return upsert_changed(st, man, "queue_status", QW.D1_COLS, QW.d1_rows(), ["at"], keep=("by_group", "skipped"),
+                                  ignore=("by_group", "skipped"))[0]
+
         # daily essentials first (new events and filings included); the history backfills use what is left, each capped
         for name, fn in (("snapshot", snapshot), ("stock_detail", detail), ("market_day", market), ("research", research), ("issue_log", issue_log),
+                         ("queue_status", queue_status),
                          ("checkpoint", checkpoint), ("forward_item", forward), ("forward_signal", signals), ("narrativ_sheet", sheets), ("verdict_log", verdicts),
                          ("company", company), ("document", document), ("event", event), ("quarter", quarter),
                          ("industry_breadth", capped(breadth)), ("event_backfill", event_backfill)):

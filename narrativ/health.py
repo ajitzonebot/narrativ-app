@@ -60,6 +60,8 @@ def coverage(details: dict) -> list[dict]:
     for d in details.values():
         for lk, lv in (d.get("levels") or {}).items():
             for it in lv.get("items") or []:
+                if it.get("id") == "PB":  # why the price is down: information only, not a check (narrativ/pricebreak.py)
+                    continue
                 k = (lk, it["id"])
                 x = c.setdefault(k, {"level": lk, "id": it["id"], "name": it.get("n", ""), "data": 0, "no_data": 0, "pending": 0, "na": 0})
                 note = it.get("note")

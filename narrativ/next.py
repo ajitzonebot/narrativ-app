@@ -15,6 +15,8 @@ of a stock researched since, a stock any run took in the last config.CLAIM_MINUT
 run so two runs never conflict on a rebase; committed with the research), driver hunts whose pack found no readable call transcript or presentation,
 first studies whose pack found neither that nor a readable results filing or annual report (owner, 29 Nov 2026), and a Buy
 whose only gap is the dated driver while its no_dated_driver search holds (no new document since).
+Promise tracking (owner, 30 Nov 2026): past-due targets to grade are served with the rechecks, promise history after all
+other work; when nothing is claimable, `refill` builds both from the research so a run never runs dry.
 """
 import argparse
 import json
@@ -32,6 +34,11 @@ REVIEW_TASKS = ("review", "review_flag", "audit")
 HUNTS = ("near", "no_driver")  # forward-driver hunts: nothing to find without a readable call or presentation
 # serve order: the daily run's slots, except old-research rechecks and first studies come before the no-driver hunts
 SLOT = {**{g: float(v[0]) for g, v in POS.items()}, "stale": 17.6, "first_study": 17.8}
+# promise tracking (owner, 30 Nov 2026): grading past-due targets with the rechecks (after red flags), promise history after all
+SLOT |= {"grade": 17.55, "history": 23.0}
+# unexplained price falls (narrativ/pricebreak.py, owner 30 Nov 2026): after reviews, red flags, rechecks and old research,
+# before first studies and driver hunts; uncapped, so the feed always has one to serve
+SLOT |= {"price_break": 17.65, "price_break_other": 17.7}
 UNKNOWN_SLOT = 17.5
 STALE_DAYS = 4
 WAIT_CALL = "waiting for a readable call transcript or presentation"
@@ -53,6 +60,8 @@ FIRST_REASON = ("first study: never studied, passes every check: quick check fir
 def _group(it: dict, theses: dict | None = None) -> str | None:
     """The item's serve group. A driver hunt on a stock never studied is a first study (quick check first): the 28 Nov 2026
     uncapped build queued the never-studied stocks as 'no forward driver yet' hunts."""
+    if it.get("pos") in ("price_break", "price_break_other"):  # a never-studied stock's item is an enrich: still this group
+        return it["pos"]
     if it.get("pos") == "first_study" or (theses is not None and it.get("task") == "enrich" and it.get("symbol") not in theses):
         return "first_study"
     return pos_group(it)
@@ -127,6 +136,20 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     return [x[3] for x in out], skipped
 
 
+def refill(items: list, skipped: Counter, theses: dict, claims: dict, task: str, today: str, now: datetime,
+           blocked: set | None = None) -> tuple[list, Counter]:
+    """Never run dry (owner, 30 Nov 2026: "if nothing in the queue keep populating whetever can be researched"): when nothing
+    is claimable in queue.json and backlog.json (or the queue is older than STALE_DAYS), grading and promise-history items
+    built from the research itself (narrativ/promisehist.fallback), with the same skips (worked today, claimed, blocked)."""
+    if items:
+        return items, skipped
+    from .promisehist import fallback
+    fb = fallback(theses, _load(OUT / "research.json", {}), _load(OUT / "picks.json", {}), date.fromisoformat(today),
+                  config.OVERDUE_COOLDOWN_DAYS)
+    more, sk = ladder({"date": today, "items": fb}, {}, theses, claims, lambda s: None, task, today, now, blocked)
+    return more, skipped + sk
+
+
 def feed_order(items: list) -> list:
     """Items in the order the feed serves them (review tasks first, then the slots), so the daily run's time-capped document
     search (config.PACK_MINUTES) reaches the items the runs will take first."""
@@ -145,6 +168,7 @@ def waiting_list(queue: dict, theses: dict, now: datetime) -> dict:
     def pack_of(s):
         return _load(OUT / "packs" / f"{s}.json", None)
     items, skipped = ladder(queue, backlog, theses, {"items": {}}, pack_of, "review", str(now.date()), now, live(theses, now.date()))
+    items, skipped = refill(items, skipped, theses, {"items": {}}, "review", str(now.date()), now, live(theses, now.date()))
     return {"date": queue.get("date"), "waiting": len(items), "items": [as_served(x, theses) for x in items[:config.FEED_SHOW]],
             "skipped": dict(skipped),
             "source": "the live research feed (narrativ/next.py): today's queue less the work done, then the backlog"}
@@ -192,6 +216,7 @@ def main(argv=None) -> dict:
         return _load(OUT / "packs" / f"{s}.json", None)
     from .blocked import live
     items, skipped = ladder(queue, backlog, theses, claims, pack_of, a.task, today, now, live(theses, now.date()))
+    items, skipped = refill(items, skipped, theses, claims, a.task, today, now, live(theses, now.date()))
     first = [x for x in backlog.get("items") or [] if _group(x, theses) == "first_study"]
     stats = {"queue_date": queue.get("date"), "waiting": len(items), "skipped": dict(skipped),
              "first_studies_waiting": sum(1 for x in items if _group(x, theses) == "first_study"), "first_studies_listed": len(first)}
@@ -210,7 +235,10 @@ def main(argv=None) -> dict:
         f = run_file(a.task, a.run, now)
         CLAIMS.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(claim(_load(f, {}), it["symbol"], a.task, now), indent=1))
-        r = {**stats, "waiting": len(items) - 1, "item": as_served(it, theses), "pack": f"docs/data/packs/{it['symbol']}.json"}
+        pk = f"docs/data/packs/{it['symbol']}.json"
+        if it.get("task") == "promise_history":  # no pack: the item lists the past calls to read (`history_docs`)
+            pk = None
+        r = {**stats, "waiting": len(items) - 1, "item": as_served(it, theses), "pack": pk}
     print(json.dumps(r, ensure_ascii=False, default=str))
     return r
 

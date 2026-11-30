@@ -21,18 +21,42 @@
  *  GET  /quotes?s=A,B -> delayed quotes (Yahoo chart endpoint, unofficial), 60 s in isolate memory, max 40 symbols
  *                         (NSE unless the symbol carries .BO); one Yahoo call per symbol, inside the Free plan's 50 subrequests
  *  GET  /ticker        -> Home strip: Nifty 50, Sensex (Yahoo), Gift Nifty near-month future (NSE IX), gold 22K (Abharan)
- *  GET  /health        -> "ok" (the only route without the key)
- *  cron (wrangler.toml [triggers], one trigger every 10 minutes) -> the scheduler: each tick starts the jobs of SCHEDULE
- *                         due in that 10-minute slot in RUN_REPO (GitHub's own schedules often start hours late or not at
- *                         all; they stay in the workflows as a backup). A job already queued or running is not started
- *                         again. Once a day (WATCHDOG_AT) the watchdog opens a "watchdog" issue in REPO for any job that
- *                         has not run within its window or whose last run failed.
+ *  GET  /health        -> {ok, last_tick, age_min} from R2 watch/heartbeat.json (ok: the newest tick is at most
+ *                         HEALTH_MAX_MIN old); plain "ok" without the R2 binding. The only route without the key: it says
+ *                         nothing but the tick time.
+ *  cron (wrangler.toml [triggers], one trigger every 10 minutes). Each tick, in this order:
+ *   1. due jobs: starts the jobs of SCHEDULE due in that 10-minute slot in RUN_REPO (GitHub's own schedules often start hours
+ *      late or not at all; they stay in the workflows as a backup). A job already queued or running is not started again.
+ *   2. daily watchdog (WATCHDOG_AT, 09:00 IST): a "watchdog: <wf>" issue in REPO for any job that has not run within its
+ *      window or whose last run failed; closed once it has run again within its window.
+ *   3. missed jobs: a watched job (maxH) past its window is started again at once (watchDays respected; a third of the
+ *      watched jobs is read each tick, so each every 30 minutes) and gets the "watchdog: <wf>" issue when it is still overdue
+ *      MISSED_GRACE_H hours later.
+ *   4. research queue watch: reads docs/data/queue_status.json (narrativ/queuewatch.py) from R2 and applies `queueWatch`:
+ *      empty feed (republish.yml started again, at most every 2 hours; "queue empty"), a research slot with no run ("research
+ *      run missed: <task> <slot> IST"), a run idle while work waited ("research run idle with work waiting"), a status older
+ *      than 90 minutes ("queue status stale"). Label "attention", one open issue per title, closed when the condition clears.
+ *   5. reruns: failed and timed-out runs of the last 24 h in RUN_REPO (`rerunPlan`): the newest run of each workflow is
+ *      rerun (failed jobs only) while run_attempt <= 3; when attempt 4 fails, "needs attention: <wf>" (label "attention",
+ *      failed job names), closed once a later run succeeds. Startup failures cannot be rerun: a SCHEDULE job is started
+ *      again up to 3 times, anything else gets the issue. NO_RERUN workflows (app release, Worker deploy, data trim, model
+ *      trials) get the issue on the first failure.
+ *   Then R2 watch/state.json (the queue watch's memory) and watch/heartbeat.json ({at, dispatched, rerun, flagged, closed,
+ *   deferred, errors, calls}).
+ *  Budget per tick (Workers Free: 50 subrequests, 10 ms CPU): every GitHub and R2 call counts against TICK_BUDGET = 40, two of
+ *   them kept for the R2 writes; whatever does not fit waits for the next tick (heartbeat `deferred`). Worst case by the caps:
+ *   due jobs 2 x 4 (list + 3 dispatch tries), R2 4 (2 reads, 2 writes) + GitHub fallback 1, missed jobs 3 lists + 1 start
+ *   again x 3 + 1 issue list, attention issue list 1, republish start 4 (at most every 2 hours), failed-run lists 2 (3 once
+ *   an hour), workflow lists 6, reruns 3, job lists 2, issue writes 6 (16 at the watchdog tick, plus its 9 lists): about 45
+ *   (64 at 09:00 IST), so the budget, not the caps, is the limit there. A quiet tick uses about 10. Run lists are small for
+ *   the CPU limit (a run row is about 12 KB of JSON: RUNS_PER_PAGE = 4 a workflow, 10 / 5 / 5 failed runs).
  * Secrets (wrangler secret): GH_TOKEN (fine-grained narrativ-runner: Narrativ contents + issues, narrativ-app actions);
  *  APP_KEY (sent by the app in X-App-Key, compared in constant time). The key is the only gate on the private data behind
  *  /data, so it is a secret, not a var; a missing APP_KEY refuses every keyed route.
  * Vars: REPO (the private data repo), RUN_REPO (the public repo whose Actions run the jobs), DATA_REF (branch of the generated
  *  data when the manifest names none: "main" until the data branch is live).
- * Binding: DATA_R2 (R2 bucket narrativ-data: app/<path> copies of docs/, app/_manifest.json, ticker/gold22.json).
+ * Binding: DATA_R2 (R2 bucket narrativ-data: app/<path> copies of docs/, app/_manifest.json, ticker/gold22.json,
+ *  watch/heartbeat.json and watch/state.json; the tick writes 2 objects, about 9,000 Class A writes a month).
  * Abuse limits on POST /feedback and /scan (no KV / D1 binding exists, so nothing here is a hard guarantee):
  *  - body capped at MAX_BODY bytes, text fields truncated, non-string fields rejected;
  *  - per-IP daily cap (IP_DAILY_CAP) held in isolate memory: best-effort only, it resets when the isolate is evicted and is not
@@ -46,7 +70,8 @@ const JSON_HDR = { "content-type": "application/json; charset=utf-8" };
 // Scheduler (owner, 27 Nov 2026): the free plan allows 5 cron triggers per account, and GitHub's own schedules started the
 // 20:10 IST daily retry and the history backfill late or never (27 Nov 2026). One trigger every 10 minutes runs this table.
 // Times are UTC (IST - 5:30) in 10-minute slots; days are UTC weekdays (0 = Sunday). `every` / `offset` in minutes of the
-// UTC day. `maxH`: the watchdog flags the job when its newest run is older (checked on `watchDays`, default every day).
+// UTC day. `maxH`: the watchdog flags the job when its newest run is older (checked on `watchDays`, default every day);
+// every tick starts such a job again at once (missed jobs).
 const TICK_MIN = 10;
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const SCHEDULE = [
@@ -87,31 +112,134 @@ export function dueRuns(ms, schedule = SCHEDULE) {
   });
 }
 
-async function lastRuns(env, wf, n = 3) {
-  const r = await gh(env, `/actions/workflows/${wf}/runs?per_page=${n}`, { headers: { accept: "application/vnd.github+json" } },
-    env.RUN_REPO || env.REPO);
+// ---------------------------------------------------------------- the tick: budget, run lists, dispatch
+// Owner, 30 Nov 2026: "I dont want delayed jobs. I want every job to be monitored, if failing it should rerun atleast thrice
+// and even then failing then it needs attention. we would also need monitoring jobs like research queue jobs which keeps the
+// research up always." Every tick (header comment): due jobs, missed jobs, reruns, the research queue watch.
+//
+// Budget: the Workers Free plan allows 50 subrequests per invocation and 10 ms CPU. A tick counts every GitHub call and every
+// R2 call against TICK_BUDGET (R2 binding calls may have a limit of their own; counting them here is the safe side) and keeps
+// TICK_RESERVE for its two R2 writes at the end. Work that does not fit waits for the next tick. Caps inside the budget:
+// RERUNS_PER_TICK reruns, REDISPATCH_PER_TICK jobs started again, ISSUE_CALLS_PER_TICK issue writes (open 1, close 2),
+// LOOKUPS_PER_TICK workflow run lists for the rerun decision, JOB_LISTS_PER_TICK job lists. Lists stay small for the CPU limit:
+// a run row is about 12 KB of JSON, so run lists ask for RUNS_PER_PAGE rows (per workflow) or 10 / 5 / 5 (failed runs).
+const TICK_BUDGET = 40;
+const TICK_RESERVE = 2;
+const RUNS_PER_PAGE = 4;
+const RERUN_MAX = 3;               // a failed run with run_attempt <= 3 is rerun (3 reruns); attempt 4 is the last
+const FAILED_SINCE_H = 24;
+const RERUNS_PER_TICK = 3;
+const LOOKUPS_PER_TICK = 6;
+const REDISPATCH_PER_TICK = 1;
+const ISSUE_CALLS_PER_TICK = 6;
+const WATCHDOG_ISSUE_CALLS = 10;   // extra issue writes for the daily watchdog's tick
+const JOB_LISTS_PER_TICK = 2;
+const MISSED_GRACE_H = 2;          // a missed job still overdue this long after its window is flagged ("watchdog: <wf>")
+const MISSED_GROUPS = 3;           // the watched jobs are read in 3 groups, one a tick: each job every 30 minutes
+const ATTENTION = "needs attention: ";
+const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
+const DECISIVE = new Set(["success", ...FAILED]);  // cancelled / skipped / neutral runs say nothing about the job
+// Never rerun by the Worker: the first failure opens "needs attention: <wf>". Every other workflow is rerun: the scheduled
+// jobs are idempotent (each run rebuilds or re-checks from the repo as it is and commits only what changed), and so are the
+// checks people start by hand. Checked 30 Nov 2026:
+//  - android.yml: a run with "release" publishes an app release, and the owner approves every release.
+//  - worker.yml: deploys this Worker and rewrites its secrets from the private main as it is at rerun time, which may hold
+//    code nobody meant to deploy yet; a failed production deploy needs a person.
+//  - data-trim.yml: force-pushes the data branch the app reads (after writing a backup bundle); a run that failed part way
+//    needs a look before another force push.
+//  - lx-trial.yml, reader-test.yml: model trials started by hand that spend the free model quotas the daily reader shares;
+//    whoever started one reads its result.
+// Checked and rerun: cf-setup.yml (creates the D1 database and the R2 bucket only when missing), mirror.yml (copies the
+// public paths and commits only what changed: a rerun does what the next evening run does), android-test.yml (screenshots
+// replace the private ci-shots branch each run; nothing is published).
+const NO_RERUN = {
+  "android.yml": "it can publish an app release, and the owner approves every release",
+  "worker.yml": "it deploys the Worker from the private main as it is now; a failed deploy needs a person",
+  "data-trim.yml": "it force-pushes the data branch the app reads; a failed trim needs a look first",
+  "lx-trial.yml": "a model trial started by hand: a rerun spends free model quota the daily reader needs",
+  "reader-test.yml": "a model trial started by hand: a rerun spends free model quota the daily reader needs",
+};
+
+class BudgetSpent extends Error {
+  constructor() {
+    super("tick budget spent: the rest waits for the next tick");
+  }
+}
+
+/** One tick's counters: the subrequest budget, run lists read so far, jobs started, heartbeat counts. */
+function tick(ms) {
+  const hb = { at: new Date(ms).toISOString(), dispatched: 0, rerun: 0, flagged: 0, closed: 0, deferred: 0, errors: [] };
+  return {
+    used: 0, memo: new Map(), started: new Set(), hb, issueCalls: 0, issueCap: ISSUE_CALLS_PER_TICK, redispatched: 0, state: {},
+    left() { return TICK_BUDGET - TICK_RESERVE - this.used; },
+    err(e) {
+      if (e instanceof BudgetSpent) { hb.deferred++; return; }
+      const m = String((e && e.message) || e).slice(0, 200);
+      console.error(m);
+      if (hb.errors.length < 10) hb.errors.push(m);
+    },
+  };
+}
+
+// Count `n` subrequests, or throw BudgetSpent. `last`: the R2 writes at the end may use the reserve.
+function spend(T, n = 1, last = false) {
+  if ((last ? TICK_BUDGET - T.used : T.left()) < n) throw new BudgetSpent();
+  T.used += n;
+}
+
+function ghT(env, T, path, init, repo) {
+  spend(T);
+  return gh(env, path, init, repo);
+}
+
+const runRow = (x) => ({ id: x.id, workflow_id: x.workflow_id, path: x.path, name: x.name, status: x.status, conclusion: x.conclusion,
+  created_at: x.created_at, run_attempt: x.run_attempt, html_url: x.html_url });
+
+/** Workflow file name of a run row (".github/workflows/daily.yml" -> "daily.yml"). */
+export function wfOf(r) {
+  return String(r.path || r.name || "").split("@")[0].split("/").pop();
+}
+
+// The newest RUNS_PER_PAGE runs of one workflow (by file name, or by id for a workflow without a file), once per tick.
+async function runsOf(env, T, wf, id) {
+  if (T.memo.has(wf)) return T.memo.get(wf);
+  const r = await ghT(env, T, `/actions/workflows/${id || wf}/runs?per_page=${RUNS_PER_PAGE}&exclude_pull_requests=true`,
+    { headers: { accept: "application/vnd.github+json" } }, env.RUN_REPO || env.REPO);
   if (!r.ok) throw new Error(`runs of ${wf}: ${r.status}`);
-  return (await r.json()).workflow_runs || [];
+  const rows = ((await r.json()).workflow_runs || []).map(runRow);
+  T.memo.set(wf, rows);
+  return rows;
 }
 
 /** Start one workflow unless a run of it is already queued or running. Returns "started", "busy" or throws. */
-async function startJob(env, wf, inputs) {
+async function startJob(env, T, wf, inputs) {
+  if (T.started.has(wf)) return "busy";
   let runs = [];
-  try { runs = await lastRuns(env, wf); } catch (e) { console.error(String(e)); } // cannot tell: start anyway (concurrency groups queue it)
+  try { runs = await runsOf(env, T, wf); } catch (e) { // cannot tell: start anyway (concurrency groups queue it)
+    if (e instanceof BudgetSpent) throw e;
+    console.error(String(e));
+  }
   if (runs.some((x) => ACTIVE.has(x.status))) return "busy";
   let status = 0, detail = "";
-  for (let i = 1; i <= 3; i++) {  // 204 = started; retry transient failures (5xx, network)
+  for (let i = 1; i <= 3; i++) {  // 204 = started; retry transient failures (5xx, network) while the budget allows
+    if (i > 1 && T.left() < 1) break;
     try {
       // The runs live in the public repo (RUN_REPO); the data stays in REPO.
-      const r = await gh(env, `/actions/workflows/${wf}/dispatches`, {
+      const r = await ghT(env, T, `/actions/workflows/${wf}/dispatches`, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/vnd.github+json" },
         body: JSON.stringify(inputs ? { ref: "main", inputs } : { ref: "main" }),
       }, env.RUN_REPO || env.REPO);
       status = r.status;
-      if (status === 204) return "started";
+      if (status === 204) {
+        T.started.add(wf);
+        T.memo.delete(wf);
+        T.hb.dispatched++;
+        return "started";
+      }
       detail = (await r.text().catch(() => "")).slice(0, 200);
     } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
       status = 0;
       detail = String(e).slice(0, 200);
     }
@@ -121,6 +249,40 @@ async function startJob(env, wf, inputs) {
   throw new Error(`${wf} dispatch failed: ${status} ${detail}`);
 }
 
+async function listIssues(env, T, label) {
+  const r = await ghT(env, T, `/issues?labels=${label}&state=open&per_page=100`);
+  if (!r.ok) throw new Error(`open ${label} issues: ${r.status}`);
+  return (await r.json()).filter((x) => !x.pull_request).map((x) => ({ number: x.number, title: x.title }));
+}
+
+// Open one issue in REPO; false when this tick's issue writes are used up (it is opened on a later tick).
+async function openIssue(env, T, title, body, labels) {
+  if (T.issueCalls + 1 > T.issueCap) { T.hb.deferred++; return false; }
+  spend(T);
+  T.issueCalls++;
+  const r = await gh(env, "/issues", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/vnd.github+json" },
+    body: JSON.stringify({ title: title.slice(0, 120), body, labels }),
+  });
+  if (!r.ok) throw new Error(`open "${title}": ${r.status}`);
+  T.hb.flagged++;
+  return true;
+}
+
+async function closeIssue(env, T, number, comment) {
+  if (T.issueCalls + 2 > T.issueCap || T.left() < 2) { T.hb.deferred++; return false; }
+  T.issueCalls += 2;
+  await ghT(env, T, `/issues/${number}/comments`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ body: comment + SIG }) });
+  const r = await ghT(env, T, `/issues/${number}`, { method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ state: "closed", state_reason: "completed" }) });
+  if (!r.ok) throw new Error(`close #${number}: ${r.status}`);
+  T.hb.closed++;
+  return true;
+}
+
+// ---------------------------------------------------------------- daily watchdog (WATCHDOG_AT)
 /** Jobs that missed their window or whose newest finished run failed: [{wf, why}]. Pure: tested. */
 export function overdue(rowsByWf, nowMs, schedule = SCHEDULE) {
   const day = new Date(nowMs).getUTCDay(), out = [];
@@ -131,42 +293,398 @@ export function overdue(rowsByWf, nowMs, schedule = SCHEDULE) {
     const ageH = newest ? (nowMs - Date.parse(newest.created_at)) / 3600000 : Infinity;
     const done = runs.find((x) => x.status === "completed");
     if (ageH > j.maxH) out.push({ wf: j.wf, why: newest ? `no run for ${Math.floor(ageH)} hours (window ${j.maxH} h)` : "no run on record" });
-    else if (done && ["failure", "timed_out", "startup_failure"].includes(done.conclusion))
+    else if (done && FAILED.has(done.conclusion))
       out.push({ wf: j.wf, why: `last run ${done.conclusion} (${String(done.created_at).slice(0, 16).replace("T", " ")} UTC): ${done.html_url}` });
   }
   return out;
 }
 
-async function watchdog(env, nowMs) {
+async function watchdog(env, T, nowMs) {
   const rows = {};
   for (const j of SCHEDULE.filter((x) => x.maxH)) {
-    try { rows[j.wf] = await lastRuns(env, j.wf); } catch (e) { console.error(String(e)); }
+    try { rows[j.wf] = await runsOf(env, T, j.wf); } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      console.error(String(e));
+    }
   }
   const bad = overdue(rows, nowMs);
-  const r = await gh(env, "/issues?labels=watchdog&state=open&per_page=100");
-  const issues = r.ok ? await r.json() : [];
+  const issues = await listIssues(env, T, "watchdog");
   const open = new Set(issues.map((x) => x.title));
   const badTitles = new Set(bad.map((b) => `watchdog: ${b.wf}`));
   const day = new Date(nowMs).getUTCDay();  // a job not checked today (watchDays) keeps its issue open
   const checked = new Set(SCHEDULE.filter((j) => j.maxH && (!j.watchDays || j.watchDays.includes(day))).map((j) => j.wf));
   for (const x of issues) {  // the job ran again since: close its issue (owner, 28 Nov 2026)
     const wf = String(x.title || "").replace(/^watchdog: /, "");
-    if (!badTitles.has(x.title) && wf in rows && checked.has(wf)) {
-      await gh(env, `/issues/${x.number}/comments`, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body: `${wf} has run again within its window: closed by the Worker's watchdog.${SIG}` }) });
-      await gh(env, `/issues/${x.number}`, { method: "PATCH", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ state: "closed", state_reason: "completed" }) });
-    }
+    if (!badTitles.has(x.title) && wf in rows && checked.has(wf))
+      await closeIssue(env, T, x.number, `${wf} has run again within its window: closed by the Worker's watchdog.`);
   }
-  if (!bad.length) return 0;
   let n = 0;
   for (const b of bad) {
     const title = `watchdog: ${b.wf}`;
     if (open.has(title)) continue;  // one open issue per job; close it once the job runs again
-    await issue(env, title, `${b.why}\n\nOpened by the Worker's daily watchdog (worker/worker.js SCHEDULE).${SIG}`, ["watchdog"]);
-    n++;
+    if (await openIssue(env, T, title, `${b.why}\n\nOpened by the Worker's daily watchdog (worker/worker.js SCHEDULE).${SIG}`, ["watchdog"])) n++;
   }
   return n;
+}
+
+// ---------------------------------------------------------------- missed jobs (every tick)
+/** Watched jobs (maxH) past their window: [{wf, inputs, maxH, ageH, flag, why}]. Age counts from the newest run that ran
+ * (completed, not cancelled or skipped); a job with a run queued or running is on its way and not listed. `flag`: still
+ * overdue MISSED_GRACE_H hours after the window, although the Worker started it again. Pure: tested. */
+export function missed(rowsByWf, nowMs, schedule = SCHEDULE) {
+  const day = new Date(nowMs).getUTCDay(), out = [], seen = new Set();
+  for (const j of schedule) {
+    if (!j.maxH || seen.has(j.wf) || !(j.wf in rowsByWf)) continue;
+    seen.add(j.wf);
+    if (j.watchDays && !j.watchDays.includes(day)) continue;
+    const runs = rowsByWf[j.wf] || [];
+    if (runs.some((x) => ACTIVE.has(x.status))) continue;
+    const last = runs.find((x) => x.status === "completed" && !["cancelled", "skipped"].includes(x.conclusion));
+    const ageH = last ? (nowMs - Date.parse(last.created_at)) / 3600000 : Infinity;
+    if (ageH <= j.maxH) continue;
+    out.push({ wf: j.wf, inputs: j.inputs, maxH: j.maxH, ageH, flag: ageH > j.maxH + MISSED_GRACE_H,
+      why: last ? `no run for ${Math.floor(ageH)} hours (window ${j.maxH} h)` : "no run on record" });
+  }
+  return out;
+}
+
+async function missedTick(env, T, ms) {
+  const slot = Math.round(ms / (TICK_MIN * 60000));
+  const rows = {};
+  [...new Set(SCHEDULE.filter((j) => j.maxH).map((j) => j.wf))].forEach((wf, i) => {
+    if (!T.started.has(wf) && (i % MISSED_GROUPS === slot % MISSED_GROUPS || T.memo.has(wf))) rows[wf] = null;
+  });
+  for (const wf of Object.keys(rows)) {
+    try { rows[wf] = await runsOf(env, T, wf); } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      T.err(e);
+      delete rows[wf];
+    }
+  }
+  const late = missed(rows, ms);
+  for (const m of late) {
+    if (T.redispatched >= REDISPATCH_PER_TICK || T.left() < 2) break;
+    T.redispatched++;
+    try { console.log(`missed ${m.wf} (${m.why}): ${await startJob(env, T, m.wf, m.inputs)}`); } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      T.err(e);
+    }
+  }
+  const flags = late.filter((m) => m.flag);
+  if (!flags.length) return;
+  const open = new Set((await listIssues(env, T, "watchdog")).map((x) => x.title));
+  for (const m of flags) {
+    const title = `watchdog: ${m.wf}`;
+    if (open.has(title)) continue;
+    await openIssue(env, T, title, `${m.why}. The Worker starts a job again as soon as it is past its window (every 10 minutes); ` +
+      `${m.wf} is still overdue ${MISSED_GRACE_H} hours later.\n\nOpened by the Worker's watchdog (worker/worker.js, missed jobs). ` +
+      `The daily watchdog closes it once the job has run again within its window.${SIG}`, ["watchdog"]);
+  }
+}
+
+// ---------------------------------------------------------------- reruns (every tick)
+/** What to do about failed runs. `failedRows`: failed / timed out / startup-failed runs of the last FAILED_SINCE_H hours;
+ * `recentByWf`: the newest runs of each workflow read this tick (a workflow not read waits for the next tick); `open`: titles
+ * of the open "attention" issues. Only a workflow's newest decisive run counts: a newer success skips an older failure (and
+ * closes the workflow's attention issue), a newer failure takes the reruns, a run queued or running (a rerun under way) waits.
+ * Actions: {do: "rerun" | "dispatch" | "attention" | "close", wf, id, attempt, url, why}. Pure: tested. */
+export function rerunPlan(failedRows, recentByWf, open, nowMs, schedule = SCHEDULE) {
+  const since = nowMs - FAILED_SINCE_H * 3600000;
+  const sched = new Set(schedule.map((j) => j.wf));
+  const wfs = new Set(failedRows.filter((r) => Date.parse(r.created_at) >= since).map(wfOf));
+  for (const t of open) if (t.startsWith(ATTENTION)) wfs.add(t.slice(ATTENTION.length));
+  const out = [];
+  for (const wf of wfs) {
+    const rows = recentByWf[wf];
+    if (!rows) continue;
+    const title = ATTENTION + wf;
+    const dec = rows.filter((r) => ACTIVE.has(r.status) || (r.status === "completed" && DECISIVE.has(r.conclusion)));
+    const head = dec[0];
+    if (!head || ACTIVE.has(head.status)) continue;
+    if (head.conclusion === "success") {
+      if (open.has(title)) out.push({ do: "close", wf, title, url: head.html_url });
+      continue;
+    }
+    if (Date.parse(head.created_at) < since) continue;
+    const a = { wf, title, id: head.id, attempt: head.run_attempt || 1, url: head.html_url, conclusion: head.conclusion };
+    let why = null;
+    if (NO_RERUN[wf]) why = `not rerun automatically: ${NO_RERUN[wf]}`;
+    else if (head.conclusion === "startup_failure") {  // such a run cannot be rerun: start the job again instead
+      let k = 0;
+      while (k < dec.length && dec[k].conclusion === "startup_failure") k++;
+      if (sched.has(wf) && k <= RERUN_MAX) { out.push({ do: "dispatch", ...a, k }); continue; }
+      why = sched.has(wf) ? `failed to start ${k} times in a row (started again ${k - 1} times)`
+        : "failed to start; such a run cannot be rerun, and the job is not in the Worker's schedule";
+    } else if (a.attempt <= RERUN_MAX) { out.push({ do: "rerun", ...a }); continue; }
+    else why = `${head.conclusion} on attempt ${a.attempt} (${a.attempt - 1} reruns)`;
+    if (!open.has(title)) out.push({ do: "attention", ...a, why });
+  }
+  return out;
+}
+
+function attentionBody(a, jobs) {
+  return `${a.wf} failed and needs a person.\n\n- Run: ${a.url}\n- Result: ${a.conclusion}, attempt ${a.attempt}\n- Why it was not rerun: ${a.why}\n` +
+    (jobs && jobs.length ? `- Failed jobs: ${jobs.join(", ")}\n` : "") +
+    `\nThe Worker reruns a failed run up to ${RERUN_MAX} times (worker/worker.js, reruns; never ${Object.keys(NO_RERUN).join(", ")}). ` +
+    `This issue closes by itself once a later run of ${a.wf} succeeds.${SIG}`;
+}
+
+async function rerunTick(env, T, ms, att) {
+  const run = env.RUN_REPO || env.REPO, acc = { headers: { accept: "application/vnd.github+json" } };
+  const since = new Date(ms - FAILED_SINCE_H * 3600000).toISOString().slice(0, 19) + "Z";
+  // startup_failure is not a documented filter (an unknown one returns nothing): read hourly only; the watched jobs' own
+  // lists (missed jobs) show such runs too
+  const lists = [["failure", 10], ["timed_out", 5], ...(Math.round(ms / (TICK_MIN * 60000)) % 6 === 0 ? [["startup_failure", 5]] : [])];
+  const failed = [];
+  for (const [s, n] of lists) {
+    const r = await ghT(env, T, `/actions/runs?status=${s}&created=${encodeURIComponent(">=" + since)}&per_page=${n}&exclude_pull_requests=true`, acc, run);
+    if (!r.ok) throw new Error(`${s} runs: ${r.status}`);
+    failed.push(...((await r.json()).workflow_runs || []).map(runRow));
+  }
+  failed.sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at));
+  const open = att || new Map();
+  const ids = new Map(failed.map((r) => [wfOf(r), r.workflow_id]).reverse());
+  const wfs = [...new Set([...failed.map(wfOf), ...[...open.keys()].filter((t) => t.startsWith(ATTENTION)).map((t) => t.slice(ATTENTION.length))])];
+  const recent = {};
+  let reads = 0;
+  for (const wf of wfs) {
+    if (!T.memo.has(wf) && reads >= LOOKUPS_PER_TICK) continue;
+    if (!T.memo.has(wf)) reads++;
+    try { recent[wf] = await runsOf(env, T, wf, ids.get(wf)); } catch (e) {
+      if (e instanceof BudgetSpent) break;
+      T.err(e);
+    }
+  }
+  let reruns = 0, lists_ = 0;
+  for (const a of rerunPlan(failed, recent, new Set(open.keys()), ms)) {
+    try {
+      if (a.do === "rerun") {
+        if (reruns >= RERUNS_PER_TICK) { T.hb.deferred++; continue; }
+        reruns++;
+        const r = await ghT(env, T, `/actions/runs/${a.id}/rerun-failed-jobs`, { method: "POST", ...acc }, run);
+        if (r.status === 201) {
+          T.hb.rerun++;
+          console.log(`rerun ${a.wf} ${a.id} (attempt ${a.attempt} failed)`);
+          continue;
+        }
+        if (r.status >= 500) throw new Error(`rerun ${a.wf}: ${r.status}`);
+        a.why = `GitHub refused the rerun (${r.status}: ${(await r.text().catch(() => "")).slice(0, 120)})`;  // flag it below
+        if (open.has(a.title)) continue;
+      } else if (a.do === "dispatch") {
+        if (T.redispatched >= REDISPATCH_PER_TICK) { T.hb.deferred++; continue; }
+        T.redispatched++;
+        const j = SCHEDULE.find((x) => x.wf === a.wf && x.maxH) || SCHEDULE.find((x) => x.wf === a.wf);
+        console.log(`startup failure ${a.wf} ${a.id}: ${await startJob(env, T, a.wf, j && j.inputs)}`);
+        continue;
+      } else if (a.do === "close") {
+        await closeIssue(env, T, open.get(a.title), `${a.wf} succeeded again: ${a.url}. Closed by the Worker's rerun watch.`);
+        continue;
+      }
+      if (!att) continue;  // the open issues could not be read: no new issue this tick (it could be a duplicate)
+      let jobs = null;
+      if (lists_ < JOB_LISTS_PER_TICK && T.left() >= 2 && T.issueCalls < T.issueCap) {
+        lists_++;
+        const r = await ghT(env, T, `/actions/runs/${a.id}/jobs?filter=latest&per_page=30`, acc, run);
+        if (r.ok) jobs = ((await r.json()).jobs || []).filter((x) => FAILED.has(x.conclusion)).map((x) => x.name);
+      }
+      if (await openIssue(env, T, a.title, attentionBody(a, jobs), ["attention"])) open.set(a.title, 0);
+    } catch (e) {
+      if (e instanceof BudgetSpent) { T.err(e); break; }
+      T.err(e);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- research queue watch (every tick)
+// Reads docs/data/queue_status.json (narrativ/queuewatch.py, written every 30 to 60 minutes by narrativ/requeue.py and by the
+// daily run) from R2 (app/data/queue_status.json, uploaded after each push), from GitHub when R2 has no copy. The R2 manifest
+// and the freshness check of /data are skipped on purpose (the manifest is large to parse in a tick); a copy that R2 failed
+// to update shows as "queue status stale".
+// Research run slots (IST): tasks/README.md, the scheduled tasks' times.
+const RESEARCH_SLOTS = { review: ["04:05", "09:05", "14:05", "18:05", "23:05"], catalyst: ["07:05", "12:05", "16:05"] };
+const QUEUE_STATUS = "data/queue_status.json";
+const RUN_GRACE_MIN = 45;          // a slot passed by this long with no run seen: "research run missed"
+const RUN_EARLY_MIN = 30;          // a run started this long before its slot still counts for it
+const REQUEUE_EVERY_H = 2;         // an empty feed starts republish.yml (narrativ/requeue.py) at most this often
+const STATUS_STALE_MIN = 90;
+const IDLE_SAMPLE_MIN = 90;        // the waiting count read for an idle run is at most this much older than its start
+const Q_EMPTY = "queue empty", Q_STALE = "queue status stale", Q_IDLE = "research run idle with work waiting";
+const Q_MISSED = "research run missed: ";
+const IST_MS = 5.5 * 3600000;
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function fmtIST(ms) {
+  const d = new Date(ms + IST_MS);
+  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${hm(d.getUTCHours() * 60 + d.getUTCMinutes())} IST`;
+}
+
+/** The latest time at or before `ms` of a daily IST slot "HH:MM" (epoch ms). */
+export function lastSlot(slot, ms) {
+  const [h, m] = slot.split(":").map(Number);
+  const t = Math.floor((ms + IST_MS) / 864e5) * 864e5 + (h * 60 + m) * 60000 - IST_MS;
+  return t > ms ? t - 864e5 : t;
+}
+
+/** The research queue rules. `status`: queue_status.json (null: missing); `st`: the watch's saved state; `open`: titles of
+ * the open "attention" issues. Returns {dispatch (start republish.yml), open: [{title, body}], close: [{title, why}], state}.
+ *  (a) waiting 0 for both tasks: start republish.yml (it runs narrativ/requeue.py) at most every REQUEUE_EVERY_H hours;
+ *      "queue empty" when a status written after that start still says 0; closed when anything waits.
+ *  (b) a research slot passed by RUN_GRACE_MIN with no run of its task started since (run log or claims file, `starts`):
+ *      "research run missed: <task> <slot> IST", only once the status was written after the grace; closed when the task
+ *      has run since.
+ *  (c) the newest run of a task (last 24 h) stopped with "no work" while the status written before its start counted work
+ *      for that task: "research run idle with work waiting"; closed when no newest run is such a run.
+ *  (d) status older than STATUS_STALE_MIN or missing: "queue status stale"; closed when it is current. Not while `dailyBusy`
+ *      (a daily run is queued or running: publish runs skip meanwhile, and the daily run writes the status itself).
+ * Pure: tested. */
+export function queueWatch(status, nowMs, st = {}, open = new Set(), dailyBusy = false) {
+  const out = { dispatch: false, open: [], close: [], state: { ...st } };
+  const want = (title, body) => { if (!open.has(title)) out.open.push({ title, body }); };
+  const clear = (title, why) => { if (open.has(title)) out.close.push({ title, why }); };
+  const at = status ? Date.parse(status.at) : NaN;
+  const src = "docs/data/queue_status.json (narrativ/queuewatch.py, written by narrativ/requeue.py every 30 to 60 minutes and by the daily run)";
+  if (!status || !isFinite(at)) {
+    want(Q_STALE, `${src} is missing or unreadable, so the Worker cannot watch the research queue.`);
+    return out;
+  }
+  const ageMin = (nowMs - at) / 60000;
+  if (ageMin > STATUS_STALE_MIN) {
+    if (!dailyBusy) want(Q_STALE, `${src} was last written ${fmtIST(at)}, ${Math.round(ageMin)} minutes ago (limit ` +
+      `${STATUS_STALE_MIN}). Check the Publish research runs (republish.yml) and the R2 upload after its push.`);
+  } else clear(Q_STALE, `queue_status.json is current again (written ${fmtIST(at)}).`);
+
+  const w = status.waiting || {}, n = (t) => Number(w[t]) || 0;
+  if (n("review") === 0 && n("catalyst") === 0) {  // (a)
+    const q = st.requeue;
+    if (q && at > q.status_at) want(Q_EMPTY, `The research feed has nothing for the review or the catalyst runs (status of ` +
+      `${fmtIST(at)}), also after the Worker re-sorted the queue at ${fmtIST(q.at)} (republish.yml).\n\nSkipped: ` +
+      `${JSON.stringify(status.skipped || {})}\nQueue groups waiting: ${JSON.stringify(status.by_group || {})}`);
+    if (!q || nowMs - q.at >= REQUEUE_EVERY_H * 3600000) {
+      out.dispatch = true;
+      out.state.requeue = { at: nowMs, status_at: at };
+    }
+  } else {
+    clear(Q_EMPTY, `The research feed has work again: ${n("review")} item(s) for review runs, ${n("catalyst")} for catalyst runs.`);
+    delete out.state.requeue;
+  }
+
+  const lr = status.last_runs || {};
+  for (const [task, slots] of Object.entries(RESEARCH_SLOTS)) {  // (b)
+    const ts = [...(status.starts || {})[task] || [], (lr[task] || {}).start].map((x) => Date.parse(x)).filter(isFinite);
+    const newest = ts.length ? Math.max(...ts) : NaN;
+    for (const slot of slots) {
+      const title = `${Q_MISSED}${task} ${slot} IST`;
+      const occ = lastSlot(slot, nowMs - RUN_GRACE_MIN * 60000);
+      if (newest >= occ - RUN_EARLY_MIN * 60000) clear(title, `A ${task} run has started since (${fmtIST(newest)}).`);
+      else if (at >= occ + RUN_GRACE_MIN * 60000)
+        want(title, `No ${task} research run started for the ${fmtIST(occ)} slot: nothing in docs/data/research_runs.jsonl or ` +
+          `docs/data/claims/ by ${fmtIST(at)}. Newest ${task} run: ${isFinite(newest) ? fmtIST(newest) : "none in the last 36 hours"}.\n\n` +
+          `Check the scheduled task (tasks/README.md). This issue closes by itself once a ${task} run has started.`);
+    }
+  }
+
+  const idle = [];  // (c)
+  const hist = (status.history || []).map((h) => ({ ...h, t: Date.parse(h.at) })).filter((h) => isFinite(h.t)).sort((x, y) => x.t - y.t);
+  for (const task of Object.keys(RESEARCH_SLOTS)) {
+    const r = lr[task], s = r ? Date.parse(r.start) : NaN;
+    if (!isFinite(s) || nowMs - s > 24 * 3600000 || !/no work/i.test(r.stopped || "")) continue;
+    const h = hist.filter((x) => x.t <= s).pop();
+    if (h && s - h.t <= IDLE_SAMPLE_MIN * 60000 && Number(h[task]) > 0)
+      idle.push(`- ${task} run of ${fmtIST(s)} stopped "${r.stopped}" while the feed counted ${h[task]} item(s) for ${task} runs (status of ${fmtIST(h.t)})`);
+  }
+  if (idle.length) want(Q_IDLE, `${idle.join("\n")}\n\nThe live feed (narrativ/next.py) and the run disagree: check the run's ` +
+    `transcript and the feed's skip reasons. This issue closes by itself once the newest run of each task is not such a run.`);
+  else clear(Q_IDLE, "The newest research runs did not stop idle while work was waiting.");
+  return out;
+}
+
+async function readQueueStatus(env, T) {
+  if (env.DATA_R2) {
+    spend(T);
+    try {
+      const o = await env.DATA_R2.get(R2_PREFIX + QUEUE_STATUS);
+      if (o) return await o.json();
+    } catch (e) {
+      console.error(`r2 ${QUEUE_STATUS}: ${String(e).slice(0, 200)}`);
+    }
+  }
+  spend(T);
+  const e = await readData(env, QUEUE_STATUS, null, refFor(env, fresh, QUEUE_STATUS));
+  if (e.status === 404) return null;
+  if (e.status) throw new Error(`${QUEUE_STATUS}: github ${e.status}`);
+  return JSON.parse(new TextDecoder().decode(e.body));
+}
+
+async function queueTick(env, T, ms, att) {
+  const status = await readQueueStatus(env, T);
+  let busy = false;  // a stale status during a daily run is expected (republish skips meanwhile): one list call, only then
+  if (status && (ms - Date.parse(status.at)) / 60000 > STATUS_STALE_MIN) {
+    try { busy = (await runsOf(env, T, "daily.yml")).some((x) => ACTIVE.has(x.status)); } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      T.err(e);
+    }
+  }
+  const plan = queueWatch(status, ms, T.state.queue || {}, new Set(att ? att.keys() : []), busy);
+  if (plan.dispatch) {
+    try { console.log(`queue empty: republish.yml ${await startJob(env, T, "republish.yml")}`); } catch (e) {
+      T.err(e);
+      plan.state.requeue = (T.state.queue || {}).requeue;  // not started: try again next tick
+      if (!plan.state.requeue) delete plan.state.requeue;
+    }
+  }
+  T.state.queue = plan.state;
+  if (!att) return;
+  for (const o of plan.open) if (await openIssue(env, T, o.title, o.body + SIG, ["attention"])) att.set(o.title, 0);
+  for (const c of plan.close) await closeIssue(env, T, att.get(c.title), `${c.why} Closed by the Worker's queue watch.`);
+}
+
+// ---------------------------------------------------------------- tick state and heartbeat (R2)
+const HEARTBEAT = "watch/heartbeat.json";   // {at, dispatched, rerun, flagged, closed, deferred, errors, calls}: GET /health
+const WATCH_STATE = "watch/state.json";     // {queue: {requeue: {at, status_at}}}
+const HEALTH_MAX_MIN = 25;                  // /health says ok while the newest tick is at most this old
+
+async function r2Read(env, T, key) {
+  if (!env.DATA_R2) return null;
+  spend(T);
+  const o = await env.DATA_R2.get(key);
+  return o ? o.json() : null;
+}
+
+async function r2Write(env, T, key, obj) {
+  if (!env.DATA_R2) return;
+  spend(T, 1, true);
+  await env.DATA_R2.put(key, JSON.stringify(obj), { httpMetadata: { contentType: "application/json" } });
+}
+
+async function phase(T, fn) {
+  try { await fn(); } catch (e) { T.err(e); }
+}
+
+/** Everything after the due jobs: missed jobs, the open attention issues, the queue watch, reruns. Never throws. */
+async function watchTick(env, T, ms) {
+  await phase(T, async () => {  // a state that could not be read is not written back (it would reset the queue watch)
+    T.state = (await r2Read(env, T, WATCH_STATE)) || {};
+    T.stateRead = true;
+  });
+  await phase(T, () => missedTick(env, T, ms));
+  let att = null;
+  await phase(T, async () => { att = new Map((await listIssues(env, T, "attention")).map((x) => [x.title, x.number])); });
+  await phase(T, () => queueTick(env, T, ms, att));
+  await phase(T, () => rerunTick(env, T, ms, att));
+}
+
+async function health(env) {
+  if (!env.DATA_R2) return new Response("ok");
+  let h;
+  try {
+    const o = await env.DATA_R2.get(HEARTBEAT);
+    h = o ? await o.json() : null;
+  } catch {
+    return new Response("ok");
+  }
+  const t = h ? Date.parse(h.at) : NaN;
+  const age = isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
+  return new Response(JSON.stringify({ ok: age !== null && age <= HEALTH_MAX_MIN, last_tick: isFinite(t) ? h.at : null, age_min: age }),
+    { headers: { ...JSON_HDR, "cache-control": "no-store" } });
 }
 
 const MAX_BODY = 8 * 1024;
@@ -552,21 +1070,31 @@ async function recentScan(env, sym) {
 }
 
 export default {
-  async scheduled(event, env, ctx) {
-    // one trigger every 10 minutes (wrangler.toml): start the jobs due in this slot, and once a day run the watchdog
+  async scheduled(event, env) {
+    // one trigger every 10 minutes (wrangler.toml): start the jobs due in this slot, once a day the watchdog, then the watch
+    // (missed jobs, the research queue, reruns); every GitHub and R2 call counts against the tick's budget (see `tick`)
     const ms = event.scheduledTime || Date.now();
-    const due = dueRuns(ms);
+    const T = tick(ms);
     const failed = [];
-    for (const { wf, inputs } of due) {
+    for (const { wf, inputs } of dueRuns(ms)) {
       try {
-        console.log(`tick ${new Date(ms).toISOString()}: ${wf} ${await startJob(env, wf, inputs)}`);
+        console.log(`tick ${new Date(ms).toISOString()}: ${wf} ${await startJob(env, T, wf, inputs)}`);
       } catch (e) {
-        console.error(String(e));
+        T.err(e);
         failed.push(wf);
       }
     }
     if (dueJobs(ms, [{ wf: "watchdog", at: [WATCHDOG_AT] }]).length) {
-      try { console.log(`watchdog: ${await watchdog(env, ms)} issue(s) opened`); } catch (e) { console.error(`watchdog: ${e}`); }
+      T.issueCap += WATCHDOG_ISSUE_CALLS;
+      try { console.log(`watchdog: ${await watchdog(env, T, ms)} issue(s) opened`); } catch (e) { T.err(e); }
+    }
+    await watchTick(env, T, ms);
+    T.hb.calls = T.used + (env.DATA_R2 ? (T.stateRead ? 2 : 1) : 0);  // with the two writes below
+    try {
+      if (T.stateRead) await r2Write(env, T, WATCH_STATE, T.state);
+      await r2Write(env, T, HEARTBEAT, T.hb);
+    } catch (e) {
+      console.error(`heartbeat: ${String(e).slice(0, 200)}`);
     }
     // Throwing marks this invocation failed in the Cloudflare dashboard (Workers > narrativ > Observability / Cron Events);
     // GitHub's backup schedules still start the jobs later.
@@ -575,7 +1103,7 @@ export default {
 
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/health") return health(env);  // the only route without the key: nothing sensitive in it
     if (!env.APP_KEY || !sameKey(req.headers.get("x-app-key"), env.APP_KEY)) return bad(401, "app key");
 
     if (req.method === "GET" && url.pathname === "/feedback/stats") {

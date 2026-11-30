@@ -126,7 +126,9 @@ def going(m: dict, sym: str | None = None) -> dict | None:
         # feedback #155 (owner, 26 Nov 2026): say plainly whether profit turns into cash, with the cash conversion %
         lead = ("Profits are turning into cash" if cc >= 80 else "Most of the profit turns into cash" if cc >= 50 else
                 "Only part of the profit turns into cash" if cc >= 0 else "Profits are not turning into cash: operations used cash")
-        text += f" {lead}: {cc:.0f}% cash conversion" + (f" over {yrs} years" if yrs else "") + " (cash from operations ÷ operating profit)."
+        # feedback #355 (owner, 30 Nov 2026): the statement and the figure only, no formula in the text (the Quality tab and
+        # the ratio sheet carry the formula)
+        text += f" {lead}: {cc:.0f}% cash conversion" + (f" over {yrs} years" if yrs else "") + "."
     text = text.strip()
     cash = cash_position(sym, lender=m.get("kind") in ("bank", "nbfc", "insurance"))
     if cash:

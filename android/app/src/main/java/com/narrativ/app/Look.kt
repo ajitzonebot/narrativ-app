@@ -41,11 +41,13 @@ private fun priceNum(v: Double): String = fmt(v, if (v >= 100) 0 else 2)
 /** "vs Nifty" is always in points. */
 fun vsNifty(v: Double?): String = skSgn(v, 1, " pts")
 
-/** Setup name in lists and on the Plan card. */
+/** Setup name in lists and on the Plan card. The setup is about the price only, not the decision: "No setup" means the
+ *  price is not at a breakout, pullback or base level today (funnel.setup), so a Buy reads "Buy · Wait for entry", never
+ *  a bare "Wait" beside "Buy" (feedback #352, SYRMA). Home's setupWords says the same. */
 fun setupName(su: String?, trendBroken: Boolean = false): String = when (su) {
     "Breakout" -> "Breaking out"; "Pullback" -> "Dip in uptrend"; "Base" -> "Near entry"
     null, "" -> "No data"
-    else -> if (trendBroken) "Avoid · trend broken" else "Wait"
+    else -> if (trendBroken) "Avoid · trend broken" else "Wait for entry"
 }
 fun setupColor(su: String?, trendBroken: Boolean = false): Color = when {
     su in setOf("Breakout", "Pullback", "Base") -> TierC.lightGreen

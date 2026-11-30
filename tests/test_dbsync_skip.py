@@ -309,6 +309,30 @@ def test_forward_items_and_narrativ_sheets_reach_d1(cf, tmp_path):
     assert cf.inserts("forward_item") == [] and cf.inserts("narrativ_sheet") == []  # unchanged: nothing resent
 
 
+def test_promise_tracking_fields_reach_d1(cf):
+    """Owner, 30 Nov 2026 ("hope all these data gets stored in the DB"): a graded driver's outcome is its forward_item status,
+    a past call's promise is flagged history = 1, and the research row's thesis JSON holds the outcome, the past promise and
+    the promise_history progress."""
+    s0i, picks, details = universe()
+    oc = {"status": "missed", "date": "2026-08-05", "text": "Plant not started", "quote": "q2", "source": "u2"}
+    ph = {"calls": [{"date": "2024-05-20", "url": "https://x/t.pdf", "promises": 1}], "done": False, "oldest": "2024-05-20"}
+    th = {"S0.NS": {"updated": "x", "drivers": [{"kind": "capacity", "text": "Plant by July 2026", "due": "2026-07-31", "due_verified": True,
+                                                 "quote": "q", "source": "u", "outcome": oc}],
+                    "promises": [{"id": "p1", "promise": "FY25 revenue Rs 400 crore", "made_on": "2024-05-20", "due": "2025-05-30",
+                                  "status": "delivered", "from_history": True}],
+                    "promise_history": ph}}
+    run("2026-11-30", s0i, picks, details, theses=th)
+    fw = " ".join(cf.inserts("forward_item"))
+    assert cf.rows_sent("forward_item") == 2 and fw.split("VALUES")[0].rstrip().endswith("outcome, history)")
+    tuples = re.findall(r"\('[0-9a-f]{20}'.*?\)(?=,\('|\s*ON CONFLICT)", fw)
+    drv_row = next(t for t in tuples if "'claude'" in t)
+    prm_row = next(t for t in tuples if "'promise'" in t)
+    assert "'missed'" in drv_row and drv_row.endswith(",NULL)")  # status = the graded outcome; not a history item
+    assert "'delivered'" in prm_row and "'2024-05-20'" in prm_row and prm_row.endswith(",1)")  # history = 1
+    rs = " ".join(cf.inserts("research"))
+    assert "promise_history" in rs and "from_history" in rs and "https://x/t.pdf" in rs and '"missed"' in rs
+
+
 # ---------- snapshot: one row per stock per date, reruns skip unchanged rows ----------
 def test_snapshot_rerun_same_day_sends_only_changed_rows(cf):
     s0i, picks, details = universe()

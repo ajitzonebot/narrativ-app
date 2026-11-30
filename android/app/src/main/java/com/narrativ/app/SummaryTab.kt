@@ -261,6 +261,11 @@ internal fun boxDecision(p: P?, det: Detail?): Decision? =
 internal fun boxReasons(p: P?, det: Detail?, paper: Boolean): List<String> =
     p?.let { removalReason(it) }?.let { listOf(it) } ?: decisionReasons(p, det, paper)
 
+/** Whether the stock page shows the entry plan (buy zone, stop): not for a stock the rules removed (the box says "Not
+ *  rated", lists say Sell) nor for a Sell. KINGFA (feedback #356) was removed at Management yet showed "Buy from ₹5,660". */
+internal fun showsBuyPlan(p: P?, det: Detail?): Boolean =
+    p?.out == null && (det?.decision?.d ?: p?.dc) !in setOf("Sell", "Strong Sell")
+
 /** Tier words as the level tabs name them (a quality turnaround is "turnaround watch", P.levelTierName / LevelTab). */
 private fun tierWords(p: P?, det: Detail?): String? {
     val lv = det?.levels
@@ -282,7 +287,7 @@ fun SummaryTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, lo
         // then the dates to watch (#140: at the end); the rest below
         DecisionCard(st, sym, p, det) { sheet = "decision" }   // feedback #128 + 26 Nov: the Buy box first, tags and lead inside
         PriceCard(p, det, chart, chartLoaded)
-        det?.let { PaperPlan(it.setup, it.analyst, p?.p, it.exitHit) }
+        det?.takeIf { showsBuyPlan(p, it) }?.let { PaperPlan(it.setup, it.analyst, p?.p, it.exitHit) }
         p?.let { PaperChecks(st, it, openTab) }
         RotationCard(st, p, det)
         p?.let { PaperDates(it) }
@@ -297,7 +302,7 @@ fun SummaryTab(st: AppState, sym: String, p: P?, det: Detail?, chart: Chart?, lo
             repeat(2) { Card(Modifier.weight(1f), radius = S.tile) { Skel(70.dp, 11.dp); Spacer(Modifier.height(8.dp)); Skel(50.dp, 16.dp) } }
         }
     }
-    if (!Look.paper) det?.let { PlanCard(it.setup, it.analyst, it.exitHit) }  // Paper (#129): the plan line above is the plan
+    if (!Look.paper) det?.takeIf { showsBuyPlan(p, it) }?.let { PlanCard(it.setup, it.analyst, it.exitHit) }  // Paper (#129): the plan line above is the plan
     det?.let { KeyTiles(it, open) }
     if (!Look.paper) WatchCard(st, sym, p, det)  // Paper (#130): its dates are on the dates line
     Card(Modifier.fillMaxWidth(), pad = S.cardPad) {

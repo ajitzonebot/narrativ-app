@@ -1,11 +1,37 @@
 {
- "versionCode": 110,
- "versionName": "2.33.7",
- "date": "2026-11-29",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.7-b110/narrativ-v2.33.7-b110.apk",
+ "versionCode": 111,
+ "versionName": "2.33.8",
+ "date": "2026-11-30",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.8-b111/narrativ-v2.33.8-b111.apk",
  "sizeMb": 12.4,
- "sha256": "9046f7799e5041a364c813533e0dd903212e7dfd9e17af4a6aaa34d85a0b33d5",
+ "sha256": "08756bb86a3c9f233e2425e7cadd6d635c411009f92c0b219cff94e86b0fffca",
  "changelog": [
+  {
+   "version": "2.33.8",
+   "date": "2026-11-30",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Every screen keeps its place: open a stock and come back, and the list is where you left it, with the same filters, tab and scroll"
+    },
+    {
+     "type": "improved",
+     "text": "Stocks shows every stock in one list, removed ones last with a grey Not rated tag; counts match Search and the export"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: first studies say what they found in plain words, with the study's own one-line finding under each row"
+    },
+    {
+     "type": "improved",
+     "text": "Completed list in plain words; tap a row to see the warning filings that were read; First studies filter added"
+    },
+    {
+     "type": "fixed",
+     "text": "One news row per filing, never two filings merged because they share a reason"
+    }
+   ]
+  },
   {
    "version": "2.33.7",
    "date": "2026-11-29",
