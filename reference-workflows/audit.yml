@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 50   # the last data commit's time (R2 freshness check)
       - name: Data files from the data branch (stage 3+; does nothing before)

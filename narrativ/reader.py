@@ -63,8 +63,9 @@ LITE_MAX, FLASH_MAX = 450, 18  # requests a day, under the free 500 and 20 (room
 # Lanes (owner, 26 Nov 2026): each lane walks its models in order; when one model's free allowance for the day is used (or it
 # is refused twice), the lane moves to the next. Ids are matched against the key's model list (quota.resolve).
 LITE_LANE = [r"^gemini-3\.5-flash-lite", r"^gemini-3\.1-flash-lite", r"^gemini-2\.5-flash-lite"]
-FLASH_LANE = [r"hydrogen", r"^gemini-3\.8-flash(?!-lite)", r"^gemini-3\.6-flash(?!-lite)", r"^gemini-3-flash(?!-lite)",
-              r"^gemini-2\.5-flash(?!-lite)"]
+# gemini-2.5-flash left the flash lane on 30 Nov 2026 (TPRM.md watch list): Google shuts it down on 1 Dec 2026 and routes its
+# calls to gemini-3.5-flash-lite, so its rows would be a Flash-Lite read labelled flash
+FLASH_LANE = [r"hydrogen", r"^gemini-3\.8-flash(?!-lite)", r"^gemini-3\.6-flash(?!-lite)", r"^gemini-3-flash(?!-lite)"]
 CHECK_LANE = [r"^gemma-4-31b", r"^gemma-4-26b"]
 # Lane E, langextract on transcripts (narrativ/lxlane.py; settings of the trial of 29 Nov 2026, data/reader/lx_trial.md)
 LX_LANE = [r"^gemini-3\.5-flash-lite"]

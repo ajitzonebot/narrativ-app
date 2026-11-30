@@ -44,7 +44,7 @@ jobs:
           # No default key: a published fallback would let anyone call the API. Fail instead of deploying with it.
           [ -n "$KEY" ] || { echo "::error::NARRATIV_APP_KEY is not set"; ok=0; }
           [ "$ok" = 1 ]
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ajitzonebot/Narrativ
           token: ${{ secrets.NARRATIV_WORKER_TOKEN }}   # Contents read is enough to deploy

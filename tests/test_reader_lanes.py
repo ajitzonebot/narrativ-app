@@ -9,7 +9,7 @@ AVAIL = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lit
 
 def test_resolve_lanes():
     assert q.resolve(LITE_LANE, AVAIL) == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
-    assert q.resolve(FLASH_LANE, AVAIL) == ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
+    assert q.resolve(FLASH_LANE, AVAIL) == ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"]  # 2.5-flash left 30 Nov 2026 (shut down 1 Dec)
     assert q.resolve(CHECK_LANE, AVAIL) == ["gemma-4-31b-it", "gemma-4-26b-a4b-it"]
 
 

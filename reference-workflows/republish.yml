@@ -42,7 +42,7 @@ jobs:
         run: |
           n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=in_progress --jq .total_count 2>/dev/null || echo 0)
           if [ "${n:-0}" != "0" ]; then echo "busy=true" >> $GITHUB_OUTPUT; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.d.outputs.busy != 'true'
         with:
           repository: ajitzonebot/Narrativ

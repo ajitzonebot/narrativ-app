@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix: { i: [0, 1, 2, 3, 4] }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Data files from the data branch (stage 3+; does nothing before)
         env:
           GIT_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Data files from the data branch (stage 3+; does nothing before)
         env:
           GIT_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

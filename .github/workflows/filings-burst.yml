@@ -29,7 +29,7 @@ jobs:
           echo "Step failed. The full log is saved in the private repo (logs/)."
           exit 1
           EOF
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ajitzonebot/Narrativ
           token: ${{ secrets.NARRATIV_RW_TOKEN }}
@@ -101,7 +101,7 @@ jobs:
           echo "Step failed. The full log is saved in the private repo (logs/)."
           exit 1
           EOF
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: ajitzonebot/Narrativ
           token: ${{ secrets.NARRATIV_RW_TOKEN }}
