@@ -1,11 +1,11 @@
 name: Free reader test
 
-# Gemini (free tier) reads the documents Claude cited for its full reviews; compares the reader's items with Claude's.
+# Gemini (free tier) or an OpenRouter free model ("openrouter/<id>:free", narrativ/openrouter.py) reads the documents Claude cited for its full reviews; compares the reader's items with Claude's.
 # Results: data/reader_test/<model>.json and .summary.json (committed). Resumes where it stopped (daily limits).
 on:
   workflow_dispatch:
     inputs:
-      model: { description: "Model name, e.g. gemini-3.5-flash-lite or gemini-3.8-flash", default: "gemini-3.5-flash-lite" }
+      model: { description: "Model name, e.g. gemini-3.5-flash-lite, or openrouter/<id>:free (OpenRouter free: 50 a day)", default: "gemini-3.5-flash-lite" }
       limit: { description: "Max documents this run (flash 20/day, flash-lite 500/day; langextract ~8 requests a document)", default: "60" }
       engine: { description: "reader (our single call) or langextract (trial)", default: "reader" }
 
@@ -42,12 +42,13 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ENGINE: ${{ inputs.engine }}
           MODEL: ${{ inputs.model }}
           LIMIT: ${{ inputs.limit }}
         run: |
           case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a number"; exit 1 ;; esac
-          case "$MODEL" in *[!a-zA-Z0-9._-]*) echo "bad model name"; exit 1 ;; esac
+          case "$MODEL" in *[!a-zA-Z0-9._:/-]*|*..*) echo "bad model name"; exit 1 ;; esac
           if [ "$ENGINE" = "langextract" ]; then
             pip install "langextract>=1.0"
             python -m narrativ.lxtrial "$LIMIT"

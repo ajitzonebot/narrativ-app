@@ -30,6 +30,8 @@ Lanes (owner, 26 Nov 2026; narrativ/quota.py guards the free allowance per model
           calls. Its rows pass the reader's checks (verbatim quote, value and unit in the quote, due date stated in the quote)
           and a boilerplate filter, are stored apart (store `lx`) and tagged source "langextract"; forward.json, the packs and
           the database add those that are not the same statement as a reader row (lx_extra), after the reader's rows.
+OpenRouter (owner, 30 Nov 2026; narrativ/openrouter.py): free models named "openrouter/<id>:free" can be tested with --test
+against Claude's items (key OPENROUTER_API_KEY); they are not a daily lane until a test shows which model reads well.
 Key: GEMINI_API_KEY (GitHub secret). Free-tier limits (owner's project, 19 Nov 2026): gemini-3.8-flash 5/min, 20/day;
 gemini-3.5-flash-lite 15/min, 500/day; 250K tokens a minute each; daily limits reset at midnight Pacific (~13:30 IST).
 """
@@ -46,7 +48,7 @@ from pathlib import Path
 
 import requests
 
-from narrativ import packs
+from narrativ import openrouter, packs
 from narrativ.quota import USAGE, Quota, reader_cap, resolve, tokens
 from narrativ.verify import nums, quoted_in
 
@@ -178,16 +180,29 @@ def matches(claude: dict, row: dict) -> bool:
 
 
 def test(model: str, limit: int) -> None:
-    key = os.environ["GEMINI_API_KEY"]
-    have = models(key)
-    print(f"[reader] models with generateContent: {', '.join(m for m in have if 'gemini' in m)}")
-    if model not in have:
-        print(f"[reader] {model} not available to this key")
-        sys.exit(1)
-    pace = PACE["flash-lite" if "lite" in model else "flash"]
+    ctx = None
+    if openrouter.is_or(model):  # an OpenRouter free model (narrativ/openrouter.py)
+        key = openrouter.key() or ""
+        if not key:
+            print("[reader] no OPENROUTER_API_KEY")
+            sys.exit(1)
+        have_or = {m["id"]: m for m in openrouter.free_models(key)}
+        if model.removeprefix(openrouter.PREFIX) not in have_or:
+            print(f"[reader] {model} is not a free OpenRouter model; free: {', '.join(have_or)}")
+            sys.exit(1)
+        ctx = have_or[model.removeprefix(openrouter.PREFIX)].get("context")
+        pace = openrouter.PACE
+    else:
+        key = os.environ["GEMINI_API_KEY"]
+        have = models(key)
+        print(f"[reader] models with generateContent: {', '.join(m for m in have if 'gemini' in m)}")
+        if model not in have:
+            print(f"[reader] {model} not available to this key")
+            sys.exit(1)
+        pace = PACE["flash-lite" if "lite" in model else "flash"]
     th = json.loads(Path("docs/data/theses.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
-    out_f = OUT / f"{model}.json"
+    out_f = OUT / f"{fname(model)}.json"
     done = json.loads(out_f.read_text()) if out_f.exists() else {}
     # readiness order (picks.json "rk"): the stocks closest to a Buy are tested first
     rk = {r["s"]: r.get("rk") or 10 ** 9 for r in json.loads(Path("docs/data/picks.json").read_text()).get("picks") or []}
@@ -212,9 +227,18 @@ def test(model: str, limit: int) -> None:
         if not text or len(text.strip()) < 500:
             done[s] = {"url": url, "skip": "no text layer"}
             continue
+        if openrouter.is_or(model):
+            left = openrouter.free_left(key)
+            if left is not None and left <= openrouter.RESERVE:
+                print(f"[reader] OpenRouter free calls for today used ({left} left); stopping")
+                break
         t0 = time.time()
-        rows, meta = read(key, model, text)
+        rows, meta = (openrouter.read(key, model, PROMPT, text[:MAX_DOC_CHARS], SCHEMA, ctx) if openrouter.is_or(model)
+                      else read(key, model, text))
         n_req += 1
+        if meta.get("refused"):
+            print(f"[reader] {s}: refused twice (HTTP 429); stopping")
+            break
         if meta.get("error"):  # not stored, so a later run retries this stock
             print(f"[reader] {s}: error {meta['error']} after {round(time.time() - t0)}s")
             time.sleep(pace)
@@ -235,6 +259,11 @@ def test(model: str, limit: int) -> None:
     summary(model, done)
 
 
+def fname(model: str) -> str:
+    """A model id as a file name ("openrouter/deepseek/x:free" -> "openrouter__deepseek__x-free")."""
+    return model.replace("/", "__").replace(":", "-")
+
+
 def summary(model: str, done: dict) -> dict:
     run = {s: d for s, d in done.items() if "rows" in d}
     rows = [r for d in run.values() for r in d["rows"]]
@@ -246,7 +275,7 @@ def summary(model: str, done: dict) -> dict:
          "claude_items": len(cl), "claude_found_pct": round(100 * sum(c["found"] for c in cl) / len(cl)) if cl else None,
          "extra_verified_rows": extra, "avg_secs": round(sum(d["secs"] for d in run.values()) / len(run), 1) if run else None}
     print("[reader] summary " + json.dumps(s))
-    (OUT / f"{model}.summary.json").write_text(json.dumps(s, indent=1))
+    (OUT / f"{fname(model)}.summary.json").write_text(json.dumps(s, indent=1))
     return s
 
 
@@ -752,4 +781,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "--save":  # after a crash: save whatever the run wrote to data/reader/store.json
         sys.exit(0 if save(json.loads(STORE.read_text()) if STORE.exists() else {}) else 1)
     elif sys.argv[1] == "--models":
-        print("\n".join(models(os.environ["GEMINI_API_KEY"])))
+        if sys.argv[2:3] == ["openrouter"]:
+            print("\n".join(f"{openrouter.PREFIX}{m['id']}  context {m['context']}" for m in openrouter.free_models(openrouter.key())))
+        else:
+            print("\n".join(models(os.environ["GEMINI_API_KEY"])))
