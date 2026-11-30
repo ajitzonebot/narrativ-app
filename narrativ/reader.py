@@ -220,10 +220,13 @@ def test(model: str, limit: int) -> None:
     rk = {r["s"]: r.get("rk") or 10 ** 9 for r in json.loads(Path("docs/data/picks.json").read_text()).get("picks") or []}
     reviewed = sorted((s for s, x in th.items() if (x.get("audit") or {}).get("verdict")), key=lambda s: (rk.get(s, 10 ** 9), s))
     ns, n_req = None, 0
+    errors: list[dict] = []  # this run's failed calls, kept in the summary (public-repo logs are hidden)
+    stop, fails_row = "every reviewed stock done", 0
     for s in reviewed:
         if s in done:
             continue
         if n_req >= limit:
+            stop = f"limit of {limit} calls reached"
             break
         x = th[s]
         items = [("driver", d) for d in x.get("drivers") or []] + [("promise", p) for p in x.get("promises") or []]
@@ -243,6 +246,7 @@ def test(model: str, limit: int) -> None:
             left = openrouter.free_left(key)
             if left is not None and left <= openrouter.RESERVE:
                 print(f"[reader] OpenRouter free calls for today used ({left} left); stopping")
+                stop = f"OpenRouter free calls for today used ({left} left)"
                 break
         t0 = time.time()
         rows, meta = (openrouter.read(key, model, PROMPT, text[:MAX_DOC_CHARS], SCHEMA, ctx) if openrouter.is_or(model)
@@ -251,11 +255,19 @@ def test(model: str, limit: int) -> None:
         n_req += 1
         if meta.get("refused"):
             print(f"[reader] {s}: refused twice (HTTP 429); stopping")
+            stop = f"{s}: refused twice (HTTP 429)"
+            errors.append({"s": s, "error": meta.get("error")})
             break
         if meta.get("error"):  # not stored, so a later run retries this stock
             print(f"[reader] {s}: error {meta['error']} after {round(time.time() - t0)}s")
+            errors.append({"s": s, "error": str(meta["error"])[:200], "secs": round(time.time() - t0, 1)})
+            fails_row += 1
+            if fails_row >= 3:
+                stop = "3 failed calls in a row"  # a model that keeps failing must not spend the day's free calls
+                break
             time.sleep(pace)
             continue
+        fails_row = 0
         for r in rows:
             r["verified"] = bool(r.get("quote")) and quoted_in(r["quote"], text)
         claude = [{"type": k, "text": it.get("text") or it.get("promise"), "quote": it.get("quote")}
@@ -269,7 +281,7 @@ def test(model: str, limit: int) -> None:
               f"Claude {len(claude)}, found {sum(c['found'] for c in claude)}")
         time.sleep(pace)
     out_f.write_text(json.dumps(done, ensure_ascii=False, indent=1))
-    summary(model, done)
+    summary(model, done, {"stop": stop, "calls": n_req, "errors": errors})
 
 
 def fname(model: str) -> str:
@@ -277,7 +289,7 @@ def fname(model: str) -> str:
     return model.replace("/", "__").replace(":", "-")
 
 
-def summary(model: str, done: dict) -> dict:
+def summary(model: str, done: dict, last_run: dict | None = None) -> dict:
     run = {s: d for s, d in done.items() if "rows" in d}
     rows = [r for d in run.values() for r in d["rows"]]
     cl = [c for d in run.values() for c in d["claude"]]
@@ -287,6 +299,8 @@ def summary(model: str, done: dict) -> dict:
          "reader_rows": len(rows), "verified_pct": round(100 * sum(r.get("verified", False) for r in rows) / len(rows)) if rows else None,
          "claude_items": len(cl), "claude_found_pct": round(100 * sum(c["found"] for c in cl) / len(cl)) if cl else None,
          "extra_verified_rows": extra, "avg_secs": round(sum(d["secs"] for d in run.values()) / len(run), 1) if run else None}
+    if last_run is not None:  # why the last run stopped and its failed calls
+        s["last_run"] = last_run
     print("[reader] summary " + json.dumps(s))
     (OUT / f"{fname(model)}.summary.json").write_text(json.dumps(s, indent=1))
     return s
