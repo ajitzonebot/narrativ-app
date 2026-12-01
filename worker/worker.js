@@ -33,9 +33,9 @@
  *  GET  /quotes?s=A,B -> delayed quotes (Yahoo chart endpoint, unofficial), 60 s in isolate memory, max 40 symbols
  *                         (NSE unless the symbol carries .BO); one Yahoo call per symbol, inside the Free plan's 50 subrequests
  *  GET  /ticker        -> Home strip: Nifty 50, Sensex (Yahoo), Gift Nifty near-month future (NSE IX), gold 22K (Abharan)
- *  GET  /health        -> {ok, last_tick, age_min} from R2 watch/heartbeat.json (ok: the newest tick is at most
- *                         HEALTH_MAX_MIN old); plain "ok" without the R2 binding. The only route without the key: it says
- *                         nothing but the tick time.
+ *  GET  /health        -> {ok, last_tick, age_min, db} from R2 watch/heartbeat.json (ok: the newest tick is at most
+ *                         HEALTH_MAX_MIN old; db: whether the D1 binding DB is there); plain "ok" without the R2 binding.
+ *                         The only route without the key: it says nothing but the tick time and that one yes/no.
  *  cron (wrangler.toml [triggers], one trigger every 10 minutes). Each tick, in this order:
  *   1. due jobs: starts the jobs of SCHEDULE due in that 10-minute slot in RUN_REPO (GitHub's own schedules often start hours
  *      late or not at all; they stay in the workflows as a backup). A job already queued or running is not started again.
@@ -788,7 +788,8 @@ async function health(env) {
   }
   const t = h ? Date.parse(h.at) : NaN;
   const age = isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
-  return new Response(JSON.stringify({ ok: age !== null && age <= HEALTH_MAX_MIN, last_tick: isFinite(t) ? h.at : null, age_min: age }),
+  // db: whether the D1 binding DB is there (POST /ask's database tools); the deploy prints it
+  return new Response(JSON.stringify({ ok: age !== null && age <= HEALTH_MAX_MIN, last_tick: isFinite(t) ? h.at : null, age_min: age, db: !!env.DB }),
     { headers: { ...JSON_HDR, "cache-control": "no-store" } });
 }
 

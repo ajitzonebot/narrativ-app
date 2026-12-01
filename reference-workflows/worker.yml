@@ -14,7 +14,7 @@ name: worker-deploy
 # POST /ask (worker/ask.js, a test of Ask Narrativ.ai with a free model and tools; owner, 1 Dec 2026) needs the Worker secrets
 # GROQ_API_KEY and GEMINI_API_KEY (copied from the Actions secrets of the same names; a missing one is reported, not fatal)
 # and the D1 binding DB: the database id is looked up by name ("narrativ") with CLOUDFLARE_API_TOKEN. If the deploy with the
-# binding fails (the token may need Account > D1 > Edit), the Worker is deployed without it and the run summary says so.
+# binding fails, the Worker is deployed without it; the /ask step prints why (lookup result, wrangler's error lines).
 on:
   workflow_dispatch:
 
@@ -68,19 +68,36 @@ jobs:
           GROQ: ${{ secrets.GROQ_API_KEY }}
           GEMINI: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          # D1 binding DB for /ask's database tools: the id by name, written into the config for this deploy only
-          id=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?name=narrativ" \
-            | python3 -c "import sys, json; r = json.load(sys.stdin).get('result') or []; print(next((d.get('uuid', '') for d in r if d.get('name') == 'narrativ'), ''))" || true)
+          # D1 binding DB for /ask's database tools: the id by name, written into the config for this deploy only. The account id
+          # and token are cleaned of spaces and quotes first, as narrativ/store.py does for the pipeline's D1 writes (the 1 Dec 2026
+          # deploy bound no database although the token has D1 Edit). What happened goes to $RUNNER_TEMP/d1.txt (no ids, no
+          # token) and the visible /ask step prints it.
+          ACC=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d " \t\r\n\"'")
+          TOK=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d " \t\r\n")
+          export CLOUDFLARE_ACCOUNT_ID="$ACC" CLOUDFLARE_API_TOKEN="$TOK"
+          code=$(curl -sS -o "$RUNNER_TEMP/d1list.json" -w '%{http_code}' -H "Authorization: Bearer $TOK" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACC/d1/database?name=narrativ") || true
+          id=$(python3 -c "import sys, json; r = json.load(open(sys.argv[1])).get('result') or []; print(next((d.get('uuid', '') for d in r if d.get('name') == 'narrativ'), ''))" "$RUNNER_TEMP/d1list.json" 2>/dev/null || true)
+          python3 - "$RUNNER_TEMP/d1list.json" "$code" > "$RUNNER_TEMP/d1.txt" <<'PY' || echo "d1 lookup: http $code, response not JSON" > "$RUNNER_TEMP/d1.txt"
+          import json, sys
+          j = json.load(open(sys.argv[1]))
+          r = j.get("result") or []
+          print("d1 lookup: http", sys.argv[2], "success", j.get("success"), "databases", len(r),
+                "narrativ found", any(d.get("name") == "narrativ" for d in r),
+                "errors", [(e.get("code"), str(e.get("message"))[:120]) for e in j.get("errors") or []])
+          PY
           cp wrangler.toml "$RUNNER_TEMP/wrangler.base.toml"
           if [ -n "$id" ]; then
             printf '\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "narrativ"\ndatabase_id = "%s"\n' "$id" >> wrangler.toml
           else
-            echo "D1 database id not found: /ask deployed without its database tools" >> "$GITHUB_STEP_SUMMARY"
+            echo "D1 database id not found: /ask deployed without its database tools" | tee -a "$RUNNER_TEMP/d1.txt" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if ! npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt"; then
+          if ! npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt" 2> "$RUNNER_TEMP/deploy.err"; then
+            cat "$RUNNER_TEMP/deploy.err"
             [ -n "$id" ] || exit 1
-            echo "Deploy with the D1 binding failed (the Cloudflare token may need Account > D1 > Edit): deployed without it, /ask has no database tools" >> "$GITHUB_STEP_SUMMARY"
+            echo "Deploy with the D1 binding failed: deployed without it, /ask has no database tools" | tee -a "$RUNNER_TEMP/d1.txt" >> "$GITHUB_STEP_SUMMARY"
+            # wrangler's error lines, with long hex ids (account, database) blanked
+            grep -E 'ERROR|✘|\[code: ' "$RUNNER_TEMP/deploy.err" | sed -E 's/[0-9a-f]{32}|[0-9a-f-]{36}/<id>/g' | head -5 >> "$RUNNER_TEMP/d1.txt" || true
             cp "$RUNNER_TEMP/wrangler.base.toml" wrangler.toml
             npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt"
           fi
@@ -108,7 +125,8 @@ jobs:
         run: |
           URL=$(cat "$RUNNER_TEMP/url.txt")
           curl -sS --max-time 30 "$URL/ticker" -H "X-App-Key: $KEY" | python3 -c "import sys,json; print('ticker sources:', [i['k'] for i in json.load(sys.stdin).get('items',[])])"
-      # Visible on purpose: prints only whether /ask answered, the model, the tools it called and the checks (no answer text,
+      # Visible on purpose: prints the D1 lookup result (http code, counts, Cloudflare error messages; no ids), whether the
+      # Worker has the DB binding, and whether /ask answered, the model, the tools it called and the checks (no answer text,
       # no key). Not a gate.
       - name: Ask test endpoint (/ask)
         shell: bash
@@ -117,6 +135,8 @@ jobs:
           KEY: ${{ secrets.NARRATIV_APP_KEY }}
         run: |
           URL=$(cat "$RUNNER_TEMP/url.txt")
+          cat "$RUNNER_TEMP/d1.txt" 2>/dev/null || true
+          curl -sS --max-time 30 "$URL/health" | python3 -c "import sys, json; print('db bound:', json.load(sys.stdin).get('db'))" || true
           curl -sS --max-time 90 "$URL/ask" -H "X-App-Key: $KEY" -H "content-type: application/json" \
             -d '{"q": "what is its 52 week high and low", "stock": "CAPLIPOINT.NS"}' \
             | python3 -c "import sys, json; r = json.load(sys.stdin); print('ask:', {k: r.get(k) for k in ('ok', 'model', 'rounds', 'secs', 'error')}, [t.get('name') for t in r.get('tool_calls') or []], (r.get('checks') or {}).get('numbers_ok'))"

@@ -1,7 +1,7 @@
 """Ask speed test (owner, 1 Dec 2026: "are the responses quicker with gemma"; "run the groq test"): would a free cloud model
 answer Ask Narrativ.ai questions fast and correctly enough? Nothing here is used by the app or the pipeline.
 
-    python -m narrativ.askspeed MODEL [LIMIT] --worker   # through the Worker's POST /ask with tools (NARRATIV_APP_KEY)
+    python -m narrativ.askspeed MODEL [LIMIT] --worker [--start N]  # through the Worker's POST /ask with tools (NARRATIV_APP_KEY)
     python -m narrativ.askspeed MODEL [LIMIT] [--full]   # --full: the stock page's file too (docs/data/fin/<code>.json); MODEL: groq/<id> (e.g. groq/openai/gpt-oss-120b) or a Gemini model id
 
 The same questions an owner asks in the app (AskEngine.kt AskCases, the owner's feedback of 1 Dec 2026): stock questions get
@@ -246,13 +246,16 @@ def main(model: str, limit: int = 30, full: bool = False) -> dict:
 WORKER = os.environ.get("NARRATIV_API_URL", "https://narrativ.ajithnnaik.workers.dev")  # tasks/watch.md
 
 
-def main_worker(model: str, limit: int = 30) -> dict:
+def main_worker(model: str, limit: int = 30, start: int = 0) -> dict:
     """The same questions through the Worker's POST /ask (worker/ask.js): the model fetches what it needs with tools over our R2
-    and D1 data, cites a field id for every number, and the Worker checks them. Output data/reader_test/ask_worker_<model>.json."""
+    and D1 data, cites a field id for every number, and the Worker checks them. Output data/reader_test/ask_worker_<model>.json.
+    start: the first question's index in the list (0-16 stock questions, 17-23 list questions); a run with start > 0 writes
+    ask_worker_<model>_q<start>.json, so a one-question check (owner, 1 Dec 2026: "run only 1 question first") keeps the full
+    run's file."""
     key = os.environ["NARRATIV_APP_KEY"]
     jobs = [(s, q) for s, qs in STOCK_QS.items() for q in qs] + [(None, q) for q in LIST_QS]
     rows = []
-    for sym, q in jobs[:limit]:
+    for sym, q in jobs[start:start + limit]:
         t0 = time.time()
         try:
             r = requests.post(f"{WORKER}/ask", headers={"X-App-Key": key}, json={"q": q, "stock": sym, "model": model}, timeout=180)
@@ -268,7 +271,7 @@ def main_worker(model: str, limit: int = 30) -> dict:
         print(f"[ask-worker] {secs:5.1f}s {'ERR ' + str(j.get('error')) if j.get('error') else 'ok'} | rounds {j.get('rounds')} | "
               f"numbers_ok {c.get('numbers_ok')} | {sym or 'list'} | {q}", flush=True)
         # Groq free plan: 8,000 tokens a minute per model; a question with its tool results is a few thousand
-        time.sleep(max(0.0, (30 if model.startswith("groq/") else 5) - secs))
+        time.sleep(max(0.0, (30 if model.startswith("groq/") else 12) - secs))  # Gemini free: 15 requests a minute, 2-5 a question
     ok = [r for r in rows if not r["error"]]
     secs = sorted(r["secs"] for r in ok)
     cause = [r["cause_rule_ok"] for r in ok if r["cause_rule_ok"] is not None]
@@ -281,7 +284,7 @@ def main_worker(model: str, limit: int = 30) -> dict:
                "cause_rule_ok": f"{sum(cause)} of {len(cause)}" if cause else None,
                "tool_calls": sum(len(r["tool_calls"] or []) for r in ok)}
     OUT.mkdir(parents=True, exist_ok=True)
-    name = "ask_worker_" + re.sub(r"[^A-Za-z0-9._-]+", "_", model)
+    name = "ask_worker_" + re.sub(r"[^A-Za-z0-9._-]+", "_", model) + (f"_q{start}" if start else "")
     (OUT / f"{name}.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1))
     print(json.dumps(summary))
     return summary
@@ -289,8 +292,9 @@ def main_worker(model: str, limit: int = 30) -> dict:
 
 if __name__ == "__main__":
     if "--worker" in sys.argv:
-        a = [x for x in sys.argv[1:] if x != "--worker"]
-        main_worker(a[0], int(a[1]) if len(a) > 1 else 30)
+        start = int(sys.argv[sys.argv.index("--start") + 1]) if "--start" in sys.argv else 0
+        a = [x for i, x in enumerate(sys.argv[1:], 1) if x not in ("--worker", "--start") and sys.argv[i - 1] != "--start"]
+        main_worker(a[0], int(a[1]) if len(a) > 1 else 30, start)
         sys.exit(0)
     a = [x for x in sys.argv[1:] if x != "--full"]
     main(a[0], int(a[1]) if len(a) > 1 else 30, full="--full" in sys.argv)

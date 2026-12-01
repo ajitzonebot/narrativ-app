@@ -60,6 +60,31 @@ test("number check: cited numbers must equal their field; unknown uncited number
   assert.ok(checkNumbers("Results due 2027-02-14 for Q3 FY27, grade 1 of 5.", f).numbers_ok);
 });
 
+test("number check: the false flags of the 1 Dec 2026 test pass, a real mislabel still fails", () => {
+  // IOC: citations grouped at the end of each sentence
+  const ioc = { "fig.ebitda_margin_pct": 8.3, "fig.ebitda_margin_q_pct": 12.6, "fig.roe_pct": 22, "fig.pe": 4.3, "fig.pb": 0.9,
+    "fig.de": 0.6, "fig.net_debt_ebitda": 1.6, "fig.pat_ttm_cr": 47242, "px.price": 142.91, "px.from_hi52_pct": -22.7 };
+  let c = checkNumbers("EBITDA margin stands at 8.3 % (latest quarter 12.6 %) and ROE is 22 % [fig.ebitda_margin_pct] [fig.ebitda_margin_q_pct] [fig.roe_pct].\n" +
+    "Valuation: P/E 4.3, P/B 0.9, debt-to-equity 0.6 and net-debt/EBITDA 1.6 [fig.pe] [fig.pb] [fig.de] [fig.net_debt_ebitda].\n" +
+    "Profit is ₹47,242 cr [fig.pat_ttm_cr]; the stock trades at ₹142.91, about 22.7 % below its 52-week high [px.price] [px.from_hi52_pct].", ioc);
+  assert.ok(c.numbers_ok, JSON.stringify(c));
+  // TALBROAUTO: id a few words after the number, period words ("3 months", "52-week", "200-day")
+  const tal = { "px.ret_3m_pct": -1.5, "px.from_hi52_pct": -17.2, "px.dist200_pct": 13 };
+  c = checkNumbers("The stock is down 1.5 % over the last 3 months [px.ret_3m_pct], 17.2 % below its 52-week high [px.from_hi52_pct] and 13 % above the 200-day average [px.dist200_pct].", tal);
+  assert.ok(c.numbers_ok, JSON.stringify(c));
+  // SYRMA: a negative field written with an en dash and the id after a word
+  c = checkNumbers("Net cash is –2.1 % of market-cap [fig.net_cash_pct_mcap].", { "fig.net_cash_pct_mcap": -2.1 });
+  assert.ok(c.numbers_ok, JSON.stringify(c));
+  // numbers from the question; 【】 brackets; [a, b] lists
+  assert.ok(checkNumbers("None found under ₹5,000 cr with ROCE above 20.", {}, "stocks under 5000 cr with roce above 20").numbers_ok);
+  assert.ok(checkNumbers("P/E 4.3【fig.pe】.", ioc).numbers_ok);
+  assert.ok(checkNumbers("P/E 4.3 and P/B 0.9 [fig.pe, fig.pb].", ioc).numbers_ok);
+  // still caught: a number tagged with the wrong field, and a number cited in the sentence but equal to none of its ids
+  assert.equal(checkNumbers("It sits 13 % [px.from_hi52_pct] below its high.", tal).numbers_ok, false);
+  c = checkNumbers("Margin is 9.9 % this year [fig.ebitda_margin_pct].", ioc);
+  assert.deepEqual(c.uncited, ["9.9"]);
+});
+
 test("cause rule: why-down answers use only px.why_down", () => {
   const none = { "px.why_down": "none: the price is not broken" };
   const some = { "px.why_down": "Mostly market and industry: down 19%" };
@@ -118,6 +143,27 @@ test("Groq 429 falls back to Gemini Flash-Lite once", async () => {
   assert.deepEqual(seen, ["groq", "gemini"]);
   assert.equal(res.model, "gemini-3.5-flash-lite");
   assert.match(res.fell_back, /429/);
+});
+
+test("get_stock always returns the decision and the grades, whatever sections are asked", async () => {
+  const r = await runTool(fakeEnv(), "get_stock", { code: "CAPLIPOINT.NS", sections: ["figures"] }, { q: "is it cheap" });
+  assert.equal(r.fields["fig.pe"], 22.6);
+  assert.equal(r.fields["dec.decision"], "Buy");
+  assert.match(r.fields["lvl.val"], /grade 1 of 5/);
+  assert.equal(r.fields["px.hi52"], undefined);  // other sections still only when asked
+});
+
+test("Gemini 429 with a short retryDelay is waited out once; the quota id is kept in the error", async () => {
+  const env = fakeEnv();
+  let n = 0;
+  const limited = () => new Response(JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" }] }, { retryDelay: "0s" }] } }), { status: 429 });
+  globalThis.fetch = async () => (++n === 1 ? limited() : new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "Buy." }] } }] })));
+  let r = await converse(env, "gemini-3.5-flash-lite", "is it a buy", "CAPLIPOINT.NS");
+  assert.equal(r.answer, "Buy.");
+  assert.equal(n, 2);
+  globalThis.fetch = async () => limited();
+  r = await converse(env, "gemini-3.5-flash-lite", "is it a buy", "CAPLIPOINT.NS");
+  assert.match(r.error, /^gemini 429 \(GenerateRequestsPerMinutePerProjectPerModel-FreeTier, retry in 0s\)/);
 });
 
 test("bad input is refused", async () => {

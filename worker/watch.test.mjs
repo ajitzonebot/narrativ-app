@@ -297,8 +297,9 @@ test("/health reads the heartbeat; plain ok without R2", async () => {
   await f.env.DATA_R2.put("watch/heartbeat.json", JSON.stringify({ at: new Date(Date.now() - 12 * 60000).toISOString(), rerun: 2, errors: ["x"] }));
   const r = await worker.fetch(new Request("https://w/health"), f.env, {});
   const j = await r.json();
-  assert.deepEqual(Object.keys(j).sort(), ["age_min", "last_tick", "ok"]);
+  assert.deepEqual(Object.keys(j).sort(), ["age_min", "db", "last_tick", "ok"]);
   assert.equal(j.ok, true);
+  assert.equal(j.db, false);  // whether the D1 binding is there, nothing more
   assert.equal(j.age_min, 12);
   assert.equal(await (await worker.fetch(new Request("https://w/health"), fakeEnv({ r2: false }).env, {})).text(), "ok");
 });

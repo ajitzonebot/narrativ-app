@@ -10,7 +10,8 @@
  * Tools and their data:
  *   get_stock(code, sections)  R2 app/data/fin/<code>.json (the stock page's file), trimmed to an "AI sheet": every value has
  *                              a field id (fig.pe, px.hi52, qtr.2026-09-30.revenue_cr, lvl.val.V2 ...); no price series, URLs or
- *                              exchange metadata. The price-break line (Momentum item PB) is px.why_down.
+ *                              exchange metadata. The price-break line (Momentum item PB) is px.why_down. The decision and
+ *                              level grades (ALWAYS) come with every call, so "cheap" or "strong" has the app's grade beside it.
  *   find_stocks(filter)        D1 stock_detail.pick (the app's compact row, one per stock: 2,359 rows read a call), filtered
  *                              by decision, verified, industry, sector, market cap, level grades and the "why" text.
  *   query(sql)                 D1, read-only: one SELECT on the allow-listed tables (ALLOWED), LIMIT 50 added when missing.
@@ -21,7 +22,10 @@
  * id, "22.6 [fig.pe]"; a cited number must equal that field (to the precision shown) or appear in that field's text; an
  * uncited number found in no tool result is flagged; "why is the price falling" may only use px.why_down, else the price facts
  * and "no cause found in the data"; vague sizes ("small cap", "cheap", "low debt") use the app's grades or ask which size is
- * meant (find_stocks refuses a market-cap bound when the question names no number); no forecasts.
+ * meant (find_stocks refuses a market-cap bound when the question names no number); no forecasts. The number check accepts
+ * citations grouped at the end of a sentence, "[a, b]" lists and 【】 brackets, and ignores period words ("52-week", "3 months")
+ * and numbers from the question (test of 1 Dec 2026: 6 of 6 flags on gpt-oss-120b were these, not wrong numbers). A Gemini
+ * 429 keeps its quota id in the error and is waited out once when its retryDelay is at most GEMINI_WAIT_MAX seconds.
  *
  * Tool calling: Groq lists openai/gpt-oss-120b as supporting local tool use (https://console.groq.com/docs/tool-use,
  * https://console.groq.com/docs/tool-use/local-tool-calling); Gemini function calling:
@@ -35,6 +39,7 @@ export const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 export const GEMINI_URL = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 export const DEFAULT_MODEL = "groq/openai/gpt-oss-120b";
 export const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+export const GEMINI_WAIT_MAX = 8;          // seconds: a Gemini 429 whose retryDelay is at most this is waited out once
 const LEVELS = ["surv", "qual", "val", "mgmt", "mom", "disc", "out"];
 const LEVEL_NAMES = { surv: "Company stability", qual: "Business quality", val: "Business valuation", mgmt: "Management evaluation",
   mom: "Momentum", disc: "Discovery stage", out: "Future outlook" };
@@ -57,6 +62,7 @@ export const METRICS = {
   inventory_days: ["Inventory days", "days"], other_income_pct_pbt: ["Other income, % of profit before tax", "%"],
   cwip_pct_ppe: ["Capital work in progress, % of fixed assets", "%"], dilution_3y_pct: ["Share dilution over 3 years", "%"],
 };
+export const ALWAYS = ["decision", "levels"];  // sections get_stock adds to any asked list
 export const SECTIONS = ["figures", "quarters", "price", "holdings", "levels", "story", "analysts", "setup", "decision", "filings", "peers"];
 
 // ---------------------------------------------------------------- the AI sheet
@@ -196,31 +202,50 @@ export function matches(txt, value) {
   return inText.some((x) => x === t || Number(x) === n);
 }
 
-/** Citations "22.6 [fig.pe]" (also "22.6% [fig.pe]", "₹2,990 [px.hi52]") checked against the fields the tools returned; numbers
- *  with no citation that no tool result contains are listed as uncited. */
-export function checkNumbers(answer, fields) {
-  const a = String(answer || "");
-  const cited = [], unmatched = [];
-  const spans = [];
-  for (const mt of a.matchAll(/(-?\d[\d,]*(?:\.\d+)?)\s*(?:%|x|×|cr|crore|days)?\s*\[([A-Za-z0-9_.&\-]+)\]/g)) {
-    spans.push([mt.index, mt.index + mt[0].length]);
-    const [num, id] = [mt[1], mt[2]];
-    const ok = Object.prototype.hasOwnProperty.call(fields, id) && matches(num, fields[id]);
-    cited.push({ id, value: num, ok });
-    if (!ok) unmatched.push(`${num} [${id}]${Object.prototype.hasOwnProperty.call(fields, id) ? `: field is ${JSON.stringify(fields[id]).slice(0, 80)}` : ": no such field"}`);
-  }
-  const all = Object.values(fields).map((v) => String(v)).join(" | ");
-  const known = new Set((all.match(NUM) || []).map(norm));
-  const uncited = [];
-  // dates and period labels ("2027-01-21", "Q3 FY27", "H1 FY27", "CY27") are text, not figures: blanked before the scan
+const ID = "[A-Za-z][A-Za-z0-9_.&\\-]*";
+const GROUP = new RegExp(`^\\s*(?:%|x|×|cr|crore|days|₹)?\\s*((?:\\[\\s*${ID}(?:\\s*,\\s*${ID})*\\s*\\]\\s*,?\\s*)+)`);
+const idsIn = (g) => [...g.matchAll(new RegExp(ID, "g"))].map((x) => x[0]);
+// period words are labels, not figures: "52-week high", "200-day average", "3 months", "past 2 years"
+const PERIOD = /\b(?:52|200|100|50|20)\s*-?\s*(?:week|day|dma)s?\b|\b\d{1,2}\s*-?\s*(?:month|year|quarter)s?\b/gi;
+
+/** Citations checked against the fields the tools returned. A number followed by one or more ids, "22.6 [fig.pe]",
+ *  "22 % [fig.a] [fig.b]", "[fig.a, fig.b]", must equal one of them. A number with no id right after it is fine when it equals a
+ *  field cited in the same sentence (citations grouped at the end of a sentence), or a value in any tool result, or a number in
+ *  the question ("above 20", "under 5,000 cr"); otherwise it is listed as uncited. 【】 brackets count as []. */
+export function checkNumbers(answer, fields, q = "") {
+  const a = String(answer || "").replace(/【/g, "[").replace(/】/g, "]");
+  const has = (id) => Object.prototype.hasOwnProperty.call(fields, id);
+  const cited = [], unmatched = [], uncited = [];
+  const vals = Object.values(fields).map((v) => String(v)).join(" | ");
+  const known = new Set((vals.match(NUM) || []).flatMap((x) => [norm(x), norm(x).replace(/^-/, "")]));
+  const asked = new Set((String(q).match(NUM) || []).map(norm));
+  // dates, period labels ("Q3 FY27", "CY27") and period words are text: blanked so offsets stay the same
   const blank = (x) => " ".repeat(x.length);
-  const plain = a.replace(/\d{4}-\d\d(-\d\d)?/g, blank).replace(/\b(Q[1-4]|H[12])\s*(FY|CY)?\s*\d{2,4}\b/gi, blank)
-    .replace(/\b(FY|CY)\s*\d{2,4}\b/gi, blank);
+  const plain = a.replace(/\[[^\]]*\]/g, blank).replace(/\d{4}-\d\d(-\d\d)?/g, blank)
+    .replace(/\b(Q[1-4]|H[12])\s*(FY|CY)?\s*\d{2,4}\b/gi, blank).replace(/\b(FY|CY)\s*\d{2,4}\b/gi, blank).replace(PERIOD, blank);
+  // sentences: split after . ! ? followed by a space, and at line breaks (a decimal point is never followed by a space)
+  const cuts = [0];
+  for (const m of a.matchAll(/[.!?](?=\s)|\n/g)) cuts.push(m.index + 1);
+  cuts.push(a.length);
+  const sentenceIds = (i) => {
+    let k = 0;
+    while (k + 1 < cuts.length && cuts[k + 1] <= i) k++;
+    return [...a.slice(cuts[k], cuts[k + 1]).matchAll(/\[([^\]]*)\]/g)].flatMap((m) => idsIn(m[1])).filter(has);
+  };
   for (const mt of plain.matchAll(NUM)) {
-    if (spans.some(([s, e]) => mt.index >= s && mt.index < e)) continue;
-    const t = norm(mt[0]);
-    if (t.length <= 1 || known.has(t) || /^(19|20)\d\d$/.test(t)) continue;  // single digits (grades), years and known values
-    uncited.push(mt[0]);
+    const txt = mt[0], t = norm(txt), end = mt.index + txt.length;
+    const g = a.slice(end).match(GROUP);
+    if (g) {
+      const ids = idsIn(g[1]);
+      const hit = ids.find((id) => has(id) && matches(txt, fields[id]));
+      cited.push({ id: hit || ids[0], value: txt, ok: !!hit });
+      if (!hit) unmatched.push(`${txt} [${ids.join(", ")}]: ${ids.map((id) => has(id) ? `field is ${JSON.stringify(fields[id]).slice(0, 80)}` : "no such field").join("; ")}`);
+      continue;
+    }
+    const near = sentenceIds(mt.index).find((id) => matches(txt, fields[id]));
+    if (near) { cited.push({ id: near, value: txt, ok: true }); continue; }
+    if (t.replace(/^-/, "").length <= 1 || known.has(t) || known.has(t.replace(/^-/, "")) || asked.has(t) || /^(19|20)\d\d$/.test(t)) continue;
+    uncited.push(txt);
   }
   return { cited, unmatched, uncited, numbers_ok: unmatched.length === 0 && uncited.length === 0 };
 }
@@ -285,7 +310,10 @@ export async function runTool(env, name, args, ctx) {
       if (!CODE.test(code)) return { text: `bad code ${code}: use e.g. CAPLIPOINT.NS`, fields: {} };
       const o = env.DATA_R2 ? await env.DATA_R2.get(`app/data/fin/${code}.json`) : null;
       if (!o) return { text: `no data for ${code}`, fields: {} };
-      const { lines, fields } = aiSheet(JSON.parse(await o.text()), args.sections);
+      // the decision and the level grades come with every call: "is it cheap" asked only for figures and missed the val grade
+      // (test 1 Dec 2026), so a judgement word always has the app's grade beside it
+      const secs = Array.isArray(args.sections) && args.sections.length ? [...new Set([...args.sections, ...ALWAYS])] : null;
+      const { lines, fields } = aiSheet(JSON.parse(await o.text()), secs);
       return { text: `${code}\n${lines.join("\n")}`, fields, size: lines.length };
     }
     if (name === "find_stocks") {
@@ -356,10 +384,10 @@ export async function runTool(env, name, args, ctx) {
 // ---------------------------------------------------------------- the models
 export const SYSTEM = `You answer questions for the Narrativ app about listed Indian companies. Use the tools to get data; answer ONLY from tool results.
 Rules:
-1. Cite every number with the field id it came from, right after it, like: P/E 22.6 [fig.pe], 52-week high 2990.0 [px.hi52]. Copy numbers exactly; do not compute new ones.
+1. Cite every number with the field id it came from, right after it in square brackets, like: P/E 22.6 [fig.pe], 52-week high 2990.0 [px.hi52]. Copy numbers exactly; do not compute new ones.
 2. If the data does not answer the question, say what is missing. Never guess, never forecast prices.
 3. "Why is the price falling/down": use ONLY px.why_down. If it says none, give the price facts (px.ret_3m_pct, px.from_hi52_pct, px.dist200_pct) and say "no cause found in the data". Never name a cause yourself.
-4. Vague words map to the app's grades (1 best, 5 worst): cheap = val 1-2, good outlook = out 1-2, weak or bad momentum = mom 4-5, strong business = qual 1-2, low debt = surv 1-2. For "small/mid/large cap" with no number, ask which size they mean.
+4. Judgement words (cheap, expensive, strong, weak, risky) come only from the app's grades (lvl.*), never from a number alone. Vague words map to the grades (1 best, 5 worst): cheap = val 1-2, good outlook = out 1-2, weak or bad momentum = mom 4-5, strong business = qual 1-2, low debt = surv 1-2. For "small/mid/large cap" with no number, ask which size they mean.
 5. At most 4 short sentences, plain words. For a list, give the count and the codes.`;
 
 function geminiSchema(s) {
@@ -385,7 +413,13 @@ async function geminiRound(env, model, contents, noTools = false) {
   const r = await fetch(`${GEMINI_URL(model)}?key=${env.GEMINI_API_KEY}`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { temperature: 0 },
       ...(noTools ? {} : { tools: [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: geminiSchema(t.parameters) })) }] }) }) });
-  if (!r.ok) return { status: r.status, error: `gemini ${r.status}: ${(await r.text()).slice(0, 200)}` };
+  if (!r.ok) {
+    const t = await r.text();
+    // a 429 names its quota ("...PerMinute..." or "...PerDay...") and a retryDelay: kept in the error so a test shows which limit
+    const quota = (t.match(/"quotaId"\s*:\s*"([^"]+)"/) || [])[1], wait = Number((t.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) || [])[1]);
+    return { status: r.status, wait: isFinite(wait) ? wait : null,
+      error: `gemini ${r.status}${quota ? ` (${quota}${isFinite(wait) ? `, retry in ${wait}s` : ""})` : ""}: ${t.slice(0, 160)}` };
+  }
   const content = ((((await r.json()).candidates || [])[0] || {}).content) || { role: "model", parts: [] };
   const parts = content.parts || [];
   return { content, calls: parts.filter((p) => p.functionCall).map((p) => ({ name: p.functionCall.name, args: p.functionCall.args || {} })),
@@ -403,10 +437,17 @@ export async function converse(env, model, q, stock) {
   const groq = model.startsWith("groq/");
   const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: user }];
   const contents = [{ role: "user", parts: [{ text: user }] }];
+  let waited = false;
   for (let round = 1; round <= MAX_ROUNDS + 1; round++) {
     const last = round > MAX_ROUNDS;  // the last round gets no tools: answer with what you have
     const res = groq ? await groqRound(env, model, last ? [...messages, { role: "user", content: "Answer now from the tool results above." }] : messages, last)
       : await geminiRound(env, model, last ? [...contents, { role: "user", parts: [{ text: "Answer now from the tool results above." }] }] : contents, last);
+    if (res.error && res.status === 429 && !groq && res.wait !== null && res.wait <= GEMINI_WAIT_MAX && !waited) {
+      waited = true;  // one short wait per question (a per-minute limit); a daily limit asks for longer and is not waited for
+      await new Promise((ok) => setTimeout(ok, res.wait * 1000));
+      round--;
+      continue;
+    }
     if (res.error) return { error: res.error, retryable: res.status === 429 || res.status >= 500, fields, tool_calls, rounds: round, model };
     if (!res.calls.length || last) return { answer: res.text, fields, tool_calls, rounds: round, model };
     if (groq) messages.push(res.msg); else contents.push(res.content);
@@ -462,7 +503,7 @@ export async function askRoute(env, raw) {
     model = FALLBACK_MODEL;
     r = await converse(env, model, q, stock);
   }
-  const checks = r.answer != null ? { ...checkNumbers(r.answer, r.fields), cause_rule_ok: causeRuleOk(q, r.answer, r.fields) } : null;
+  const checks = r.answer != null ? { ...checkNumbers(r.answer, r.fields, q), cause_rule_ok: causeRuleOk(q, r.answer, r.fields) } : null;
   const cited = checks ? checks.cited.map((c) => ({ id: c.id, value: c.value, field: r.fields[c.id] ?? null })) : [];
   return json({ ok: !r.error, answer: r.answer ?? null, fields: cited, tool_calls: r.tool_calls, rounds: r.rounds, model, fell_back: fellBack,
     secs: Math.round((Date.now() - t0) / 10) / 100, checks, error: r.error || null });
