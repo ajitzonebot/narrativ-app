@@ -70,9 +70,10 @@ def test_recorded_gap_is_two_runs_sharing_the_43(recorded, monkeypatch):
     at = datetime(2026, 11, 30, 21, 45, tzinfo=QW.IST)
     st = QW.build(at)
     assert st["queued"] == {"review": 0, "catalyst": 0}
-    # the feed then serves its never-dry fallback; queuewatch counted 0 here before 30 Nov 2026 (it left next.refill out)
+    # the feed then serves its never-dry fallback, counted by queuewatch the same way (it left next.refill out before 30 Nov
+    # 2026); its promise histories list no past call here, so they wait for one (1 Dec 2026)
     for task in ("review", "catalyst"):
-        assert st["waiting"][task] == peek(monkeypatch, at, task)["waiting"] > 0
+        assert st["waiting"][task] == peek(monkeypatch, at, task)["waiting"]
 
 
 def test_empty_ladder_fallback_is_counted(tmp_path, monkeypatch):
@@ -83,8 +84,9 @@ def test_empty_ladder_fallback_is_counted(tmp_path, monkeypatch):
     (d / "theses.json").write_text(json.dumps({"A.NS": {"updated": "2026-11-30"}, "B.NS": {"updated": "2026-11-20"}}))
     w = QW.waiting(json.loads((d / "queue.json").read_text()), {}, json.loads((d / "theses.json").read_text()), T2131)
     assert w["queued"] == {"review": 0, "catalyst": 0}
-    assert w["waiting"] == {"review": 1, "catalyst": 1}   # B.NS's promise history, built by next.refill
-    assert peek(monkeypatch, T2131, "catalyst")["waiting"] == 1
+    # B.NS's promise history, built by next.refill, lists no past call: held until one is listed (1 Dec 2026)
+    assert w["waiting"] == {"review": 0, "catalyst": 0}
+    assert peek(monkeypatch, T2131, "catalyst")["waiting"] == 0
 
 
 # ---------------------------------------------------------------- 2. the refill
@@ -147,12 +149,14 @@ def test_refill_order_and_skips(repo, monkeypatch):
     # the daily run's group order; one item per stock, in its first group (S is stale, not promise history)
     assert [(x["symbol"], x["pos"]) for x in b] == [
         ("K.NS", "overdue"), ("S.NS", "stale"), ("G.NS", "grade"), ("P.NS", "price_break"), ("Q.NS", "price_break_other"),
-        ("F.NS", "first_study"), ("H2.NS", "history"), ("H1.NS", "history")]
-    assert rep["added"] == {"overdue": 1, "stale": 1, "grade": 1, "price_break": 2, "first_study": 1, "history": 2}
+        ("F.NS", "first_study")]
+    assert rep["added"] == {"overdue": 1, "stale": 1, "grade": 1, "price_break": 2, "first_study": 1}
     # skipped as the feed skips them: W worked since the daily run, C claimed, N no checked documents; A, B already queued
-    assert rep["not_added"] == {"taken by a run in the last 90 minutes": 1, NX.WAIT_FIRST: 1, "worked today or since the daily run": 1}
+    # H1, H2: promise histories list no past call (the runs cannot search the archives; 1 Dec 2026)
+    assert rep["not_added"] == {"taken by a run in the last 90 minutes": 1, NX.WAIT_FIRST: 1, "worked today or since the daily run": 1,
+                                NX.HIST_NO_DOCS: 2}
     assert (repo / "queue.json").read_text() == q0                 # today's queue order is never touched
-    assert rep["before"] == {"review": 2, "catalyst": 1} and rep["after"] == {"review": 10, "catalyst": 9}
+    assert rep["before"] == {"review": 2, "catalyst": 1} and rep["after"] == {"review": 8, "catalyst": 7}
     assert QW.waiting(json.loads(q0), {"date": TODAY, "items": b}, json.loads((repo / "theses.json").read_text()), NOW)["queued"] == rep["after"]
     assert rep["below"] == ["review", "catalyst"] and "nothing more" in rep["note"]
     p = next(x for x in b if x["symbol"] == "P.NS")
@@ -202,7 +206,7 @@ def test_requeue_refill_writes_the_status(repo, monkeypatch):
     monkeypatch.setattr(RF, "new_filings", probe)
     r = requeue.main(refill=True, now=NOW)
     st = json.loads((repo / "queue_status.json").read_text())
-    assert r["changed"] and r["refill"]["added"]["history"] == 2
+    assert r["changed"] and "history" not in r["refill"]["added"]
     assert st["refill_min"] == {"review": 1000, "catalyst": 1000} and st["built"] == "2026-11-30T09:10+05:30"
     assert st["queued"] == st["refill"]["after"] and st["refill"]["below"] == ["review", "catalyst"]
     assert st["filings"] == {"since": "2026-11-30T09:10+05:30", "new": 3, "newest": "2026-11-30T14:10+05:30"}

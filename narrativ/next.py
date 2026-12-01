@@ -58,6 +58,10 @@ PB_EMPTY = "price break with nothing to read (no document, filing or event in it
 PB_LOOK_WAIT = "price break with nothing to read: waits for its next look (7, 14 and 30 days after the fall was listed)"
 PB_NO_REASON = "price break with no reason found after its 3 looks; waits for a new document"
 HIST_UNREADABLE = "promise history: every past call listed is a cover letter or page the code could not read"
+# 1 Dec 2026: the scheduled runs cannot reach the exchange archives themselves ("exchange archive access denied", "BSE archive
+# probe refused by permission check"), so an item with no past call listed has nothing a run can read; two runs ended on such
+# items with 136 of the first 200 holding listed calls. Held until the daily run's search (narrativ/promisehist.py) lists one.
+HIST_NO_DOCS = "promise history: no past call listed yet (the runs cannot search the exchange archives; waits for the daily search)"
 PB_FREE = "price break answered by the free models (narrativ/pblane.py); Claude looks only at Buys, disagreements and the last look"
 PB_FREE_WAIT = "price break: the free models' turn (served to Claude after %d days if not answered)" % PF.WAIT_DAYS
 PASSED = "full review already passed; held only by a data correction"
@@ -247,6 +251,9 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
             served = PL.mark(it, look)  # look n of 3: the run searches the announcements and news itself
         if route == "claude" and pf:
             served = PF.claude_item(it, pf)
+        if t == "promise_history" and not it.get("history_docs"):
+            skipped[HIST_NO_DOCS] += 1
+            continue
         if t == "promise_history" and it.get("history_docs"):  # cover letters followed by the packs job (narrativ/histdocs.py)
             hstore = hist_store() if hstore is None else hstore
             served = HD.apply_item(it, hstore)

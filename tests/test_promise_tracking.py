@@ -102,11 +102,13 @@ def it(s, task, pos, **k):
 
 
 def test_feed_serves_grading_with_rechecks_and_history_after_everything():
-    q = [it("H", "promise_history", "history"), it("G", "recheck", "grade"), it("S", "recheck", "stale"), it("F", "review_flag", "flag"),
-         it("N", "enrich", "no_driver")]
-    got, _ = NX.ladder({"date": "2026-11-30", "items": q}, {}, {"N": {}}, {}, {"N": {"docs_checked": True, "readable_docs": 1}}.get,
-                       "catalyst", "2026-11-30", NOW)
+    calls = [{"date": "2026-08-01", "url": "https://nsearchives.nseindia.in/corporate/H_transcript.pdf"}]
+    q = [it("H", "promise_history", "history", history_docs=calls), it("H0", "promise_history", "history"), it("G", "recheck", "grade"),
+         it("S", "recheck", "stale"), it("F", "review_flag", "flag"), it("N", "enrich", "no_driver")]
+    got, sk = NX.ladder({"date": "2026-11-30", "items": q}, {}, {"N": {}}, {}, {"N": {"docs_checked": True, "readable_docs": 1}}.get,
+                        "catalyst", "2026-11-30", NOW)
     assert [x["symbol"] for x in got] == ["G", "S", "N", "H"]  # catalyst skips the red flag (a review task)
+    assert sk[NX.HIST_NO_DOCS] == 1  # H0 lists no past call: the runs cannot search the archives (1 Dec 2026)
 
 
 def test_refill_builds_grading_and_history_items_when_nothing_is_left(tmp_path, monkeypatch):
@@ -116,7 +118,9 @@ def test_refill_builds_grading_and_history_items_when_nothing_is_left(tmp_path, 
                                                                {"s": "A.NS", "dc": "Hold", "rk": 1}]}))
     theses = {"A.NS": {"updated": "2026-11-01"}, "B.NS": {"updated": "2026-11-29"}, "C.NS": {"updated": "2026-11-30"}}
     got, sk = NX.refill([], Counter(), theses, {"items": {}}, "catalyst", "2026-11-30", NOW)
-    assert [(x["symbol"], x["task"]) for x in got] == [("A.NS", "recheck"), ("B.NS", "promise_history"), ("A.NS", "promise_history")]
+    # the fallback's history items list no past call (no filings index here): held until one is listed (1 Dec 2026)
+    assert [(x["symbol"], x["task"]) for x in got] == [("A.NS", "recheck")]
+    assert sk[NX.HIST_NO_DOCS] == 2
     assert sk["worked today or since the daily run"] == 1  # C was researched today
     kept, _ = NX.refill([{"symbol": "Z"}], Counter(), theses, {}, "catalyst", "2026-11-30", NOW)
     assert kept == [{"symbol": "Z"}]

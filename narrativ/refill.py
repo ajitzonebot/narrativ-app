@@ -17,7 +17,8 @@ config.REFILL_MIN_REVIEW / REFILL_MIN_CATALYST, backlog.json is topped up from w
      then priority; narrativ/pricebreak.to_research); none saved for that build: skipped;
   5. first studies: never-studied stocks in the funnel with enough data (picks.json), reader-dated first, then priority;
      the feed serves one only with a pack whose documents were checked, so most wait for the daily run;
-  6. promise history (narrativ/promisehist.item; the past calls are listed by the daily run only, so the run finds them).
+  6. promise history (narrativ/promisehist.item): the past calls are listed by the daily run only, and the runs cannot search
+     the exchange archives themselves (1 Dec 2026), so the feed holds these (next.HIST_NO_DOCS) and none is added.
 A stock already in queue.json or backlog.json is not added again (one item per stock, as the daily run). A candidate is added
 only when the ladder would serve it now (not worked since the daily run, not claimed, not blocked, documents ready), and
 adding stops once both tasks are at their thresholds or nothing is left. queue.json (today's order of reviews and red flags)

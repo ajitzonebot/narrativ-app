@@ -223,3 +223,15 @@ def test_browser_tries_a_url_once_a_day(tmp_path, monkeypatch):
     assert BR.tried_today(u, "links", "2026-12-01")["why"].startswith("TimeoutError")
     BR.links(u, "2026-12-02")
     assert calls == [u, u]
+
+
+def test_promise_history_without_a_listed_call_is_held(monkeypatch, tmp_path):
+    """1 Dec 2026: two runs ended on promise_history items with no past call listed (the runs cannot search the exchange
+    archives themselves); such an item waits, and the next one with listed calls is served."""
+    monkeypatch.setattr(NX, "OUT", tmp_path / "docs" / "data")
+    bare = it("AEROENTER.NS", "promise_history", "history", history_docs=[])
+    listed = it("APOLLOHOSP.NS", "promise_history", "history",
+                history_docs=[{"date": "2026-11-11", "url": "https://nsearchives.nseindia.in/corporate/APOLLOHOSP_11112026095054_transcript_let.pdf"}])
+    out, sk = ladder([bare, listed], {"AEROENTER.NS": {"updated": "2026-11-20"}, "APOLLOHOSP.NS": {"updated": "2026-11-20"}})
+    assert [x["symbol"] for x in out] == ["APOLLOHOSP.NS"]
+    assert sk[NX.HIST_NO_DOCS] == 1
