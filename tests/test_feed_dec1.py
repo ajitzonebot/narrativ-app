@@ -208,3 +208,30 @@ def test_feed_serves_nothing_from_an_unreadable_claims_file(feed):
     r = NX.main(["--task", "catalyst", "--peek", "3"])
     assert "cannot be read" in r["error"] and r["waiting"] == 0
     assert NX.load_claims(NOW) == {"items": {}}                     # the app's lists stay lenient
+
+
+
+def test_usage_run_stops_before_claiming_when_the_budget_is_spent(feed, monkeypatch):  # owner, 1 Dec 2026: usage-driven runs
+    (feed / "theses.json").write_text(json.dumps({"IIFL.NS": {"updated": "2026-11-17", "audit": {"date": "2026-11-17"}}}))
+    asked = []
+
+    def stop(task, run, kind, symbol):
+        asked.append((task, run, kind, symbol))
+        return {"go": False, "reason": "this run's weekly share is spent"}
+    monkeypatch.setattr(NX, "usage_go", stop)
+    r = NX.main(["--task", "catalyst", "--run", "2026-11-30T21:32+05:30", "--usage-run", "2026-11-30T21:32+05:30"])
+    assert r["stop"] is True and r["reason"] == "this run's weekly share is spent" and "item" not in r
+    assert asked == [("catalyst", "2026-11-30T21:32+05:30", "gaps", "IIFL.NS")]
+    assert list((feed / "claims").iterdir()) == []                  # nothing claimed
+    monkeypatch.setattr(NX, "usage_go", lambda *a: {"go": True, "reason": "within budget"})
+    r = NX.main(["--task", "catalyst", "--run", "2026-11-30T21:32+05:30", "--usage-run", "2026-11-30T21:32+05:30"])
+    assert r["item"]["symbol"] == "IIFL.NS"
+
+
+def test_a_failing_usage_check_never_stops_a_run(monkeypatch):
+    import narrativ.usage as U
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(U, "check", boom)
+    assert NX.usage_go("review", "r", "gaps", "A")["go"] is True

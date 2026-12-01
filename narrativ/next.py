@@ -256,11 +256,22 @@ def claim(claims: dict, sym: str, task: str, now: datetime) -> dict:
     return {"items": keep}
 
 
+def usage_go(task: str, run: str, kind: str | None, symbol: str | None) -> dict:
+    """The usage check before an item (narrativ/usage.py); a failure of the check itself never stops a run."""
+    try:
+        from .usage import check
+        return check(task, run, "item", kind, symbol)
+    except Exception as e:  # noqa: BLE001
+        return {"go": True, "reason": f"usage check failed: {type(e).__name__}: {e}"}
+
+
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--task", choices=("review", "catalyst"), required=True)
     ap.add_argument("--peek", type=int, default=0, help="list the first N waiting items; claim nothing")
     ap.add_argument("--run", help="this run's start time (ISO), names its claims file docs/data/claims/<task>-<run>.json")
+    ap.add_argument("--usage-run", help="usage-driven run (narrativ/usage.py): read the account's usage before claiming and stop "
+                    "when the next item would pass this run's budget or the 5%% reserve; pass the run's start time")
     a = ap.parse_args(argv)
     now = datetime.now(IST)
     today = str(now.date())
@@ -289,6 +300,8 @@ def main(argv=None) -> dict:
         r = {**stats, "next": [{"task": x.get("task"), "symbol": x.get("symbol"), "group": _group(x, theses)} for x in items[:a.peek]]}
     elif not items:
         r = {**stats, "none": True}
+    elif a.usage_run and not (u := usage_go(a.task, a.usage_run, _group(items[0], theses), items[0].get("symbol")))["go"]:
+        r = {**stats, "stop": True, "reason": u.get("reason"), "usage": u}  # nothing claimed: the run ends here
     else:
         it = items[0]
         f = run_file(a.task, a.run, now)

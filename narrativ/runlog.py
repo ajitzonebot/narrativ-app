@@ -257,3 +257,39 @@ def completed(days: int = 7, now: datetime | None = None, path: Path | None = No
     out = {"since": cut.date().isoformat(), "days": days, "runs": runs}
     (out_path or DONE).write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
     return out
+
+
+def put(row: dict, path: Path | str = FILE) -> str:
+    """Write this run's line (owner, 1 Dec 2026: the run log is written after every item, so stopping at any point is safe):
+    the line with the same task and start is replaced, else the line is added at the end. Other lines are kept byte for
+    byte. Returns "replaced" or "added"."""
+    p = Path(path)
+    try:
+        lines = p.read_text().splitlines(keepends=True)
+    except OSError:
+        lines = []
+    new = json.dumps(row, ensure_ascii=False) + "\n"
+    for i, ln in enumerate(lines):
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("task") == row.get("task") and r.get("start") == row.get("start"):
+            lines[i] = new if ln.endswith("\n") else new.rstrip("\n")
+            p.write_text("".join(lines))
+            return "replaced"
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(lines) + new)
+    return "added"
+
+
+if __name__ == "__main__":  # python3 -m narrativ.runlog put '<the run's JSON line>'
+    import sys
+    if len(sys.argv) != 3 or sys.argv[1] != "put":
+        raise SystemExit("usage: python3 -m narrativ.runlog put '<JSON line with task and start>'")
+    line = json.loads(sys.argv[2])
+    if not isinstance(line, dict) or not line.get("task") or not line.get("start"):
+        raise SystemExit("the line needs task and start")
+    print(put(line))
