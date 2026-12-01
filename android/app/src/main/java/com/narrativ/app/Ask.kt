@@ -20,20 +20,36 @@ import kotlinx.serialization.decodeFromString
 data class AskSpec(
     val dc: String? = null, val verdict: String? = null, val cv: String? = null,
     val mcapMin: Double? = null, val mcapMax: Double? = null, val setup: String? = null,
-    val industry: String? = null, val sector: String? = null, val inZone: Boolean = false,
+    val industries: List<String> = emptyList(), val sector: String? = null, val inZone: Boolean = false,
     val sort: String? = null,
+    /** Level index (LEVELS) -> 1 good (its top two grades) or -1 bad (its bottom two). */
+    val levels: Map<Int, Int> = emptyMap(),
+    /** Only stocks whose research passed a full review. */
+    val verified: Boolean = false,
+    /** The main reason must name this trigger (P.why): "Promoters buying", "Capacity coming", ... */
+    val trigger: String? = null,
+    /** "top 5": how many to show. */
+    val limit: Int? = null,
 ) {
-    fun isEmpty(): Boolean = this == AskSpec(sort = sort)
+    fun isEmpty(): Boolean = this == AskSpec(sort = sort, limit = limit)
 
     /** The filters in words, as chips under the answer. */
-    fun chips(): List<String> = listOfNotNull(
-        dc?.let { "Decision = $it" }, verdict?.let { "Valuation = $it" }, cv?.let { "Conviction = $it" },
+    fun chips(tiers: Map<String, List<String>> = DEFAULT_TIERS): List<String> = listOfNotNull(
+        if (verified) "Verified by a full review" else null, trigger?.let { "Reason = $it" }, dc?.let { "Decision = $it" }, verdict?.let { "Verdict = $it" }, cv?.let { "Conviction = $it" },
         mcapMin?.let { "Market cap > ₹${fmt(it, 0)} cr" }, mcapMax?.let { "Market cap < ₹${fmt(it, 0)} cr" },
-        setup?.let { "Setup = $it" }, industry?.let { "Industry = $it" }, sector?.let { "Sector = $it" },
-        if (inZone) "Price inside the entry zone" else null, sortWords(sort))
+        setup?.let { "Setup = $it" }, industries.takeIf { it.isNotEmpty() }?.let { "Industry = ${it.joinToString(" or ")}" },
+        sector?.let { "Sector = $it" }, if (inZone) "Price inside the entry zone" else null) +
+        levels.toSortedMap().map { (i, g) -> "${LEVEL_SHORT[i]} = " + gradeNames(i, g, tiers).joinToString(" or ") } + listOfNotNull(sortWords(sort))
 
+    /** This filter with [o]'s filled in where this one has none (a follow-up narrows the list already shown). */
     fun merge(o: AskSpec): AskSpec = AskSpec(dc ?: o.dc, verdict ?: o.verdict, cv ?: o.cv, mcapMin ?: o.mcapMin, mcapMax ?: o.mcapMax,
-        setup ?: o.setup, industry ?: o.industry, sector ?: o.sector, inZone || o.inZone, sort ?: o.sort)
+        setup ?: o.setup, industries.ifEmpty { o.industries }, sector ?: o.sector, inZone || o.inZone, sort ?: o.sort, o.levels + levels, verified || o.verified, trigger ?: o.trigger, limit ?: o.limit)
+}
+
+/** The grade names a good (1: top two) or bad (-1: bottom two) level filter keeps, from the data's tier names. */
+fun gradeNames(level: Int, g: Int, tiers: Map<String, List<String>> = DEFAULT_TIERS): List<String> {
+    val names = tiers[LEVELS[level]] ?: DEFAULT_TIERS[LEVELS[level]].orEmpty()
+    return if (g > 0) names.take(2) else names.drop(3).take(2)
 }
 
 /** Sort keys: score (the app's priority), upside (analysts), mc_asc / mc_desc (market cap), day (today's move). */
@@ -48,25 +64,21 @@ val CONVICTION_LEVELS = listOf("High", "Medium", "Low")
 val SETUP_NAMES = listOf("Breakout", "Pullback", "Base", "No setup")
 
 /** A stock's sector, as the Stocks list groups it. */
-private fun sectorOf(p: P): String? = p.sec ?: p.i?.let { SECTOR_OF[it] }
+fun sectorOf(p: P): String? = p.sec ?: p.i?.let { SECTOR_OF[it] }
 
 object Ask {
     private val MONEY = Regex("""(under|below|less than|upto|up to|<|over|above|more than|>)\s*(?:rs\.?|₹|inr)?\s*([\d,]+(?:\.\d+)?)\s*(lakh crore|lakh cr|k crore|k cr|crores?|cr)?\b""")
 
     /** Whether the question names [name] as whole words ("IT" is not the "it" in "with"). */
-    private fun has(s: String, name: String): Boolean = Regex("""(?<![a-z0-9])${Regex.escape(name.lowercase())}(?![a-z0-9])""").containsMatchIn(s)
+    fun has(s: String, name: String): Boolean = Regex("""(?<![a-z0-9])${Regex.escape(name.lowercase())}(?![a-z0-9])""").containsMatchIn(s)
 
     /** The filters a question names, read from its words (works without a model). */
     fun parse(q: String, picks: List<P>): AskSpec {
         val s = " " + q.lowercase().replace("’", "'") + " "
-        val dc = when {
-            Regex("""\bstrong sells?\b""").containsMatchIn(s) -> "Strong Sell"
-            Regex("""\bnot rated\b""").containsMatchIn(s) -> "Not rated"
-            Regex("""\bbuys?\b""").containsMatchIn(s) -> "Buy"
-            Regex("""\bholds?\b""").containsMatchIn(s) -> "Hold"
-            Regex("""\bsells?\b""").containsMatchIn(s) -> "Sell"
-            else -> null
-        }
+        // the first decision named ("holds that might become buys" asks for Holds)
+        val dc = listOf("Strong Sell" to """\bstrong sells?\b""", "Not rated" to """\bnot rated\b""", "Buy" to """\bbuys?\b""",
+            "Hold" to """\bholds?\b""", "Sell" to """(?<!strong )\bsells?\b""")
+            .mapNotNull { (k, r) -> Regex(r).find(s)?.let { k to it.range.first } }.minByOrNull { it.second }?.first
         val verdict = picks.map { it.vd }.filter { it.isNotBlank() }.distinct().sortedByDescending { it.length }
             .firstOrNull { has(s, it) }
         val cv = CONVICTION_LEVELS.firstOrNull { Regex("""\b${it.lowercase()}[- ]conviction\b""").containsMatchIn(s) }
@@ -83,9 +95,10 @@ object Ask {
             if (m.groupValues[1] in setOf("under", "below", "less than", "upto", "up to", "<")) hi = cr else lo = cr
         }
         val setup = SETUP_NAMES.firstOrNull { Regex("""\b${it.lowercase()}\b""").containsMatchIn(s) }
+        val levels = levelWords(if (verdict != null) s.replace(verdict.lowercase(), " ") else s)
         val inZone = Regex("""entry zone|in (the )?zone|near entry|at entry""").containsMatchIn(s)
-        val industry = picks.mapNotNull { it.i }.distinct().sortedByDescending { it.length }.firstOrNull { has(s, it) }
-        val sector = if (industry != null) null else picks.mapNotNull { sectorOf(it) }.distinct().sortedByDescending { it.length }
+        val industries = industriesIn(q, s, picks)
+        val sector = if (industries.isNotEmpty()) null else picks.mapNotNull { sectorOf(it) }.distinct().sortedByDescending { it.length }
             .firstOrNull { has(s, it) }
         val sort = when {
             Regex("""upside|analyst target""").containsMatchIn(s) -> "upside"
@@ -94,7 +107,72 @@ object Ask {
             Regex("""today's (move|gain)|gainers|moved today""").containsMatchIn(s) -> "day"
             else -> null
         }
-        return AskSpec(dc, verdict, cv, lo, hi, setup, industry, sector, inZone, sort)
+        val verified = Regex("""\bverified\b""").containsMatchIn(s)
+        val trigger = TRIGGERS.firstOrNull { (r, _) -> Regex(r).containsMatchIn(s) }?.second
+        val limit = Regex("""\btop (\d{1,2})\b""").find(s)?.groupValues?.get(1)?.toIntOrNull()
+        return AskSpec(dc, verdict, cv, lo, hi, setup, industries, sector, inZone, sort, levels, verified, trigger, limit)
+    }
+
+    /** Everyday words for the main reasons the data gives (P.why starts with these). */
+    private val TRIGGERS = listOf(
+        """promoters? (are )?(buying|bought|purchas)|insider buying""" to "Promoters buying",
+        """mutual funds? (are )?(buying|entering|adding)|\bmf buying""" to "Mutual funds entering",
+        """capacity (coming|expansion|addition)|new capacity|expanding capacity""" to "Capacity coming",
+        """results? beat|beat (estimates|expectations)|good results""" to "Results beat",
+        """(analyst )?(estimates?|eps) (upgraded|upgrades|raised)|upgrades?""" to "Analyst estimates upgraded",
+        """revenue (accelerating|growing fast)|sales accelerating""" to "Revenue accelerating",
+        """big orders?|order wins?|new orders?""" to "Single order",
+        """buyback""" to "Buyback announced")
+
+    // the seven levels in everyday words (index = LEVELS)
+    private val LEVEL_WORDS = listOf(
+        "stability|stable|safety|balance sheet", "quality|business quality|business|businesses|companies", "valuation|value|valued|price tag",
+        "management|promoters?|governance", "momentum|trend|price trend|chart", "discovery|discovered", "outlook|future|prospects")
+    private const val GOOD = "very strong|good|strong|high|great|excellent|solid|positive|best|top|healthy|improving|rising"
+    private const val BAD = "bad|weak|poor|low|negative|worst|falling|declining|broken|no"
+
+    /** Good / bad level filters a question names: "good outlook but bad momentum", "momentum is weak", "cheap", "low debt". */
+    fun levelWords(s: String): Map<Int, Int> {
+        val out = linkedMapOf<Int, Int>()
+        LEVEL_WORDS.forEachIndexed { i, w ->
+            val m = Regex("""\b($GOOD|$BAD)\s+(?:[a-z]+\s+)?($w)\b""").find(s)?.groupValues?.get(1)
+                ?: Regex("""\b($w)\s+(?:is\s+|are\s+|looks?\s+)?($GOOD|$BAD)\b""").find(s)?.groupValues?.get(2)
+            if (m != null) {
+                val good = Regex("""^($GOOD)$""").matches(m)
+                // a low or high valuation means cheap or dear: the other way round from every other level
+                out[i] = if (i == 2 && (m == "low" || m == "high")) (if (m == "low") 1 else -1) else if (good) 1 else -1
+            }
+        }
+        if (2 !in out) when {
+            Regex("""\b(cheap|cheaper|cheapest|undervalued|bargains?|low p/?e|inexpensive)\b""").containsMatchIn(s) -> out[2] = 1
+            Regex("""\b(expensive|overvalued|costly|pricey|rich valuation|high p/?e)\b""").containsMatchIn(s) -> out[2] = -1
+        }
+        if (0 !in out) when {
+            Regex("""\b(low debt|debt[- ]free|no debt|zero debt|safe)\b""").containsMatchIn(s) -> out[0] = 1
+            Regex("""\b(high debt|heavy debt|risky balance sheet|distressed|fragile)\b""").containsMatchIn(s) -> out[0] = -1
+        }
+        if (4 !in out) when {
+            Regex("""\b(uptrend|going up|price rising|rising price|surging|breaking out)\b""").containsMatchIn(s) -> out[4] = 1
+            Regex("""\b(downtrend|going down|price falling|falling price|beaten[- ]down|crashed|crashing)\b""").containsMatchIn(s) -> out[4] = -1
+        }
+        return out
+    }
+
+    // industry words too general to pick an industry by themselves
+    private val GENERIC = setOf("other", "products", "product", "services", "service", "equipment", "manufacturing", "industrial",
+        "consumer", "diversified", "general", "supplies", "materials", "construction", "trading", "accessories", "infrastructure")
+
+    /** Industries a question names: the whole name, "IT", or a word that starts an industry word ("pharma", "auto", "bank"). */
+    fun industriesIn(raw: String, s: String, picks: List<P>): List<String> {
+        val names = picks.mapNotNull { it.i }.distinct()
+        names.filter { has(s, it) }.takeIf { it.isNotEmpty() }?.let { return it.sortedByDescending { n -> n.length }.take(1) }
+        if (Regex("""\bIT\b""").containsMatchIn(raw) || Regex("""\b(software|tech) (stocks|companies|shares)\b""").containsMatchIn(s))
+            return names.filter { it.startsWith("IT -") }.sorted()
+        val words = Regex("""[a-z]{4,}""").findAll(s).map { it.value }.filter { it !in GENERIC && it !in Typo.COMMON }.toList()
+        return names.filter { n ->
+            val toks = Regex("""[a-z]{4,}""").findAll(n.lowercase()).map { it.value }.filter { it !in GENERIC }.toList()
+            words.any { w -> toks.any { t -> t.startsWith(w) || (w.endsWith("s") && t.startsWith(w.dropLast(1))) } }
+        }.sorted()
     }
 
     /** The stocks the filters keep, sorted. Decisions and verdicts come from the data, never from the model. */
@@ -103,9 +181,11 @@ object Ask {
             (spec.dc == null || p.dc == spec.dc) && (spec.verdict == null || p.vd == spec.verdict) &&
                 (spec.cv == null || p.cv == spec.cv) &&
                 (spec.mcapMin == null || (p.mc ?: -1.0) > spec.mcapMin) && (spec.mcapMax == null || (p.mc != null && p.mc < spec.mcapMax)) &&
-                (spec.setup == null || p.su == spec.setup) && (spec.industry == null || p.i == spec.industry) &&
+                (spec.setup == null || p.su == spec.setup) && (spec.industries.isEmpty() || p.i in spec.industries) &&
                 (spec.sector == null || sectorOf(p) == spec.sector) &&
-                (!spec.inZone || inZone(p) == 0)
+                (!spec.inZone || inZone(p) == 0) &&
+                (!spec.verified || p.vf == "pass") && (spec.trigger == null || p.why?.startsWith(spec.trigger) == true) &&
+                spec.levels.all { (i, g) -> p.tier(i).let { t -> if (g > 0) t in 1..2 else t in 4..5 } }
         }
         return when (spec.sort) {
             "upside" -> kept.sortedByDescending { it.up ?: Double.NEGATIVE_INFINITY }
@@ -130,7 +210,8 @@ object Ask {
     private data class Raw(val decision: String? = null, val valuation: String? = null, val conviction: String? = null,
                            @SerialName("mcap_min_cr") val mcapMinCr: Double? = null, @SerialName("mcap_max_cr") val mcapMaxCr: Double? = null,
                            val setup: String? = null, val industry: String? = null, val sector: String? = null,
-                           @SerialName("in_entry_zone") val inEntryZone: Boolean? = null, val sort: String? = null)
+                           @SerialName("in_entry_zone") val inEntryZone: Boolean? = null, val sort: String? = null,
+                           val good: List<String> = emptyList(), val bad: List<String> = emptyList())
 
     /** The prompt that turns a question into filter fields; every allowed value is listed so nothing else can be named. */
     fun filterPrompt(q: String, picks: List<P>): String {
@@ -148,6 +229,8 @@ object Ask {
             "industry": an industry name the question names
             "in_entry_zone": true when the question asks for stocks inside their entry zone
             "sort": one of ${ASK_SORTS.joinToString()}
+            "good": levels asked to be strong, from ${LEVEL_SHORT.joinToString()}
+            "bad": levels asked to be weak, from ${LEVEL_SHORT.joinToString()}
             Question: $q
         """.trimIndent()
     }
@@ -161,9 +244,11 @@ object Ask {
             dc = pick(r.decision, DECISIONS), verdict = pick(r.valuation, picks.map { it.vd }.filter { it.isNotBlank() }.toSet()),
             cv = pick(r.conviction, CONVICTION_LEVELS),
             mcapMin = r.mcapMinCr?.takeIf { it > 0 }, mcapMax = r.mcapMaxCr?.takeIf { it > 0 },
-            setup = pick(r.setup, SETUP_NAMES), industry = pick(r.industry, picks.mapNotNull { it.i }.toSet()),
+            setup = pick(r.setup, SETUP_NAMES), industries = listOfNotNull(pick(r.industry, picks.mapNotNull { it.i }.toSet())),
             sector = pick(r.sector, picks.mapNotNull { sectorOf(it) }.toSet()), inZone = r.inEntryZone == true,
-            sort = pick(r.sort, ASK_SORTS))
+            sort = pick(r.sort, ASK_SORTS),
+            levels = (r.good.mapNotNull { g -> LEVEL_SHORT.indexOfFirst { it.equals(g.trim(), true) }.takeIf { it >= 0 }?.let { it to 1 } } +
+                r.bad.mapNotNull { b -> LEVEL_SHORT.indexOfFirst { it.equals(b.trim(), true) }.takeIf { it >= 0 }?.let { it to -1 } }).toMap())
     }
 
     // ------------------------------------------------------------ one stock

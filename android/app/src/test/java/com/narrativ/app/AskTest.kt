@@ -23,9 +23,9 @@ class AskTest {
 
     @Test fun wordsBecomeFilters() {
         val s = Ask.parse("Buys under ₹5,000 cr that are undervalued quality, smallest first", all)
-        assertEquals(AskSpec(dc = "Buy", verdict = "Undervalued quality", mcapMax = 5000.0, sort = "mc_asc"), s)
+        assertEquals(AskSpec(dc = "Buy", verdict = "Undervalued quality", mcapMax = 5000.0, sort = "mc_asc"), s)  // the verdict is not also "cheap"
         assertEquals(listOf("ARROWGREEN", "TALBROAUTO"), Ask.apply(s, all).map { it.c })
-        assertEquals(listOf("Decision = Buy", "Valuation = Undervalued quality", "Market cap < ₹5,000 cr", "Smallest first"), s.chips())
+        assertEquals(listOf("Decision = Buy", "Verdict = Undervalued quality", "Market cap < ₹5,000 cr", "Smallest first"), s.chips())
     }
 
     @Test fun unitsAndConviction() {
@@ -38,9 +38,9 @@ class AskTest {
         assertEquals("Healthcare", Ask.parse("buys in healthcare", all).sector)
         assertNull(Ask.parse("buys over 2 key stocks", all).mcapMin)  // "key" is not "k"
         assertNull(Ask.parse("holds under 50 crash", all).mcapMax)
-        val it = listOf(P("TANLA.NS", c = "TANLA", i = "IT", dc = "Buy"))
-        assertNull(Ask.parse("buys with strong momentum", it).industry)  // "IT" is not the "it" in "with"
-        assertEquals("IT", Ask.parse("buys in IT", it).industry)
+        val it = listOf(P("TANLA.NS", c = "TANLA", i = "IT - Software", dc = "Buy"))
+        assertTrue(Ask.parse("buys with strong momentum", it).industries.isEmpty())  // "IT" is not the "it" in "with"
+        assertEquals(listOf("IT - Software"), Ask.parse("buys in IT", it).industries)
     }
 
     @Test fun sortAlone() {

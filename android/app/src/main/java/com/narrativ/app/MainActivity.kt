@@ -60,6 +60,8 @@ sealed class Screen {
     data object Home : Screen()
     data object Market : Screen()
     data object Advanced : Screen()
+    /** Settings › Advanced › Ask test: the Ask question set read on this phone (AskUi.kt). */
+    data object AskTest : Screen()
     data object TrackRecord : Screen()
     data object Money : Screen()
     data class Screener(val preset: String? = null) : Screen()
@@ -424,7 +426,7 @@ fun decodeStack(text: String): List<Screen> = text.lines().filter { it.isNotBlan
         "Home" -> Screen.Home; "Money" -> Screen.Money; "Settings" -> Screen.Settings; "Calendar" -> Screen.Calendar
         "Queue" -> Screen.Queue; "Notes" -> Screen.Notes; "Feedback" -> Screen.Feedback; "Sources" -> Screen.Sources
         "Pipeline" -> Screen.Pipeline; "Refresh" -> Screen.Refresh; "Alerts" -> Screen.Alerts; "Tracking" -> Screen.Tracking
-        "Portfolio" -> Screen.Portfolio; "Search" -> Screen.Search; "Market" -> Screen.Market; "Advanced" -> Screen.Advanced; "TrackRecord" -> Screen.TrackRecord; "Dates" -> Screen.Dates
+        "Portfolio" -> Screen.Portfolio; "Search" -> Screen.Search; "Market" -> Screen.Market; "Advanced" -> Screen.Advanced; "AskTest" -> Screen.AskTest; "TrackRecord" -> Screen.TrackRecord; "Dates" -> Screen.Dates
         "Funnel" -> Screen.Funnel
         "Screener" -> Screen.Screener(f.getOrNull(1)?.ifBlank { null })
         "Stock" -> f.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { Screen.Stock(it) }
@@ -505,6 +507,7 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             "dates" -> st.go(Screen.Dates)
             "funnel" -> st.go(Screen.Funnel)
             "queue" -> { st.tab(Screen.Settings); st.go(Screen.Advanced); st.go(Screen.Queue) }
+            "asktest" -> { st.tab(Screen.Settings); st.go(Screen.Advanced); st.go(Screen.AskTest) }
             "quadrant" -> { st.tab(Screen.Home); st.go(Screen.Market); st.go(Screen.Quadrant("Leading", false)) }
         }
         when {
@@ -515,7 +518,7 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             startRoute?.startsWith("tab:") == true -> st.go(Screen.Stock(startRoute.removePrefix("tab:").substringBefore("@")))
             startRoute?.startsWith("why:") == true -> startRoute.removePrefix("why:").let { s -> AppRef.openWhy = s; st.go(Screen.Stock(s)) }
             // Ask Narrativ.ai (CI shots): the sheet open on Stocks, or on a stock, with its suggested question n asked
-            startRoute?.startsWith("ask") == true -> {
+            startRoute != null && Regex("""ask([:@].*)?""").matches(startRoute) -> {  // not "asktest", the test screen
                 val arg = startRoute.removePrefix("ask").removePrefix(":")
                 if (arg.substringBefore("@").isBlank()) st.tab(Screen.Screener()) else st.go(Screen.Stock(arg.substringBefore("@")))
                 st.askSeed = arg.substringAfter("@", "").toIntOrNull(); st.showAsk = true
@@ -570,6 +573,7 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
                 Screen.Home -> HomeScreen(st)
                 Screen.Money, Screen.Market -> MoneyScreen(st)
                 Screen.Advanced -> AdvancedScreen(st)
+                Screen.AskTest -> AskTestScreen(st)
                 Screen.TrackRecord -> TrackRecordScreen(st)
                 is Screen.Screener -> ScreenerScreen(st, s.preset)
                 Screen.Settings -> SettingsScreen(st)

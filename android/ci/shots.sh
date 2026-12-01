@@ -12,7 +12,7 @@ ROUTES=(home screener market quadrant portfolio settings track advanced data rel
 for i in 0 1 2 3 4 5 6 7 8; do ROUTES+=("tab:TALBROAUTO.NS@$i"); done
 ROUTES+=("tab:SAHYADRI.NS@7" "tab:SAHYADRI.NS@8")
 # feedback #149-#153 cases: SATIN Discovery (institutions bar), MARKSANS Summary, Management, Outlook
-ROUTES+=("ask@2" "ask:CAPLIPOINT.NS@0" "ask:TALBROAUTO.NS@1")  # Ask Narrativ.ai: filters, and a stock's own data
+ROUTES+=("ask@1" "ask:CAPLIPOINT.NS@0" "ask:TALBROAUTO.NS@3" "asktest")  # Ask Narrativ.ai: a filter question, a stock's data, the question set
 ROUTES+=("stock:IIFL.NS" "why:SATIN.NS" "stock:SATIN.NS" "tab:SATIN.NS@6" "tab:MARKSANS.NS@0" "tab:MARKSANS.NS@4" "tab:MARKSANS.NS@7")
 # LOOKS="paper classic" shoots every route once per look (files prefixed paper_ / classic_); empty = as the app opens
 for look in ${LOOKS:-default}; do

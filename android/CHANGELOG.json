@@ -1,5 +1,31 @@
 [
  {
+  "version": "2.33.11",
+  "date": "2026-12-01",
+  "changes": [
+   {
+    "type": "improved",
+    "text": "On a stock's page, Ask answers about that stock only; from any other screen it answers about any stock or list"
+   },
+   {
+    "type": "improved",
+    "text": "Ask Narrativ.ai is now a conversation: it remembers the chat, so \"it\", \"the first one\" and \"only the cheap ones\" work, and asks back with choices to tap when a question is unclear"
+   },
+   {
+    "type": "improved",
+    "text": "Ask understands typos and everyday words (cheap, low debt, beaten down, pharma, IT) and filters on all seven levels, like \"good outlook but weak momentum\""
+   },
+   {
+    "type": "new",
+    "text": "Ask answers what a company does, how it's going, its risks, plans, valuation, momentum and other levels from the stock's own page, several in one question, and compares two stocks side by side"
+   },
+   {
+    "type": "new",
+    "text": "Thumbs up or down on each answer; thumbs down sends feedback with the question and how it was read. Settings › Advanced › Ask test runs the question set on the phone"
+   }
+  ]
+ },
+ {
   "version": "2.33.10",
   "date": "2026-12-01",
   "changes": [

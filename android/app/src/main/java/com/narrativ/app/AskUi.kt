@@ -11,6 +11,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -67,6 +75,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /** Gemini Nano on the phone (ML Kit Prompt API, Android AICore): nothing leaves the phone and the app ships no model. */
 enum class NanoState { CHECKING, READY, DOWNLOADABLE, DOWNLOADING, NONE }
@@ -114,11 +123,6 @@ object Nano {
     } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
 }
 
-/** One turn of the conversation: the question, then the answer's lines, stocks, filter chips and sources. */
-private data class AskTurn(val q: String, val lines: List<String> = emptyList(), val stocks: List<P> = emptyList(), val total: Int = 0,
-                           val chips: List<String> = emptyList(), val from: List<String> = emptyList(), val note: String? = null,
-                           val pending: Boolean = false, val syms: List<String> = emptyList())
-
 /** The Narrativ mark (the launcher icon's rising line and dot) in [color]. */
 @Composable
 fun NarrativMark(color: Color, modifier: Modifier = Modifier) = Canvas(modifier) {
@@ -148,66 +152,139 @@ fun AskButton(st: AppState, modifier: Modifier = Modifier) {
     }
 }
 
-/** The Ask sheet: on a stock page it answers about that stock, elsewhere it filters the stock list. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One turn: the question, the answer, Gemini Nano's plain-words version of a typed stock answer, and how it was read. */
+internal data class AskTurn(val q: String, val reply: AskReply? = null, val composed: String? = null, val key: String = "",
+                           val viaModel: Boolean = false)
+
+/** The conversation, kept while the app runs (closing the sheet does not forget it). */
+object AskSession {
+    internal val turns = mutableStateListOf<AskTurnHolder>()
+    var memory by mutableStateOf(AskMemory())
+    fun clear() { turns.clear(); memory = AskMemory() }
+}
+
+/** A question and, once answered, its turn. */
+class AskTurnHolder internal constructor(internal val q: String) {
+    internal var turn by mutableStateOf<AskTurn?>(null)
+}
+
+/** Reads and answers one question: the app's rules first; Gemini Nano reads what they cannot, and writes a typed stock
+ *  answer in plain words, kept only when its numbers match the data. */
+private val turnLock = kotlinx.coroutines.sync.Mutex()
+
+/** One turn at a time, so each reads the memory the previous one left. */
+private suspend fun runTurn(st: AppState, d: AskData, q: String, typed: Boolean): AskTurn = turnLock.withLock { turnNow(st, d, q, typed) }
+
+private suspend fun turnNow(st: AppState, d: AskData, q: String, typed: Boolean): AskTurn {
+    val mem = AskSession.memory
+    var r = AskEngine.read(q, d, mem)
+    var viaModel = false
+    val ready = typed && (if (Nano.state == NanoState.CHECKING) Nano.check() else Nano.state) == NanoState.READY
+    if (ready && r.kind == Reading.Kind.HELP) {
+        val prompt = AskModel.readPrompt(q, d, mem)
+        var m = AskModel.fromModel(Nano.ask(prompt), d, mem)
+        if (m == null) m = AskModel.fromModel(Nano.ask("$prompt\n(Reply with the JSON object only.)"), d, mem)
+        if (m != null) { r = AskEngine.scoped(m.copy(fixes = r.fixes), mem); viaModel = true }
+    }
+    val texts = r.stocks.associateWith { StockText.of(st.detail(it)) }
+    val reply = AskEngine.respond(r, d, mem) { texts[it] }
+    var composed: String? = null
+    if (ready && r.kind == Reading.Kind.STOCK) {
+        val facts = reply.blocks.filterIsInstance<AskBlock.Text>().map { listOfNotNull(it.label, it.text).joinToString(": ") } + reply.facts
+        val a = Nano.ask(AskModel.answerPrompt(q, facts))
+        if (a != null && !a.contains("NO_ANSWER") && Ask.numbersHold(a, facts)) composed = a
+    }
+    AskSession.memory = reply.memory
+    return AskTurn(q, reply, composed, r.key(), viaModel)
+}
+
+/** The Ask sheet: a conversation about the app's data; on a stock page "it" is that stock. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AskSheet(st: AppState) {
-    val picks = st.picks?.picks.orEmpty()
+    val pf = st.picks ?: return
+    val d = remember(pf) { AskData(pf.picks, pf.tiers.ifEmpty { DEFAULT_TIERS }) }
     val stock = (st.current as? Screen.Stock)?.symbol?.let { st.pick(it) }
-    val turns = remember(stock?.s) { mutableStateListOf<AskTurn>() }
+    // on a stock's page Ask answers about that stock only; elsewhere about anything
+    LaunchedEffect(stock?.s) { val m = AskSession.memory; val want = m.copy(focus = stock?.s ?: m.focus, lock = stock?.s); if (want != m) AskSession.memory = want }
+    LaunchedEffect(Unit) { Nano.check() }
     var text by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    LaunchedEffect(Unit) { Nano.check() }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val close = { st.showAsk = false }
-    val sugg = if (stock != null) listOf("Why ${stock.dc ?: "this rating"}?", "What's the weak spot?", "What's next?")
-    else listOf("Buys inside their entry zone", "High conviction Buys", "Buys under ₹5,000 cr, smallest first")
+    val turns = AskSession.turns
 
-    /** [pick]: the suggested question's index (answered from the data at once); null for a typed question. */
-    fun answer(q: String, pick: Int? = null) {
+    fun ask(q: String, typed: Boolean) {
         if (q.isBlank()) return
-        val i = turns.size
-        turns.add(AskTurn(q, pending = true))
-        scope.launch {
-            // only a typed question waits for the status check (a quick call; it never downloads)
-            val ok = pick == null && (if (Nano.state == NanoState.CHECKING) Nano.check() else Nano.state) == NanoState.READY
-            val done = if (stock != null) answerStock(q, stock, pick, ok) else answerList(q, picks, ok)
-            if (i < turns.size) turns[i] = done
+        val h = AskTurnHolder(q.trim())
+        turns.add(h)
+        scope.launch { h.turn = runTurn(st, d, q.trim(), typed) }
+    }
+    val sugg = if (stock != null) listOf("What does it do?" to "what does ${stock.c} do", "Why ${stock.dc ?: "this rating"}?" to "why is ${stock.c} rated ${(stock.dc ?: "this way").lowercase()}",
+        "Is it cheap?" to "is ${stock.c} cheap", "What could go wrong?" to "${stock.c} risks")
+    else listOf("Verified Buys" to "verified buys", "Good outlook, weak momentum" to "stocks with good outlook but weak momentum",
+        "Cheap Buys" to "cheap buys", "Buys under ₹5,000 cr" to "buys under 5000 cr")
+    LaunchedEffect(Unit) { st.askSeed?.let { n -> sugg.getOrNull(n)?.let { st.askSeed = null; ask(it.second, typed = false) } } }
+    LaunchedEffect(turns.size, turns.lastOrNull()?.turn) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.size) }
+
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = close,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (Look.paper) C.bg else C.card,
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 8.dp).size(36.dp, 4.dp).clip(rr(2.dp)).background(C.hi.copy(alpha = 0.25f))) }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).then(if (Look.paper) Modifier.pageBackground() else Modifier).imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                T("Ask Narrativ.ai", 19.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                T("Reading: " + (stock?.c ?: "Stocks list"), 12.sp, C.dim, maxLines = 1)
+                if (turns.isNotEmpty()) T("New chat", 12.sp, C.blue, FontWeight.SemiBold, modifier = Modifier.clip(rr(10.dp))
+                    .clickable { AskSession.clear(); stock?.let { AskSession.memory = AskMemory(focus = it.s, lock = it.s) } }.padding(horizontal = 6.dp, vertical = 4.dp))
+                Icon(Icons.Rounded.Close, "Close", tint = C.dim, modifier = Modifier.clip(CircleShape).clickable(onClick = close).padding(2.dp).size(22.dp))
+            }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                item {
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        sugg.forEach { (l, q) -> AskChip(l, outline = true) { ask(q, typed = false) } }
+                    }
+                }
+                items(turns.size) { i ->
+                    val h = turns[i]
+                    AskTurnView(st, h.q, h.turn, close) { q -> ask(q, typed = false) }
+                }
+                item { NanoLine(stock != null) }
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding().fillMaxWidth().clip(rr(20.dp))
+                .border(1.dp, C.line, rr(20.dp)).background(C.card).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val send = { ask(text, typed = true); text = ""; focus.clearFocus() }
+                BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = C.white, fontSize = 15.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(C.blue),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner -> if (text.isEmpty()) T(if (stock != null) "Ask about ${stock.c}…" else "Ask about stocks…", 15.sp, C.dim); inner() })
+                Box(Modifier.size(36.dp).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Rounded.Send, "Ask", tint = C.blue, modifier = Modifier.size(20.dp))
+                }
+            }
         }
     }
-    LaunchedEffect(Unit) { st.askSeed?.let { n -> sugg.getOrNull(n)?.let { st.askSeed = null; answer(it, n) } } }
+}
 
-    BottomSheet(close, "Ask Narrativ.ai", aside = "Reading: " + (stock?.c ?: "Stocks list"), feedback = false) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            sugg.forEachIndexed { n, s -> AskChip(s, outline = true) { answer(s, n) } }
+/** Whether Gemini Nano is helping, with the one-tap download when Android offers it. */
+@Composable
+private fun NanoLine(onStock: Boolean) {
+    val dataOnly = if (onStock) "answers come from the stock's data, read by the app." else "questions are read by the app's own rules."
+    when (Nano.state) {
+        NanoState.NONE -> T("Gemini Nano is not on this phone: $dataOnly", 12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        NanoState.DOWNLOADABLE -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            T("Gemini Nano reads unusual wording and writes answers in plain words. Android downloads it once (Wi-Fi is best). Until then $dataOnly",
+                12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+            T("Download", 13.sp, C.blue, FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).clip(rr(14.dp))
+                .border(1.dp, C.blue, rr(14.dp)).clickable { Nano.download() }.padding(horizontal = 10.dp, vertical = 5.dp))
         }
-        turns.forEach { t -> AskTurnView(st, t, close) }
-        val dataOnly = if (stock != null) "answers come from the stock's data only." else "answers use the app's filters, read from your words."
-        when (Nano.state) {
-            NanoState.NONE -> T("Typed questions use Gemini Nano on the phone, which this phone does not offer: $dataOnly",
-                12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.padding(top = 10.dp))
-            NanoState.DOWNLOADABLE -> Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("Typed questions use Gemini Nano, which Android downloads once (Wi-Fi is best). Until then $dataOnly",
-                    12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                T("Download", 13.sp, C.blue, FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).clip(rr(14.dp))
-                    .border(1.dp, C.blue, rr(14.dp)).clickable { Nano.download() }.padding(horizontal = 10.dp, vertical = 5.dp))
-            }
-            NanoState.DOWNLOADING -> T("Android is downloading Gemini Nano. Until it finishes, $dataOnly",
-                12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.padding(top = 10.dp))
-            else -> Unit
-        }
-        Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(rr(20.dp)).border(1.dp, C.line, rr(20.dp)).background(C.card)
-            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = C.white, fontSize = 15.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(C.blue),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { answer(text); text = ""; focus.clearFocus() }),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner -> if (text.isEmpty()) T(if (stock != null) "Ask about ${stock.c}…" else "Ask about stocks…", 15.sp, C.dim); inner() })
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable { answer(text); text = ""; focus.clearFocus() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.Send, "Ask", tint = C.blue, modifier = Modifier.size(20.dp))
-            }
-        }
+        NanoState.DOWNLOADING -> T("Android is downloading Gemini Nano. Until it finishes, $dataOnly", 12.sp, C.dim, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+        else -> Unit
     }
 }
 
@@ -220,73 +297,113 @@ private fun AskChip(label: String, outline: Boolean, onClick: (() -> Unit)? = nu
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AskTurnView(st: AppState, t: AskTurn, close: () -> Unit) {
+private fun AskTurnView(st: AppState, q: String, t: AskTurn?, close: () -> Unit, ask: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            T(t.q, 14.sp, C.bg, modifier = Modifier.clip(rr(14.dp)).background(C.blue).padding(horizontal = 12.dp, vertical = 8.dp))
+            T(q, 14.sp, C.bg, modifier = Modifier.clip(rr(14.dp)).background(C.blue).padding(horizontal = 12.dp, vertical = 8.dp))
         }
-        if (t.pending) { T("Reading…", 13.sp, C.dim); return@Column }
-        t.lines.forEach { T(it, 14.sp, lineHeight = 20.sp) }
-        if (t.stocks.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(rr(6.dp)).border(1.dp, C.line, rr(6.dp))) {
-            t.stocks.forEachIndexed { n, p ->
-                Row(Modifier.fillMaxWidth().clickable { close(); st.go(Screen.Stock(p.s)) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T(p.c, 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
-                        T(listOfNotNull(p.mc?.let { "₹${fmt(it, 0)} cr" }, p.cv?.let { "conviction $it" }, p.vd.ifBlank { null }).joinToString(" · "),
-                            12.sp, C.dim, maxLines = 1)
-                    }
-                    T("₹" + fmt(p.p, 2), 14.sp)
-                }
-                if (n < t.stocks.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).size(1.dp).background(C.line))
-            }
+        if (t?.reply == null) { T("Reading…", 13.sp, C.dim); return@Column }
+        val r = t.reply
+        var showData by remember(t) { mutableStateOf(t.composed == null) }
+        t.composed?.let { T(it, 14.sp, lineHeight = 20.sp) }
+        if (t.composed != null) T(if (showData) "Hide the data" else "Show the data", 12.sp, C.blue, FontWeight.SemiBold,
+            modifier = Modifier.clip(rr(8.dp)).clickable { showData = !showData }.padding(vertical = 2.dp))
+        if (showData) r.blocks.forEach { b -> AskBlockView(st, b, r.memory, close) }
+        if (r.choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            r.choices.forEach { c -> AskChip(c.label, outline = true) { ask(c.q) } }
         }
-        if (t.total > t.stocks.size) T("…and ${t.total - t.stocks.size} more.", 12.sp, C.dim)
-        if (t.chips.isNotEmpty() || t.from.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            T(if (t.chips.isNotEmpty()) "Filters used:" else "From:", 11.sp, C.dim, modifier = Modifier.padding(top = 2.dp))
-            (t.chips + t.from).forEach { AskChip(it, outline = false) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOfNotNull(r.note, if (t.viaModel) "Read with Gemini Nano." else null, if (t.composed != null) "Written by Gemini Nano from the data; its numbers match it." else null)
+                .joinToString(" ").takeIf { it.isNotBlank() }?.let { T(it, 11.sp, C.dim, lineHeight = 15.sp, modifier = Modifier.weight(1f)) }
+                ?: Spacer(Modifier.weight(1f))
+            var thanked by remember(t) { mutableStateOf(false) }
+            Icon(Icons.Rounded.ThumbUp, "Good answer", tint = if (thanked) C.blue else C.dim,
+                modifier = Modifier.size(28.dp).clip(CircleShape).clickable { thanked = true }.padding(5.dp))
+            Icon(Icons.Rounded.ThumbDown, "Wrong answer: send feedback", tint = C.dim,
+                modifier = Modifier.size(28.dp).clip(CircleShape).clickable { close(); st.openFeedback("Ask · \"$q\" · read as ${t.key}") }.padding(5.dp))
         }
-        if (t.syms.isNotEmpty()) Row {
-            T("Show these ${t.total} in Stocks", 13.sp, C.bg, FontWeight.SemiBold, modifier = Modifier.clip(rr(17.dp)).background(C.blue)
-                .clickable {
-                    close()
-                    st.go(Screen.Screener("syms:Ask Narrativ.ai|" + t.syms.joinToString(",")))
-                }.padding(horizontal = 14.dp, vertical = 8.dp))
-            Spacer(Modifier.width(1.dp))
-        }
-        t.note?.let { T(it, 12.sp, C.dim, lineHeight = 16.sp) }
     }
 }
 
-private const val SHOWN = 8
-
-/** A list question: filters from the words (and Gemini Nano when the words name fewer than two), stocks from the data. */
-private suspend fun answerList(q: String, picks: List<P>, nano: Boolean): AskTurn {
-    val words = Ask.parse(q, picks)
-    val spec = if (nano && words.chips().size < 2) words.merge(Ask.fromModel(Nano.ask(Ask.filterPrompt(q, picks)), picks)) else words
-    if (spec.isEmpty() && spec.sort == null) return AskTurn(q, listOf("I could not find a filter in that question. Try a decision, valuation, conviction, setup, sector or market cap, like \"Hold stocks in Healthcare under ₹2,000 cr\"."))
-    val all = Ask.apply(spec, picks)
-    val head = if (all.isEmpty()) "No stock matches these filters." else "${all.size} of ${picks.size} stocks match" + (if (all.size > SHOWN) ". The first $SHOWN:" else ":")
-    return AskTurn(q, listOf(head), all.take(SHOWN), all.size, spec.chips(), syms = all.map { it.s })
+@Composable
+private fun AskBlockView(st: AppState, b: AskBlock, mem: AskMemory, close: () -> Unit) {
+    when (b) {
+        is AskBlock.Text -> Column {
+            b.label?.let { PaperLabel(it.uppercase(), C.dim, 10.sp, modifier = Modifier.padding(bottom = 2.dp)) }
+            T(b.text, 14.sp, lineHeight = 20.sp)
+        }
+        is AskBlock.Stocks -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (b.syms.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(rr(6.dp)).border(1.dp, C.line, rr(6.dp))) {
+                b.syms.mapNotNull { st.pick(it) }.forEachIndexed { n, p ->
+                    Row(Modifier.fillMaxWidth().clickable { close(); st.go(Screen.Stock(p.s)) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T(p.c, 14.sp, weight = FontWeight.SemiBold, maxLines = 1)
+                            T(listOfNotNull(p.dc, p.mc?.let { "₹${fmt(it, 0)} cr" }, p.vd.ifBlank { null }).joinToString(" · "), 12.sp, C.dim, maxLines = 1)
+                        }
+                        T("₹" + fmt(p.p, 2), 14.sp)
+                    }
+                    if (n < b.syms.lastIndex) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(C.line))
+                }
+            }
+            if (b.total > b.syms.size) T("…and ${b.total - b.syms.size} more.", 12.sp, C.dim)
+            if (b.chips.isNotEmpty()) T("Filters: " + b.chips.joinToString(" · "), 11.sp, C.dim, lineHeight = 15.sp)
+            if (b.total > 0) T("Show ${if (b.total == 1) "it" else "these ${b.total}"} in Stocks", 13.sp, C.bg, FontWeight.SemiBold,
+                modifier = Modifier.clip(rr(17.dp)).background(C.blue).clickable {
+                    close(); st.go(Screen.Screener("syms:Ask Narrativ.ai|" + mem.list.joinToString(",")))
+                }.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+        is AskBlock.Table -> Column(Modifier.fillMaxWidth()) {
+            (listOf(b.head) + b.rows).forEachIndexed { ri, row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    row.forEachIndexed { ci, cell ->
+                        val win = (ri - 1 to ci) in b.better
+                        T(cell, if (ri == 0 || ci == 0) 11.sp else 13.sp, if (ci == 0 || ri == 0) C.dim else if (win) TierC.darkGreen else C.white,
+                            if (ri == 0 || win) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(if (ci == 0) 0.9f else 1f))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+            }
+        }
+    }
 }
 
-private val WHY_FROM = listOf("Decision", "Reason", "Entry zone", "Scores", "Dates to watch")
-
-/** A stock question: a suggested one ([pick] 0 why, 1 weak spot, 2 next) from the stock's data; a typed one from Gemini Nano,
- *  kept only when every number in it matches the stock's data. */
-private suspend fun answerStock(q: String, p: P, pick: Int?, nano: Boolean): AskTurn = when {
-    pick == 0 -> AskTurn(q, Ask.why(p), from = WHY_FROM)
-    pick == 1 -> AskTurn(q, Ask.weakSpot(p), from = listOf("Scores"))
-    pick == 2 -> AskTurn(q, Ask.next(p), from = listOf("Dates to watch"))
-    !nano -> AskTurn(q, Ask.why(p), from = WHY_FROM, note = "Typed questions need Gemini Nano on the phone; this is what ${p.c}'s data says.")
-    else -> {
-        val r = Nano.ask(Ask.stockPrompt(q, p))
-        when {
-            r == null || r.contains("NO_ANSWER") -> AskTurn(q, listOf("Narrativ.ai's data does not answer that." +
-                (p.up?.let { u -> " The average analyst target is ${fmt(u, 1)}% above today's price" + (p.na?.let { n -> " ($n analysts)." } ?: ".") } ?: "")))
-            !Ask.numbersHold(r, Ask.facts(p)) -> AskTurn(q, Ask.why(p), from = WHY_FROM,
-                note = "The model's answer had a number, date or percentage that does not match ${p.c}'s data, so it is not shown; this is what the data says.")
-            else -> AskTurn(q, listOf(r), from = listOf("${p.c}'s data"), note = "Written by Gemini Nano from ${p.c}'s data; its numbers, dates and percentages match the data.")
+/** Settings › Advanced › Ask test: the question set read on this phone, by the app's rules and by Gemini Nano. */
+@Composable
+fun AskTestScreen(st: AppState) {
+    val pf = st.picks
+    val d = remember(pf) { pf?.let { AskData(it.picks, it.tiers.ifEmpty { DEFAULT_TIERS }) } }
+    var rules by remember { mutableStateOf<List<Pair<AskCases.Case, String>>?>(null) }
+    var model by remember { mutableStateOf<List<Triple<AskCases.Case, String, Long>>?>(null) }
+    var running by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(d) { d?.let { dd -> rules = AskCases.ALL.map { c -> c to AskEngine.read(c.q, dd, c.memory()).key() } }; Nano.check() }
+    AccScreen(st, "Ask test", context = "Ask test") {
+        item {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ok = rules?.count { it.first.want == it.second }
+                T("App rules: ${ok ?: "…"} of ${AskCases.ALL.size} read as intended", 15.sp, weight = FontWeight.SemiBold)
+                rules?.filter { it.first.want != it.second }?.forEach { (c, got) -> T("\"${c.q}\": read as $got, want ${c.want}", 12.sp, C.dim, lineHeight = 16.sp) }
+                T("Gemini Nano: ${Nano.state.name.lowercase()}", 13.sp, C.dim)
+                if (Nano.state == NanoState.READY && d != null) T(if (running) "Running…" else "Run the set through Gemini Nano", 13.sp, C.blue, FontWeight.SemiBold,
+                    modifier = Modifier.clip(rr(14.dp)).border(1.dp, C.blue, rr(14.dp)).clickable(enabled = !running) {
+                        running = true
+                        scope.launch {
+                            model = AskCases.ALL.map { c ->
+                                val mem = c.memory()
+                                val t0 = System.currentTimeMillis()
+                                val r = AskModel.fromModel(Nano.ask(AskModel.readPrompt(c.q, d, mem)), d, mem)?.let { AskEngine.scoped(it, mem) }
+                                Triple(c, r?.key() ?: "no reading", System.currentTimeMillis() - t0)
+                            }
+                            running = false
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 6.dp))
+                model?.let { m ->
+                    T("Gemini Nano: ${m.count { it.first.want == it.second }} of ${m.size} read as intended · ${m.map { it.third }.average().toLong()} ms a question",
+                        15.sp, weight = FontWeight.SemiBold)
+                    m.filter { it.first.want != it.second }.forEach { (c, got, _) -> T("\"${c.q}\": read as $got, want ${c.want}", 12.sp, C.dim, lineHeight = 16.sp) }
+                }
+            }
         }
     }
 }

@@ -119,6 +119,9 @@ fun AdvancedScreen(st: AppState) {
                     visual = { runs?.takeIf { it.size >= 2 }?.let { MiniRuns(it.reversed().takeLast(11)) } },
                     badge = last?.problems?.takeIf { it > 0 })
                 HLineDivider(Modifier.padding(horizontal = 14.dp))
+                AdvRow(Icons.Rounded.QuestionAnswer, "Ask test", { st.go(Screen.AskTest) }, null,
+                    "The Ask question set, read on this phone")
+                HLineDivider(Modifier.padding(horizontal = 14.dp))
                 AdvRow(Icons.Rounded.CalendarMonth, "Checkpoint calendar", { st.go(Screen.Calendar) }, if (ndue > 0) C.amber else null, "$ndue due · $n45 in 45 days", visual = {
                     if (ndue + n45 > 0) SegmentedBar(listOf(Segment(ndue.toDouble(), TierC.yellow), Segment(n45.toDouble(), C.grey)), Modifier.width(56.dp), height = 8.dp, legend = SegLegend.None)
                 })
