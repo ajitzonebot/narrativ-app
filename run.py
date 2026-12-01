@@ -258,6 +258,8 @@ def main(limit: int | None) -> None:
              to_check=", ".join((prices.LAST_SPLITS.get("candidates") or [])[:10]) or None,
              relisted=", ".join(f"{a} from {c}" for a, _b, c in (prices.LAST_SPLITS.get("relisted") or [])[:10]) or None,
              prelisting=", ".join(f"{a} from {b}" for a, b in (prices.LAST_SPLITS.get("prelisting") or [])[:10]) or None,
+             demergers=prices.LAST_SPLITS.get("demergers"),
+             demerged=", ".join(f"{a} {b} x{c}" for a, b, c in (prices.LAST_SPLITS.get("demerged") or [])[:10]) or None,
              error=prices.LAST_SPLITS.get("error"))  # scalars only: the app reads each source as {key: JsonPrimitive}
     bench = px.pop(config.BENCHMARK, None)
     bench_close = bench["Close"] if bench is not None else pd.Series(dtype=float)
@@ -761,6 +763,7 @@ def main(limit: int | None) -> None:
     try:
         pb_moves = PBK.Moves({s: px[s]["Close"] for s in syms if s in px}, ind_of, bench_close)
         pb_acts = CF.splits()  # split / bonus ratios from the exchanges' corporate actions (the split repair's list)
+        pb_dem = CF.demergers()  # demerger ex-dates from the same list
         pb_cand: dict = {}
         for x in prices.LAST_SPLITS.get("candidates") or []:  # "SYM 2024-01-01 x2.0 (ex ...)": moves the split check left to verify
             a_ = str(x).split()
@@ -791,7 +794,7 @@ def main(limit: int | None) -> None:
             try:
                 large = s.endswith(".NS") and ((nsed.get("idx") or {}).get(s[:-3]) or [None])[0] in ("Nifty 50", "Nifty 100")
                 pbr[s] = PBK.explain(px[s]["Close"], moves=pb_moves, sym=s, large=large, volume=px[s].get("Volume"),
-                                     ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s),
+                                     ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s), demergers=pb_dem.get(s),
                                      research=(theses.get(s) or {}).get("price_break"), today=today)
                 PBK.apply(ev[s]["L"], pbr[s])
             except Exception as e:  # noqa: BLE001

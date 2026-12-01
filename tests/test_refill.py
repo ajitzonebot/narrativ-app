@@ -124,6 +124,8 @@ def repo(tmp_path, monkeypatch):
     (d / "memory.json").write_text(json.dumps({"stocks": []}))
     (d / "stocks" / "S.NS.json").write_text(json.dumps({"events": [{"date": "2026-11-25", "sev": "green", "text": "order"}]}))
     (d / "packs" / "F.NS.json").write_text(json.dumps({"docs_checked": True, "readable_docs": 1}))
+    for s in ("P.NS", "Q.NS"):  # a price break is served only with something to read in its pack (issue log b7923a00e1)
+        (d / "packs" / f"{s}.json").write_text(json.dumps({"docs_checked": True, "events": [{"url": f"https://x/{s}.pdf"}]}))
     (d / "price_breaks.json").write_text(json.dumps({"date": TODAY, "items": [
         {"symbol": "P.NS", "good": True, "line": "Unexplained: down 35%.", "window": ["2026-06-01", TODAY]},
         {"symbol": "Q.NS", "good": False, "line": "Unexplained: down 40%.", "window": ["2026-05-01", TODAY]}]}))

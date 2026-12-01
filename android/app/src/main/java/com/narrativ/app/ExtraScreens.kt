@@ -34,6 +34,8 @@ val QUEUE_TASKS = linkedMapOf(
     "review_flag" to ("Check a flag" to "Opens a filing that raised a warning and says whether it matters."),
     "recheck" to ("Recheck" to "New results since Narrativ.ai's notes: updates them."),
     "promise_history" to ("Promise history" to "Reads past earnings calls: what management promised and whether it delivered."),
+    "price_break" to ("Why the price fell" to "The price fell with no cause in our data: reads the latest filings and news for one."),
+    "grade" to ("Grade targets" to "Forward targets past their due date: checks the filings and marks each met or missed."),
     "audit" to ("Audit" to "Re-checks a stock already rated Buy against its latest filing."),
     "triage" to ("Quick look" to "Decides whether a stock is worth a full read."),
     "scan" to ("First read" to "Narrativ.ai reads the latest filings for the first time."),

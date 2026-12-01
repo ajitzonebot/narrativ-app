@@ -630,7 +630,8 @@ private fun sourceRows(h: Health, u: HealthU): List<SrcRow> {
 
 // ---------------------------------------------------------------- a07 Research queue
 /** Queue task -> colour (task names and meanings are in QUEUE_TASKS). */
-private val TASK_COLOR get() = mapOf("review" to TierC.lightGreen, "review_flag" to C.amber, "recheck" to C.grey, "enrich" to C.muted, "promise_history" to C.muted)
+private val TASK_COLOR get() = mapOf("review" to TierC.lightGreen, "review_flag" to C.amber, "recheck" to C.grey, "enrich" to C.muted, "promise_history" to C.muted,
+    "price_break" to C.amber, "grade" to C.grey)
 fun queueTaskColor(task: String?): Color = TASK_COLOR[task] ?: C.dim
 fun queueTaskName(task: String?): String = (QUEUE_TASKS[task] ?: QUEUE_TASKS.getValue("scan")).first
 
@@ -655,9 +656,9 @@ fun ResearchQueueScreen(st: AppState) {
         enabled = search.isBlank())
     // owner, 28 Nov 2026: the tabs and search stay put; the two lists move side by side like the stock screen's pages (SwipePages)
     Column(Modifier.fillMaxSize().pageBackground()) {
-        TopBar(st, "Research queue", "Queue", q?.let { "${it.items.size} waiting · queue of ${shortDate(it.date)}" }, actions = { InfoButton { info = true } })
+        TopBar(st, "Research queue", "Queue", q?.let { "${it.waiting ?: it.items.size} waiting · queue of ${shortDate(it.date)}" }, actions = { InfoButton { info = true } })
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("waiting" to "Waiting ${q?.items?.size ?: 0}", "completed" to "Completed $nDone").forEach { (k, lab) ->
+            listOf("waiting" to "Waiting ${q?.waiting ?: q?.items?.size ?: 0}", "completed" to "Completed $nDone").forEach { (k, lab) ->
                 Box(Modifier.weight(1f).clip(rr(10.dp)).background(if (tab == k) C.teal else C.card)
                     .clickable { if (tab != k) cs.go(if (k == "completed") -1 else 1, toWaiting, toDone) }.padding(vertical = 9.dp),
                     contentAlignment = Alignment.Center) { T(lab, 13.sp, if (tab == k) C.onAccent else C.dim, if (tab == k) FontWeight.SemiBold else FontWeight.Normal) }
@@ -693,10 +694,10 @@ private fun LazyListScope.waitingList(st: AppState, q: QueueFile?, qFilter: Stri
     // owner, 27 Nov 2026: no "All N done by" heading or task chart; one filter button; rows by expected time, first to last
     val etas = queueEtas(q.items.map { it.task })
     val rows = q.items.indices.map { q.items[it] to etas.getOrNull(it)?.first }
-        .filter { (it, _) -> qFilter == "All" || (it.task ?: "scan") == qFilter }
+        .filter { (it, _) -> qFilter == "All" || it.kind == qFilter }
         .sortedBy { (_, e) -> e }
     item {
-        val mix = q.items.groupingBy { it.task ?: "scan" }.eachCount()
+        val mix = q.items.groupingBy { it.kind }.eachCount()
         FilterMenu(listOf(Triple("All", "All", q.waiting ?: q.items.size)) + mix.entries.sortedByDescending { it.value }.map { Triple(it.key, queueTaskName(it.key), it.value) },
             qFilter, { k -> queueTaskColor(k) }) { onQFilter(it) }
     }
@@ -741,10 +742,10 @@ fun FilterMenu(options: List<Triple<String, String, Int>>, selected: String, col
  *  show why the item sits at this position, what will be done and the item's details. */
 @Composable
 private fun QueueRow(st: AppState, it: QItem, eta: java.time.LocalDateTime?) {
-    val col = queueTaskColor(it.task)
+    val col = queueTaskColor(it.kind)
     // one count everywhere: a full review says "Review N of M" (its place among pending reviews, as on the stock page);
     // other tasks keep their own name, with no competing number
-    val label = (if (it.task == "review") queueLabel(st, it.symbol) else null) ?: queueTaskName(it.task)
+    val label = (if (it.task == "review") queueLabel(st, it.symbol) else null) ?: queueTaskName(it.kind)
     val canOpen = it.whyPos != null || !it.reason.isNullOrBlank()
     var open by remember(it.symbol, it.task) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
@@ -914,7 +915,7 @@ fun etaWords(t: java.time.LocalDateTime): String {
 fun QueueInfoSheet(onDismiss: () -> Unit) {
     BottomSheet(onDismiss, "What the queue means") {
         PaperLabel("Waiting", size = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
-        QUEUE_TASKS.filterKeys { it in setOf("review", "recheck", "enrich", "review_flag", "promise_history") }.forEach { (k, v) ->
+        QUEUE_TASKS.filterKeys { it in setOf("review", "recheck", "enrich", "review_flag", "promise_history", "price_break", "grade") }.forEach { (k, v) ->
             Column(Modifier.padding(vertical = 4.dp)) { T(v.first, 13.sp, queueTaskColor(k), FontWeight.SemiBold); T(v.second, 12.sp, C.muted, lineHeight = 16.sp) }
         }
         PaperLabel("Completed · results", size = 11.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))

@@ -84,10 +84,15 @@ def _iso(s: str | None) -> date | None:
 
 
 # One warm-up per NSE host per run (narrativ/sameday.py; owner, 30 Nov 2026): a new NSESession takes a copy of the cookies
-# the last warm-up on its host set, while they are younger than WARM_MINUTES and none has expired, instead of two more GETs
+# the last warm-up on its host set, while they are younger than WARM_MINUTES and none has expired, instead of another page GET
 # (the daily run opened ~15 sessions, ~30 warm-up requests). A 401 / 403 still warms the session itself and replaces the
 # shared cookies, as before. In memory only: a new process (run) always warms once. NARRATIV_FRESH=0: every session warms.
 WARM_MINUTES = 30
+# Warm-up pages (issue log e14b955870, 30 Nov 2026: nse_api 16 of 82 requests refused, one 403 per session): the home page
+# "/" answers 403 (AkamaiGHost) to every scripted GET, whatever the headers (checked 1 Dec 2026 on both hosts), while the
+# filings page answers 200 and sets the cookies (nsit, _abck, bm_sz) the API needs. So the warm-up is that page alone; a
+# second page only when it fails.
+WARM_PAGES = ("/companies-listing/corporate-integrated-filing", "/market-data/live-equity-market")
 _warm_lock = threading.Lock()
 _warm_jar: dict[str, tuple[float, list]] = {}  # host base url -> (time of the warm-up, cookies it set)
 
@@ -121,7 +126,7 @@ class NSESession:
         self._warm(shared=True)
 
     def _warm(self, base=None, shared=False):
-        """Cookies for `base` (www.nseindia.com by default): two page GETs, or with `shared` a copy of the cookies a
+        """Cookies for `base` (www.nseindia.com by default): a page GET (WARM_PAGES), or with `shared` a copy of the cookies a
         warm-up on the same host set earlier in this run (WARM_MINUTES)."""
         base = base or BASE
         if shared and sameday.enabled():
@@ -133,12 +138,14 @@ class NSESession:
                 return
         netlog.cache("nse_api", fetched=1)
         ok = False
-        for u in (base + "/", base + "/companies-listing/corporate-integrated-filing"):
+        for p in WARM_PAGES:  # the first page that answers 200 sets the cookies; the next only when it did not
             try:
-                r = self.s.get(u, timeout=20)
-                ok = ok or getattr(r, "status_code", 0) == 200
+                r = self.s.get(base + p, timeout=20)
+                ok = getattr(r, "status_code", 0) == 200
             except Exception:  # noqa: BLE001
                 pass
+            if ok:
+                break
         if ok:  # share only cookies from a warm-up that worked (code review, 30 Nov 2026)
             _keep_cookies(base, getattr(self.s, "cookies", None) or [])
 

@@ -37,7 +37,16 @@ import kotlinx.serialization.json.JsonPrimitive
                                val complete: List<String> = emptyList(), val checks: List<String> = emptyList(),
                                val events: List<QEvent> = emptyList(), val targets: List<QTarget> = emptyList(),
                                val overdue: List<QOverdue> = emptyList(), val flags: List<String> = emptyList(),
-                               val requested: Boolean = false)
+                               val requested: Boolean = false,
+                               /** Queue group (price_break, price_break_other, grade, history, ...); null in older files. */
+                               val group: String? = null) {
+    /** What the row is about: price-break and grading items run as enrich / recheck tasks but read as their own kind (feedback #383). */
+    val kind: String get() = when (group) {
+        "price_break", "price_break_other" -> "price_break"
+        "grade" -> "grade"
+        else -> task ?: "scan"
+    }
+}
 @Serializable data class QEvent(val date: String? = null, val type: String? = null, val sev: String? = null, val text: String? = null,
                                 val url: String? = null)
 @Serializable data class QTarget(val status: String? = null, val text: String? = null, val date: String? = null)

@@ -192,7 +192,7 @@ def test_feed_serves_price_breaks_after_rechecks_and_before_first_studies():
              {"symbol": "B.NS", "task": "enrich", "pos": "price_break_other", "first_study": True, "reason": "price broken with no visible cause: x"},
              {"symbol": "A.NS", "task": "recheck", "pos": "price_break", "reason": "price broken with no visible cause (a good stock ...): x"},
              {"symbol": "C.NS", "task": "recheck", "pos": "stale"}]
-    out, _ = NX.ladder({"date": "2026-11-28", "items": items}, {}, {"A.NS": {}, "C.NS": {}}, {}, lambda s: {"docs_checked": True, "readable_docs": 1},
+    out, _ = NX.ladder({"date": "2026-11-28", "items": items}, {}, {"A.NS": {}, "C.NS": {}}, {}, lambda s: {"docs_checked": True, "readable_docs": 1, "documents": [{"url": "https://x/d.pdf"}]},
                        "catalyst", "2026-11-28", now)
     assert [x["symbol"] for x in out] == ["C.NS", "A.NS", "B.NS", "F.NS"]
     assert RQ.pos_group({"reason": "price broken with no visible cause: x"}) == "price_break_other"  # no "(a good stock" marker: the other group

@@ -104,3 +104,21 @@ def test_exchange_news_query_is_a_watch_not_a_fraud_red():  # YESBANK 16 Nov 202
     assert classify(q) == ("Exchange query on a news report", "watch")
     assert classify("The Exchange has sought clarification with reference to significant movement in price")[1] == "info"
     assert classify("Forensic audit initiated by the lenders")[1] == "red"
+
+
+def test_old_queue_recheck_on_an_unlinked_red_is_not_served():  # 5b56412333: CHOLAFIN served from a queue built before #301
+    from datetime import datetime
+
+    from narrativ import next as NX
+    now, today = datetime(2026, 11, 29, 16, 0, tzinfo=NX.IST), "2026-11-29"
+    dash = {"date": "2026-11-17", "type": "Regulatory action", "sev": "red", "url": "-", "category": "Suspension of Trading",
+            "text": "trading in Non-Convertible Debentures of Cholamandalam ... shall be suspended (ISIN No. INE121A07RO8)"}
+    linked = {**dash, "url": "https://nsearchives.nseindia.com/corporate/X_order.pdf"}
+    reason = "bad news filed since the last research: check kill switches and the thesis"
+    items = [{"symbol": "CHOLAFIN.NS", "task": "recheck", "reason": reason, "events": [dash]},  # no pos: an old queue
+             {"symbol": "B.NS", "task": "recheck", "pos": "bad_news", "reason": reason, "events": [dash, linked]},
+             {"symbol": "C.NS", "task": "recheck", "pos": "bad_news", "reason": reason, "events": [{**dash, "url": None}]}]
+    got, sk = NX.ladder({"date": "2026-11-27", "items": items}, {}, {"CHOLAFIN.NS": {}, "B.NS": {}, "C.NS": {}}, {}, {}.get,
+                        "catalyst", today, now)
+    assert [x["symbol"] for x in got] == ["B.NS"]
+    assert sk["bad news without a filing link (nothing to quote)"] == 2

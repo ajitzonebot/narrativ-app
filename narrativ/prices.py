@@ -2,6 +2,7 @@ import json
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import cast
 
 import pandas as pd
 import yfinance as yf
@@ -68,7 +69,8 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
     exchange's PREV_CLOSE, which NSE adjusts for splits, bonus and rights: a gap beyond TOL re-bases the stored
     history by that ratio (prices x ratio, volume / ratio). Nothing is re-downloaded for corporate actions. BSE's file does not
     adjust it (A1L, bonus 3:1 ex 31 Dec 2025: PrvsClsgPric 1932.90, close 507.40; VGL, Rs 5 -> Rs 2 ex 27 Nov 2026: 52.62 -> 21.12)
-    and NSE's does not for a demerger (VEDL 30 Apr 2026: 773.60 -> 271.55): .BO splits and bonus issues come from repair_splits().
+    and NSE's does not for a demerger (VEDL 30 Apr 2026: 773.60 -> 271.55): .BO splits and bonus issues come from repair_splits(),
+    demergers from repair_demergers().
     Yahoo is used only for symbols with no stored history (new to the universe) or a gap longer than the window;
     symbols Yahoo has nothing for are retried weekly. Ordinary dividends are not adjusted (as on the exchanges)."""
     from .bhav import bse as bse_day, index as idx_day, nse as nse_day
@@ -201,18 +203,25 @@ def download_cached(symbols: list[str], period: str = "5y", **_) -> dict[str, pd
     try:  # splits and bonus issues the previous-close check missed (feedback #281): from NSE's and BSE's corporate actions lists
         from . import corpfil as _cf
         st_cf = _cf._load()
-        if ns and not (st_cf.get("sb") or {}).get("asof"):  # first run with the split list: load it now, not one run later
+        sb_cf = st_cf.get("sb") or {}
+        if ns and (not sb_cf.get("asof") or sb_cf.get("v") != _cf.SB_VERSION):  # first run with the list (or its new kinds): load it now
             _cf._splits(ns, st_cf, today)
             _cf.STORE.parent.mkdir(parents=True, exist_ok=True)
             _cf.STORE.write_text(json.dumps(st_cf, separators=(",", ":")))
         relisted = cut_relisted(store, _cf.relistings())
         acts = _cf.splits()
         fixed = repair_splits(store, acts, applied)
+        dem = _cf.demergers()
+        demerged = repair_demergers(store, dem, applied)
         LAST_SPLITS.update({"actions": sum(len(v) for v in acts.values()), "repaired": fixed, "skipped": dict(SPLIT_SKIPS),
-                            "relisted": relisted, "candidates": list(SPLIT_CANDIDATES)})
+                            "relisted": relisted, "candidates": list(SPLIT_CANDIDATES),
+                            "demergers": sum(len(v) for v in dem.values()), "demerged": demerged})
         meta["applied"] = sorted(applied)[-5000:]
         if fixed:
             print(f"[prices] splits / bonus repaired: {', '.join(f'{a} {b} x{c}' for a, b, c in fixed[:20])}")
+        if demerged:
+            print(f"[prices] demergers re-based (the ex-date fall taken as the value spun off): "
+                  f"{', '.join(f'{a} {b} x{c}' for a, b, c in demerged[:20])}")
         if relisted:
             print(f"[prices] history before trading recommenced after a resolution plan dropped: "
                   f"{', '.join(f'{a} (plan {b}, trading from {c})' for a, b, c in relisted[:20])}")
@@ -290,6 +299,58 @@ def repair_splits(store: dict, actions: dict, applied: set) -> list:
             store[sym] = df
             applied.add(key)
             out.append([sym, ex, round(k, 4)])
+    return out
+
+
+def repair_demergers(store: dict, demergers: dict, applied: set) -> list:
+    """Re-base the history before a demerger ex-date (demergers {symbol: [ex date]}, narrativ/corpfil.demergers()). The exchange
+    subject gives no ratio and neither NSE's previous close nor Yahoo adjusts a demerger (VEDL.NS, ex 30 Apr 2026: 773.60 ->
+    271.55 in both), so the fall from the close before the ex-date to the close on it is taken as the value spun off (as
+    scripts/delisted_history.py adjust() does): open / high / low / close before the ex-date x (close on it / close before),
+    volume unchanged (the share count does not change). Only a fall beyond SEAM_BAND (more than 25%) is re-based: a smaller one
+    cannot be told from a day's trading, and an adjusted history shows no such fall, so a repair is never applied twice (the jump
+    decides, as in repair_splits()). When the exchange-file window re-reads the raw bars before the ex-date, the older history,
+    re-based by an earlier run, is re-based again; the rise of about the same ratio this leaves where the window begins (WINDOW_DAYS
+    before the ex-date at most) is taken back, as _seam() does for splits. Returns [[symbol, ex date, ratio]]."""
+    cols4 = ["Open", "High", "Low", "Close"]
+    out = []
+    for sym, exs in demergers.items():
+        df = store.get(sym)
+        if df is None or not len(df):
+            continue
+        df = df.sort_index()
+        df = df[~df.index.duplicated(keep="last")]
+        done = False
+        for ex in sorted(set(exs)):
+            t = pd.Timestamp(ex)
+            before, after = df[df.index < t], df[df.index >= t]
+            if not len(before) or not len(after):
+                continue
+            c0, c1 = float(before["Close"].iloc[-1]), float(after["Close"].iloc[0])
+            if c1 <= 0 or c0 / c1 <= SEAM_BAND[1]:
+                continue
+            k = c0 / c1
+            df = df.astype("float64")
+            m = df.index < t
+            df.loc[m, cols4] = df.loc[m, cols4] / k
+            c, ix = df["Close"], pd.DatetimeIndex(df.index)
+            lo = t - pd.Timedelta(days=WINDOW_DAYS + 1)
+            for i in range(len(c) - 1, 0, -1):  # the window seam, newest first
+                d = cast(pd.Timestamp, ix[i])
+                if d >= t or c.iloc[i] <= 0:
+                    continue
+                if d < lo:
+                    break
+                r = float(c.iloc[i - 1]) / float(c.iloc[i])
+                if r < 1 and abs(r * k - 1) <= SPLIT_TOL:
+                    w = df.index < d
+                    df.loc[w, cols4] = df.loc[w, cols4] * k
+                    break
+            applied.add(f"{sym}|{ex}|dm")
+            out.append([sym, ex, round(k, 4)])
+            done = True
+        if done:
+            store[sym] = df
     return out
 
 

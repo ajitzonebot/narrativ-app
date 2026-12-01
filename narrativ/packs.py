@@ -174,13 +174,38 @@ def _pdf_bytes(url: str, ns) -> bytes | None:
 LINK = re.compile(r"(?:https?://|www\.)[^\s<>()\"']+", re.I)
 EXCHANGE = re.compile(r"nseindia\.|bseindia\.", re.I)
 DOC_WORDS = re.compile(r"transcript|presentation|concall|con-call|earnings|investor", re.I)
+# A web address that wraps across lines in a letter's text (issue log bb67be18da, CAPLIPOINT 19 Aug 2026: ".../Q1-FY-27-Earnings-"
+# then "Call-Transcript.pdf" on the next line). Joined only when the first part is cut mid-path (a path after the host, no file
+# ending) and the next line starts with path characters only that end in a document ending; a sentence on the next line is
+# never joined.
+_DOC_END = re.compile(r"\.(pdf|html?|aspx?|php|docx?|pptx?|xlsx?)$", re.I)
+_PATH_PART = re.compile(r"[A-Za-z0-9._~%/+=&?#-]+")
+_URL_TAIL = re.compile(r"[\s.,;:]+$")
+
+
+def text_links(txt: str | None) -> list[str]:
+    """Web addresses in a letter's text, an address wrapped onto the next line joined back, markdown escapes ("\\_" in docling
+    text) removed."""
+    out: list[str] = []
+    for m in LINK.finditer(txt or ""):
+        u = m.group(0)
+        rest = (txt or "")[m.end():]
+        if "/" in re.sub(r"^(https?://)?[^/]*", "", u, flags=re.I) and not _DOC_END.search(u.rstrip(".,;:")) \
+                and not u.endswith((".", ",", ";", ":")) and re.match(r"[ \t]*\r?\n", rest):
+            nxt = re.match(r"[ \t]*\r?\n[ \t]*(\S+)", rest)
+            tok = _URL_TAIL.sub("", nxt.group(1)) if nxt else ""
+            if tok and _PATH_PART.fullmatch(tok) and _DOC_END.search(tok) and "//" not in tok and not tok.lower().startswith("www."):
+                u += tok
+        out.append(u.replace("\\", ""))
+    return out
 
 
 def letter_links(url: str, ns, txt: str | None) -> list[str]:
     """Links in a cover letter (PDF link annotations, then web addresses in its text), PDFs and document-like names first."""
     f = TXT / (hashlib.sha1(url.encode()).hexdigest() + ".links")
-    if f.exists():
-        return json.loads(f.read_text())
+    if f.exists():  # links cached before wrapped addresses were joined (bb67be18da): a cut address gives way to the whole one
+        cached, joined = json.loads(f.read_text()), clean_links(text_links(txt))
+        return clean_links(joined + [c for c in cached if not any(j != c and j.startswith(c) for j in joined)])[:5]
     found = []
     try:
         pdf = _pdf_bytes(url, ns)
@@ -194,7 +219,7 @@ def letter_links(url: str, ns, txt: str | None) -> list[str]:
                         found.append(str(u))
     except Exception as e:  # noqa: BLE001
         print(f"[packs] links {url[-50:]}: {str(e)[:80]}")
-    out = clean_links(found + [u for u in LINK.findall(txt or "")])
+    out = clean_links(found + text_links(txt))
     TXT.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(out[:5]))
     return out[:5]
@@ -399,15 +424,52 @@ CALL_HELD = re.compile(r"(?:has|have|had) (?:conducted|held|hosted)\b.{0,40}?(?:
                        r"investor call|analyst call|analysts? meet)", re.I)
 
 
+# A call scheduled "in connection with the financial results" carries the results rule too, and holds no statements
+CALL_NOTICE = re.compile(r"(?:is|are|will be) (?:scheduled|to be held|being held|organi[sz]ed)\b.{0,80}?(?:con\.? ?call|concall|"
+                         r"conference call|earnings call|investor call|analyst call|analysts? meet|investor meet)|"
+                         r"(?:con\.? ?call|concall|conference call|earnings call|investor call|analyst call|analysts? meet|investor meet)"
+                         r"\b.{0,40}?(?:is|are|will be) (?:scheduled|to be held|being held)|"
+                         r"(?:audio|video) recording|webcast|"
+                         # nor is the notice of the board meeting that will consider the results
+                         r"\b(?:to|will|shall) consider\b|intimation of (?:the )?board meeting|board meeting intimation|"
+                         r"prior intimation", re.I)
+# Within one results day the full filing (the board meeting outcome with the statements) comes before the extracts filed
+# with it: issue log 472c9f8342 (MANAKSTEEL 14 Nov 2026: "Key Financial Highlights" filed 40 minutes after the outcome, both
+# naming the results; the highlights won the tie) and 0e2a35f14c (WAAREEENER 27 Oct 2026: the outcome's subject names only
+# the board meeting, the press release filed with it names the results, so no row carried the results rule).
+RESULTS_PART = re.compile(r"highlight|press release|media release|presentation|newspaper|publication|extract|summary|"
+                          r"snapshot|fact ?sheet", re.I)
+FULL_RESULTS = re.compile(r"outcome of (?:the )?board meeting|financial results? for the (?:quarter|period|half|year)|"
+                          r"(?:submitted|approved|considered|enclos\w*)\b.{0,120}?financial results", re.I)
+# a filing that reports the results approved or submitted is the results, whatever call or next meeting it also announces
+BOARD_OUTCOME = re.compile(r"outcome of (?:the )?board meeting", re.I)
+FILED = re.compile(r"outcome of (?:the )?board meeting|(?:submitted|approved|enclos\w*)\b.{0,120}?financial results", re.I)
+RESULTS_NAMED = re.compile(r"financial results|un-?audited|audited results|limited review", re.I)
+OUTCOME = re.compile(r"outcome", re.I)
+RESULTS_BATCH_DAYS = 3  # filings this close to the newest results filing belong to the same results
+
+
 def _results_doc(sym: str, ann_st: dict, today: date, days: int = 150) -> dict | None:
     """Latest results filing (PDF) announced on NSE: source of the notes and the auditor's review report. A letter that
-    reports a call held (CALL_HELD) is not one, even when its text names the results."""
+    reports a call held (CALL_HELD) or scheduled (CALL_NOTICE) is not one, even when its text names the results. Among the
+    filings of the latest results day(s) the full filing (the board meeting outcome) is chosen over highlights, press
+    releases and presentations; a board meeting outcome filed the same day as a filing naming the results counts as the
+    results filing even when its own subject names only the meeting."""
     since = str(today - timedelta(days=days))
-    rows = [r for r in (ann_st.get("rows") or {}).get(sym, []) if len(r) > 5 and r[5] == RESULTS_RULE and r[3] and r[0] >= since
-            and str(r[3]).lower().endswith(".pdf") and not CALL_HELD.search(f"{r[1] or ''} {r[2] or ''}")]
+    pdfs = [(r, f"{r[1] or ''} {r[2] or ''}") for r in (ann_st.get("rows") or {}).get(sym, [])
+            if len(r) > 5 and r[3] and r[0] >= since and str(r[3]).lower().endswith(".pdf")]
+    pdfs = [(r, s) for r, s in pdfs if not CALL_HELD.search(s) and not (CALL_NOTICE.search(s) and not FILED.search(s))]
+    named_days = {r[0] for r, s in pdfs if r[5] == RESULTS_RULE or RESULTS_NAMED.search(s)}
+    rows = [(r, s) for r, s in pdfs if r[5] == RESULTS_RULE or (r[0] in named_days and OUTCOME.search(s) and not RESULTS_PART.search(s))]
     if not rows:
         return None
-    d, cat, txt, url, *_ = max(rows, key=lambda r: r[0])
+    first = str(date.fromisoformat(max(r[0] for r, _ in rows)) - timedelta(days=RESULTS_BATCH_DAYS))
+
+    def rank(x):
+        r, s = x
+        part = bool(RESULTS_PART.search(f"{s} {str(r[3]).rsplit('/', 1)[-1]}")) and not BOARD_OUTCOME.search(s)
+        return (not part, not part and bool(FULL_RESULTS.search(s)), r[0])
+    d, cat, txt, url, *_ = max((x for x in rows if x[0][0] >= first), key=rank)[0]
     return {"kind": "results", "date": d, "title": (txt or cat)[:140], "url": url}
 
 
@@ -556,6 +618,44 @@ def doc_basis(docs: list[dict]) -> tuple[int, int, str | None]:
 def first_study(q: dict, theses: dict) -> bool:
     """A never-studied stock's item (narrativ/next.py _group): the quick check first."""
     return q.get("pos") == "first_study" or (q.get("task") == "enrich" and q.get("symbol") not in theses)
+
+
+# ---------- Why the price is down (issue log b7923a00e1, 1 Dec 2026) ----------
+# A price-break item asks why the stock fell since its 52-week high close; a "still unknown" answer must list the documents
+# read (narrativ/pricebreak.verify). The item carries `filings` only for the stocks of run.py's exchange records (research,
+# requests, the top 80 of the funnel) and never `events`, and a pack held only call transcripts and presentations (results
+# for reviews, results and annual report for first studies): about 90 packs of 1 Dec 2026 held nothing to read. Its pack
+# now also holds the latest results filing and the stock's announcements filed since the fall began.
+PB_EVENTS = 30          # announcements in a price-break pack, newest first
+PB_DAYS = 365           # the window when the item does not say when the fall began
+
+
+def price_break(q: dict) -> bool:
+    """An item that asks why the price is down: groups price_break / price_break_other, or any item carrying the ask."""
+    from .requeue import PB_GROUPS
+    return q.get("pos") in PB_GROUPS or bool(q.get("price_break"))
+
+
+def pb_window(q: dict, today: date) -> str:
+    """The day the item's fall began (requeue.pb_since), else PB_DAYS before `today`."""
+    from .requeue import pb_since
+    return pb_since(q) or str(today - timedelta(days=PB_DAYS))
+
+
+def pb_events(sym: str, ann_st: dict, rec: dict | None, since: str) -> list[dict]:
+    """The stock's announcements filed on or after `since` with a link, newest first (PB_EVENTS): the announcement store
+    (every typed row, info included: narrativ/announcements.recent_events) and the stock's memory record (BSE-only stocks,
+    stocks the store does not hold)."""
+    from . import announcements as ANN
+    rows = ANN.recent_events(ann_st, sym, limit=None, info=True) if (ann_st.get("rows") or {}).get(sym) else []
+    out, seen = [], set()
+    for e in sorted(rows + list((rec or {}).get("events") or []), key=lambda e: str(e.get("date") or ""), reverse=True):
+        u = str(e.get("url") or "")
+        if not u.startswith("http") or u in seen or str(e.get("date") or "")[:10] < since:
+            continue
+        seen.add(u)
+        out.append({k: e.get(k) for k in ("date", "type", "sev", "text", "category", "url") if e.get(k) is not None})
+    return out[:PB_EVENTS]
 
 
 def _docs_for(sym: str, ann_st: dict, ex: dict, today: date, transcripts: int = 2, days: int = 400) -> list[dict]:
@@ -798,9 +898,10 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
                  and k not in ((theses.get(s) or {}).get("flag_reviews") or {})]
         docs, thin = [], []
         review = q.get("task") in ("audit", "review") or bool(q.get("requested"))
+        pbk = price_break(q)  # why the price is down: its results filing too (b7923a00e1)
         checked = time.time() - t0 < max_minutes * 60  # documents looked for (else the time budget ran out first)
         if checked:
-            rd = _results_doc(s, ann_st, today) if review else None
+            rd = _results_doc(s, ann_st, today) if review or pbk else None
             if rd:
                 ns = ns or NSESession()
                 txt, pages = _text(rd["url"], ns)
@@ -906,7 +1007,9 @@ def build(queue: list[dict], today: date, ann_st: dict, ex: dict, dec: dict, ev:
                 "open_promises": [{"id": p.get("id"), "promise": p.get("promise"), "due": p.get("due"), "status": p.get("status")}
                                   for p in th.get("promises", []) if p.get("status") in ("pending", "raised", "unverified")],
                 "checkpoints": [c for c in (mem.get(s) or {}).get("checkpoints", []) if c.get("status") in ("open", "due")][:8],
-                "events": q.get("events") or [], "filings": q.get("filings") or []}
+                "events": q.get("events") or [], "filings": q.get("filings") or (ex.get(s) or {}).get("filings") or []}
+        if pbk and not pack["events"]:  # why the price is down: what the stock filed since the fall began (b7923a00e1)
+            pack["events"] = pb_events(s, ann_st, mem.get(s), pb_window(q, today))
         if call:
             pack["latest_call"] = {k: v for k, v in call.items() if k != "brief"}
             if call.get("brief") and review:
@@ -1146,6 +1249,8 @@ def fingerprint(q: dict, ann_st: dict, ex: dict, today: date, Mx: dict, dec: dic
         docs.append(_results_doc(s, ann_st, today))
     if first_study(q, theses):
         docs += [_results_doc(s, ann_st, today), annual_report_doc(s, ann_st, today, None, fetch=False)]
+    if price_break(q):  # its results filing; its announcements since the fall began are in `pb_events` below
+        docs.append(_results_doc(s, ann_st, today))
     key = {"v": PACK_VERSION, "task": q.get("task"), "group": q.get("pos"), "requested": bool(q.get("requested")),
            "reason": _NUMS.sub("#", str(q.get("reason") or "")),
            "docs": [[d.get("kind"), d.get("url"), d.get("date"), (docling.get(d.get("url")) or {}).get("at"),
@@ -1155,6 +1260,8 @@ def fingerprint(q: dict, ann_st: dict, ex: dict, today: date, Mx: dict, dec: dic
                         [str(g)[:2] for g in dec.get("gates") or []]],
            "levels": {k: (lv or {}).get("name") for k, lv in (L or {}).items()},
            "research": str((theses.get(s) or {}).get("updated") or "")}
+    if price_break(q):
+        key["pb_events"] = [e["url"] for e in pb_events(s, ann_st, None, pb_window(q, today))]
     return hashlib.sha1(json.dumps(key, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
 
 

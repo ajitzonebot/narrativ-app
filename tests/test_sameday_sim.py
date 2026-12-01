@@ -316,10 +316,10 @@ def test_first_run_same_with_helper_on_and_off(net):
     on = net("on", True, 1)[0]
     assert _data(on) == _data(off)
     # the first run of the day fetches every file and list, as before; only the NSE warm-ups are shared within the run
-    # (one per host per run: 2 page GETs instead of 2 per session)
+    # (one per host per run: 1 page GET instead of 1 per session)
     assert {s: n for s, n in on["_requests"].items() if s != "nse_api"} == {s: n for s, n in off["_requests"].items() if s != "nse_api"}
-    sessions = (off["_requests"]["nse_api"] - on["_requests"]["nse_api"]) // 2 + 1
-    assert off["_requests"]["nse_api"] - on["_requests"]["nse_api"] == 2 * (sessions - 1) and sessions >= 10
+    sessions = off["_requests"]["nse_api"] - on["_requests"]["nse_api"] + 1
+    assert sessions >= 10
     assert on["universe"][1]["asof"] == str(TD) and on["surveillance"]["AAA"]["asm"] == 2  # recorded inputs were read
 
 
@@ -338,7 +338,7 @@ def test_second_run_same_day_reuses_with_the_same_outputs(net):
     print(f"\n{'endpoint':<56}{'before':>8}{'after':>8}")
     for e in sorted(set(eb) | set(ea)):
         print(f"{e:<56}{eb.get(e, 0):>8}{ea.get(e, 0):>8}")
-    assert a.get("nse_api", 0) == 2  # one warm-up (2 page GETs); every list read in the last hour reused
+    assert a.get("nse_api", 0) == 1  # one warm-up (1 page GET); every list read in the last hour reused
     assert a.get("nse_archives", 0) == TODAY_PROBE and a.get("bse", 0) == 0 and a.get("ibbi", 0) == 0 and a.get("other", 0) == 0
     assert a.get("company_site", 0) == 0  # the dead document link is not asked again within the window
     assert sum(a.values()) < sum(b.values())

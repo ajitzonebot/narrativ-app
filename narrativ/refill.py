@@ -92,7 +92,8 @@ def candidates(theses: dict, research: dict, picks: dict, mem: dict, today: date
                 continue
             g = bool(x.get("good"))
             yield "price_break", base(s, "recheck" if s in theses else "enrich", "price_break" if g else "price_break_other",
-                                      PBK.reason(x, g), price_break=x["line"], **({} if s in theses else {"first_study": True}))
+                                      PBK.reason(x, g), price_break=x["line"], **PBK.since_field(x),
+                                      **({} if s in theses else {"first_study": True}))
     # 5. first studies: in the funnel, never studied, enough data; the free readers' dated finds first, then priority
     from .next import first_study_item
     first = [p for s, p in rows.items() if not p.get("out") and s not in theses and p.get("vd") != "Not enough data"]

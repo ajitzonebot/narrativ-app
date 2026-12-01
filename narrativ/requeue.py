@@ -17,6 +17,7 @@ re-sorted again, and the light refill runs once more. The result goes into docs/
 `queue_only`, `filings`) for the Worker's queue watch, whose extra daily run stays the last resort.
 """
 import json
+import re
 from pathlib import Path
 
 from . import config
@@ -146,6 +147,49 @@ def no_driver_held(th: dict | None, filings: list | None, today: str) -> bool:
     except ValueError:
         return False
     return age < config.RECENT_RESEARCH_DAYS and not new_documents(filings, nd)
+
+
+PB_GROUPS = ("price_break", "price_break_other")
+PB_RESEARCH_DAYS = 30  # = pricebreak.RESEARCH_DAYS (pricebreak imports pandas; the feed stays light)
+_PB_SINCE = re.compile(r"fell since (\d{1,2} [A-Z][a-z]{2} \d{4})")
+
+
+def pb_since(it: dict) -> str | None:
+    """The fall's window start (ISO date) of a price-break queue item: `price_break_since` (set since 1 Dec 2026), else
+    read from the reason the daily run wrote ("Find why it fell since 15 Apr 2026", pricebreak.reason), or from the ask an
+    item of another group carries (`price_break`)."""
+    from datetime import datetime
+    s = str(it.get("price_break_since") or "")[:10]
+    if s:
+        return s
+    m = _PB_SINCE.search(str(it.get("reason") or "")) or _PB_SINCE.search(str(it.get("price_break") or ""))
+    try:
+        return datetime.strptime(m.group(1), "%d %b %Y").date().isoformat() if m else None
+    except ValueError:
+        return None
+
+
+def pb_answered(th: dict | None, it: dict, today: str) -> bool:
+    """A price-break item already answered: the stock's `price_break` research is at most PB_RESEARCH_DAYS old, dated in
+    this fall's window (pricebreak.research_for), and no real document is filed after it (packs.new_documents). Issue log
+    308ffcb4d4 (1 Dec 2026): items answered on 30 Nov were served again on 1 Dec (queue.json is built before the research)."""
+    from datetime import date
+    from .packs import new_documents
+    d = str(((th or {}).get("price_break") or {}).get("date") or "")[:10]
+    try:
+        age = (date.fromisoformat(today[:10]) - date.fromisoformat(d)).days
+    except ValueError:
+        return False
+    since = pb_since(it)
+    return 0 <= age <= PB_RESEARCH_DAYS and (not since or d >= since) and not new_documents(it.get("filings"), d)
+
+
+def pb_readable(pack: dict | None) -> bool:
+    """Whether a price-break item's pack holds something to read: a document, a filing or an event with a link (the
+    verifier needs `read` urls for a "still unknown" price_break). Issue log b7923a00e1 (1 Dec 2026): about 90 items were
+    served with packs holding no document, filing or event."""
+    return any(str((x or {}).get("url") or "").startswith("http")
+               for k in ("documents", "filings", "events") for x in (pack or {}).get(k) or [])
 
 
 def _fin(sym: str) -> dict:

@@ -212,12 +212,12 @@ def test_warm_up_once_per_host_then_shared(monkeypatch):
     monkeypatch.setattr(F.requests, "Session", lambda: _WarmSession(log))
     a = F.NSESession()
     b = F.NSESession()
-    assert log == ["https://www.nseindia.com/", "https://www.nseindia.com/companies-listing/corporate-integrated-filing"]
+    assert log == ["https://www.nseindia.com/companies-listing/corporate-integrated-filing"]  # one page, not the home page (e14b955870)
     assert b.s.cookies.get("nsit") == "abc"
     monkeypatch.setattr(F.time, "sleep", lambda s: None)
     assert b.get("https://www.nseindia.com/api/x") == {}  # a 401 still warms the session itself, as before
-    assert log[2:] == ["https://www.nseindia.com/api/x", "https://www.nseindia.com/",
-                       "https://www.nseindia.com/companies-listing/corporate-integrated-filing", "https://www.nseindia.com/api/x"]
+    assert log[1:] == ["https://www.nseindia.com/api/x", "https://www.nseindia.com/companies-listing/corporate-integrated-filing",
+                       "https://www.nseindia.com/api/x"]
     assert a.s.cookies.get("nsit") == "abc"
     row = NL.snapshot()["sources"]["nse_api"]
     assert (row["fetched"], row["reused"]) == (2, 1)  # warm-ups: a's, b's after the 401; b's first one reused
@@ -229,14 +229,14 @@ def test_warm_up_not_shared_when_off_or_old(monkeypatch):
     monkeypatch.setenv("NARRATIV_FRESH", "0")
     F.NSESession()
     F.NSESession()
-    assert len(log) == 4
+    assert len(log) == 2
     monkeypatch.delenv("NARRATIV_FRESH")
     F._warm_jar.clear()
     F.NSESession()
     t, c = F._warm_jar["https://www.nseindia.com"]
     F._warm_jar["https://www.nseindia.com"] = (t - F.WARM_MINUTES * 60, c)
     F.NSESession()
-    assert len(log) == 8  # cookies older than WARM_MINUTES: warmed again
+    assert len(log) == 4  # cookies older than WARM_MINUTES: warmed again
 
 
 class _FailWarm(_WarmSession):
@@ -272,3 +272,30 @@ def test_filer_list_without_total_is_not_kept(monkeypatch):  # code review, 30 N
     assert kept == []  # no totalCount: a page may be missing, so the read is not reused
     F.recent_filers(NS({"data": [row], "totalCount": 1}), date(2026, 11, 30))
     assert len(kept) == 1
+
+
+class _HomeRefused(_WarmSession):  # what NSE answered on 1 Dec 2026: the home page 403 (AkamaiGHost), other pages 200
+    fail_first = False
+
+    def get(self, url, **_):
+        self.log.append(url)
+        r = requests.Response()
+        path = url.split("nseindia.com", 1)[1]
+        r.status_code, r._content = (403 if path == "/" or (self.fail_first and path == F.WARM_PAGES[0]) else 200), b"{}"
+        if r.status_code == 200 and "/api/" not in url:
+            self.cookies.set("nsit", "abc", domain="www.nseindia.com", path="/", expires=int(datetime.now().timestamp()) + 7200)
+        return r
+
+
+def test_warm_up_asks_no_refused_page(monkeypatch):  # issue log e14b955870: one 403 per session from the home page
+    log = []
+    monkeypatch.setattr(F.requests, "Session", lambda: _HomeRefused(log))
+    ns = F.NSESession()
+    assert ns.get("https://www.nseindia.com/api/x") == {}
+    assert "https://www.nseindia.com/" not in log and len(log) == 2
+    # the first page refused: the second one warms the session, and its cookies are shared
+    log.clear()
+    F._warm_jar.clear()
+    monkeypatch.setattr(_HomeRefused, "fail_first", True)
+    F.NSESession()
+    assert log == ["https://www.nseindia.com" + p for p in F.WARM_PAGES] and "https://www.nseindia.com" in F._warm_jar

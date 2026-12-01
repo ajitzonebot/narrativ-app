@@ -70,16 +70,23 @@ def _ranges(start: date, end: date, days: int):
 # repair_splits(): {symbol: [[ex date, subject]]} for face-value splits and bonus issues. Also consolidations (NSE VERTOZ, 25 Jun 2025:
 # "Consolidation Of Equity Shares From Re 1 Per Share To Rs 10 Per Share") and BSE's wording ("Stock  Split From Rs.10/- to Rs.2/-",
 # "Bonus issue 1:1", "Consolidation of Shares", "Resolution Plan -Suspension"), kept for BSE-only stocks under their .BO symbol
-_SPLIT_BONUS = re.compile(r"face\s*value\s*split|sub-?division|stock\s*split|\bbonus\b|consolidat|resolution\s*plan", re.I)
+# Demergers too (issue log, 1 Dec 2026): VEDL.NS 773.60 -> 271.55 (ex 30 Apr 2026), TRIVENI.NS 471.50 -> 275.50 (22 Jul 2026) and
+# INDIAGLYCO.NS 1111.70 -> 236.20 (2 Sep 2026; its filing: "Record date for the purpose of Merger/HiveOff is 02-Sep-2026") kept the
+# demerger day as a fall in the stored history, and "Why the price is down" read it as a fall of 69%, 51% and 77%. For
+# narrativ/prices.py repair_demergers() and the price-break guard.
+_SPLIT_BONUS = re.compile(r"face\s*value\s*split|sub-?division|stock\s*split|\bbonus\b|consolidat|resolution\s*plan|demerg|hive\s*-?\s*off", re.I)
 _RESOLUTION = re.compile(r"resolution\s*plan", re.I)
+_DEMERGER = re.compile(r"demerg|hive\s*-?\s*off", re.I)
+SB_VERSION = 2  # 2: demergers kept as well; a store of an older version reads the full 5 years once more (NSE and BSE)
 
 
 def _splits(ns, st, today):
     s = st.setdefault("sb", {"asof": None, "rows": {}})
-    if _reuse("corp_splits", s, today):
+    full = s.get("v") != SB_VERSION  # rows kept before demergers were: read the whole span again, once
+    if not full and _reuse("corp_splits", s, today):
         print("[corp] splits / bonus: read earlier today (reused)")
         return
-    start = date.fromisoformat(s["asof"]) - timedelta(days=10) if s["asof"] else today - timedelta(days=5 * 365 + 30)
+    start = date.fromisoformat(s["asof"]) - timedelta(days=10) if s["asof"] and not full else today - timedelta(days=5 * 365 + 30)
     n = 0
     for a, b in _ranges(start, today + timedelta(days=30), 365):  # announced ex-dates ahead are kept too
         x = ns.get(f"{API}/corporates-corporateActions", params={"index": "equities", "from_date": f"{a:%d-%m-%Y}", "to_date": f"{b:%d-%m-%Y}"})
@@ -95,6 +102,7 @@ def _splits(ns, st, today):
                     n += 1
     s["rows"] = {k: sorted(v) for k, v in s["rows"].items()}
     s["asof"] = today.isoformat()
+    s["v"] = SB_VERSION
     sameday.done("corp_splits", key=today)
     print(f"[corp] splits / bonus: {n} new, {len(s['rows'])} companies")
 
@@ -132,6 +140,14 @@ def splits() -> dict:
         if day:
             out[k] = [[ex, round(math.prod(d.values()), 6)] for ex, d in sorted(day.items())]
     return out
+
+
+def demergers() -> dict:
+    """{symbol: [ex date]} of demergers / hive-offs in the stored corporate actions, for narrativ/prices.py repair_demergers() and
+    narrativ/pricebreak.py. The subject gives no ratio: the fall on the ex-date is the value that moved to the demerged company."""
+    rows = ((_load().get("sb") or {}).get("rows")) or {}
+    return {k: sorted({e for e, sub in v if _DEMERGER.search(sub) and not split_ratio(sub)}) for k, v in rows.items()
+            if any(_DEMERGER.search(sub) and not split_ratio(sub) for _, sub in v)}
 
 
 def relistings() -> dict:
@@ -183,6 +199,8 @@ def _bse_dividends(st, today, bse_codes: dict, max_minutes: float = 3):
     by_code = {str(c).lstrip("0"): sym for sym, c in bse_codes.items() if c}
     loaded, t0, n, first = set(s.get("loaded") or []), time.time(), 0, 0
     loaded_sb = set(s.get("loaded_sb") or [])
+    if s.get("sb_v") != SB_VERSION:  # loaded before demergers were kept: each stock's history is read once more
+        loaded_sb, s["sb_v"] = set(), SB_VERSION
     cut = (today - timedelta(days=4 * 365)).isoformat()
     cut_sb = (today - timedelta(days=5 * 365 + 30)).isoformat()  # the price history's span, as for NSE
 

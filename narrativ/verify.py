@@ -193,10 +193,10 @@ def linked_text(text: str | None) -> tuple[str | None, str | None, list[str]]:
     """A filing that is only a cover letter (issue log e0edc13baa / cb2dbd83a6, 29 Nov 2026: the transcript filing names a
     company web address): the text of the first link that is the document itself (a PDF, or a web page that reads like a call
     transcript, narrativ/packs.page_text). -> (text, url it came from, links tried). Quote the document with its own url."""
-    from .packs import LINK, clean_links, page_text, thin_text
+    from .packs import clean_links, page_text, text_links, thin_text
     if not text or not thin_text(text):
         return None, None, []
-    links = clean_links(LINK.findall(text))[:3]
+    links = clean_links(text_links(text))[:3]
     for u in links:
         t = _fetch_text(u) if u.lower().split("?")[0].endswith(".pdf") else page_text(u)
         if t and not thin_text(t):
@@ -391,7 +391,10 @@ def _near(a, b, band: float) -> bool:
     return abs(x - y) <= band * max(abs(y), 1e-9)
 
 
-def _check_point(pt: dict, dos: dict) -> str | None:
+def _check_point(pt: dict, dos: dict, moved: list | None = None) -> str | None:
+    """None when the point holds against the dossier, else the reason. `moved` (a list): a fact whose dossier value differs
+    is noted there instead of failing the point (an old synthesis point whose figure moved after it was written: the caller
+    decides, see verify_all); every other check still fails it."""
     facts = pt.get("facts") or []
     if not dos:
         return "dossier not found (run after the daily Action)"
@@ -406,7 +409,9 @@ def _check_point(pt: dict, dos: dict) -> str | None:
         if _price_item_near(f.get("path"), f.get("value"), got, dos):  # 2993ae2be4
             continue
         if not _same(f.get("value"), got):
-            return f"{f.get('path')} is {got} in the dossier, not {f.get('value')}"
+            if moved is None:
+                return f"{f.get('path')} is {got} in the dossier, not {f.get('value')}"
+            moved.append(f"{f.get('path')} is {got} in the dossier, not {f.get('value')}")
     if len(facts) < 2 and not (pt.get("quote") and facts):
         return "needs two dossier facts, or one fact and a quote"
     cited = set().union(*[nums(str(f.get("value"))) for f in facts]) if facts else set()
@@ -417,6 +422,39 @@ def _check_point(pt: dict, dos: dict) -> str | None:
         cited |= nums(pt["quote"])
     extra = nums(pt.get("text") or "") - cited
     return f"numbers {sorted(extra)} in text are not cited" if extra else None
+
+
+# Synthesis points whose figures moved after they were written (issue log 45864bfc2f, 30 Nov 2026: verify --only on stocks a
+# research run touched failed on older reviews' points, e.g. REPCOHOME pb 0.5 -> 0.6, EVEREADY rev_cagr_3y 23.6 -> 3.1).
+# A point is checked in full when written. Later, a fact that no longer matches the dossier is drift, not a failure, when
+#  - the same point (kind, text, facts) was published as verified before (docs/data/research.json): it stays published,
+#    marked "stale_since" with the synthesis date, and the report lists it under "stale"; or
+#  - the synthesis predates the dossier's data date (docs/data/picks.json "date"): listed under "stale" only, not published.
+# A new or changed point, or a synthesis dated on or after the dossier's data date, keeps the exact check (a wrong figure
+# is rejected when written). Every other check on a point (paths, quote, numbers in its text) stays a failure.
+RESEARCH_FILE = Path("docs/data/research.json")
+PICKS_FILE = Path("docs/data/picks.json")
+
+
+def _point_key(pt: dict) -> str:
+    return json.dumps([pt.get("kind"), pt.get("text"), [[f.get("path"), str(f.get("value"))] for f in pt.get("facts") or []]])
+
+
+def _published_points() -> dict[str, set[str]]:
+    """Synthesis points already published as verified, per stock."""
+    try:
+        pub = json.loads(RESEARCH_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {s: {_point_key(p) for p in ((x or {}).get("synthesis") or {}).get("points") or []} for s, x in pub.items() if isinstance(x, dict)}
+
+
+def _dossier_date() -> str | None:
+    try:
+        d = json.loads(PICKS_FILE.read_text()).get("date")
+        return str(date.fromisoformat(str(d)[:10])) if d else None
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 def check(item: dict, display_keys: tuple[str, ...]) -> str | None:
@@ -901,8 +939,9 @@ def history_progress(ph, rej: list) -> dict | None:
 def verify_all(theses: dict) -> tuple[dict, dict]:
     """Returns (verified theses for the app, report)."""
     out, report = {}, {}
+    published, dos_date = _published_points(), _dossier_date()  # synthesis drift (45864bfc2f)
     for sym, th in theses.items():
-        rej = []
+        rej, stale = [], []
         v = {k: th.get(k) for k in ("updated", "quarter", "source_type", "outlook_score", "sentiment_score",
                                     "sentiment", "tone", "no_concall", "sources", "checkpoints", "resolved", "news_read")}
         all_quotes = ""
@@ -1057,12 +1096,21 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
         sy = th.get("synthesis")  # review: connect the dots; facts must match the dossier, numbers in text must be cited
         if sy:
             pts, dos = [], _dossier(sym)
+            sy_date = str(sy.get("date") or "")[:10]
+            older = bool(_iso(sy_date) and dos_date and sy_date < dos_date)  # written before the dossier it is checked against
             for i, pt in enumerate(sy.get("points") or []):
-                w = _check_point(pt, dos)
+                was = _point_key(pt) in published.get(sym, set())
+                moved: list[str] = []
+                w = _check_point(pt, dos, moved if (was or older) else None)
                 if w:
                     rej.append({"id": f"synthesis {i}", "field": "facts/text", "reason": w})
-                else:
-                    pts.append({k: pt.get(k) for k in ("kind", "text", "facts", "quote", "source")})
+                    continue
+                if moved:
+                    stale.append({"id": f"synthesis {i}", "since": sy_date or None, "published": was,
+                                  "reason": f"stale since {sy_date or 'an earlier review'}: " + "; ".join(moved)})
+                    if not was:  # never published as verified: no proof it held when written, so it stays withheld
+                        continue
+                pts.append({k: pt.get(k) for k in ("kind", "text", "facts", "quote", "source")} | ({"stale_since": sy_date or None} if moved else {}))
             one = sy.get("one_line") or ""
             cited = set().union(*[nums(str(f.get("value"))) | nums(p_.get("quote") or "") for p_ in pts for f in (p_.get("facts") or [])]) if pts else set()
             if nums(one) - cited:
@@ -1197,7 +1245,7 @@ def verify_all(theses: dict) -> tuple[dict, dict]:
                 v["price_break"] = pbv
         v["sentiment_score"] = None  # not shown until a sourced news-sentiment method exists
         out[sym] = v
-        report[sym] = {"rejected": rej, "promises_verified": len(promises)}
+        report[sym] = {"rejected": rej, "promises_verified": len(promises)} | ({"stale": stale} if stale else {})
     return out, report
 
 
@@ -1280,3 +1328,6 @@ if __name__ == "__main__":
         print(s, "verified promises:", r["promises_verified"], "rejected:", len(r["rejected"]))
         for x in r["rejected"]:
             print("   -", x)
+        for x in r.get("stale") or []:  # 45864bfc2f: figures that moved after an older synthesis was written, not a failure
+            print(f"   ~ {x['id']} {x['reason']} ({'still published, marked stale' if x['published'] else 'withheld'};"
+                  " not a failure: re-check it when the synthesis is next rewritten)")

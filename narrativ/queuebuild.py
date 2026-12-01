@@ -240,6 +240,8 @@ def build(st: dict, theses: dict, raw_theses: dict, mem: dict, today: date | Non
                  "(RULES.md R7, R8; no verified badge until it is): " + "; ".join(gaps[:6]), "review",
               {"checks": aflags.get(s) or [], "complete": gaps}, "complete")
             continue
+        if d.get("verified") == "pass":  # a current passing review, held only by a data correction (funnel.apply_buy_rules):
+            continue                     # nothing for a review to do (issue log 53b6a09065, GALAPREC.NS; requeue.resort the same)
         q(s, f"rules say {d['candidate']}: full review (verify every number, connect the dots, verdict) before it is shown as buyable",
           "review", {"checks": aflags.get(s) or []}, "candidate")
     # queue hygiene (narrativ/overdue.py): overdue kill switches / must-go-right items / promises go first among the rechecks,
@@ -384,9 +386,10 @@ def build(st: dict, theses: dict, raw_theses: dict, mem: dict, today: date | Non
             cur = next((y for y in queue + spill if y["symbol"] == s), None)
             if cur is not None:
                 cur["price_break"] = ask
+                cur.update(PBK.since_field(x))
                 continue
             q(s, ask, "recheck" if s in raw_theses else "enrich",
-              {"price_break": x["line"]} | ({} if s in raw_theses else {"first_study": True}),
+              {"price_break": x["line"], **PBK.since_field(x)} | ({} if s in raw_theses else {"first_study": True}),
               "price_break" if g else "price_break_other")
     except Exception as e:  # noqa: BLE001
         print(f"[pricebreak] queue failed: {type(e).__name__}: {e}")

@@ -7,7 +7,9 @@ the line is a Momentum item (PB) that no score, tier, coverage count, statement,
 2. Window: from the 52-week high close (the highest close of the last 252 sessions) to the latest close.
 3. Data error first: a one-day move in the window outside prices.SEAM_BAND that matches a split / bonus seam (the stock's
    split or bonus ratio from the exchanges' corporate actions, a move the split repair listed to check, or a standard ratio
-   on the first trading day of a calendar year, where Yahoo's year-chunk seams sit) -> "possible price-data error".
+   on the first trading day of a calendar year, where Yahoo's year-chunk seams sit), or a fall of more than 25% within
+   DEMERGER_DAYS of a demerger ex-date the exchanges list (a re-base narrativ/prices.py repair_demergers() has not made yet)
+   -> "possible price-data error".
 4. Parts of the fall over the window: market (Nifty 50 for a Nifty 50 / Nifty 100 stock, else the typical stock we track:
    the median return of the whole universe, mostly small and mid caps; the repo holds no small / mid-cap index history),
    industry (median return of the stock's industry peers, at least 3), stock-specific (the rest).
@@ -36,6 +38,7 @@ NEAR_LOW, FAR_HIGH = 0.10, 0.30        # within 10% of the 52-week low; more tha
 SEAM_BAND = (0.75, 1.33)               # = prices.SEAM_BAND (previous close / close); prices imports yfinance, so copied here
 SPLIT_TOL = 0.15                       # = prices.SPLIT_TOL
 STD_RATIOS = (1.5, 2.0, 3.0, 4.0, 5.0, 10.0)  # bonus 1:2, splits 2/5/10 for 1, bonus 1:1 + more
+DEMERGER_DAYS = 5                      # calendar days from a demerger ex-date (= scripts/split_crosscheck.py DEMERGER_DAYS)
 PEER_FALL = -5.0                       # peers (industry, else market) fell at least this much (%)
 GAP_PTS = 10.0                         # the stock fell at most this many points more than its peers: peers explain it
 PEER_SHARE = 2 / 3                     # or the peers' fall is at least two thirds of the stock's (and at least half with the 10 points)
@@ -111,15 +114,17 @@ def broken(close: pd.Series) -> dict | None:
 
 
 # ------------------------------------------------------------------ 2. data error guard
-def seam(close: pd.Series, start, actions=None, candidates=None) -> dict | None:
+def seam(close: pd.Series, start, actions=None, candidates=None, demergers=None) -> dict | None:
     """A one-day move from the window start on (the move into the high included) outside SEAM_BAND that matches a split or
     bonus seam: the stock's own action ratio (actions [[ex date, ratio]], any date: Yahoo's seams sit away from the ex-date),
-    a move the split repair listed to check (candidates: dates), or a standard ratio on a calendar year's first bar."""
+    a move the split repair listed to check (candidates: dates), or a standard ratio on a calendar year's first bar; or a fall
+    within DEMERGER_DAYS of a demerger ex-date (demergers: dates), the value that moved to the demerged company."""
     c = _pos(close)
     idx = pd.DatetimeIndex(c.index)
     i0 = max(1, int(np.count_nonzero(idx < _ts(start))))
     ks = [float(k) for _, k in actions or [] if k and float(k) > 0 and float(k) != 1]
     cand = {str(x)[:10] for x in candidates or []}
+    dms = sorted({_ts(str(x)[:10]) for x in demergers or []})
     for i in range(i0, len(c)):
         r = float(c.iloc[i - 1]) / float(c.iloc[i])
         if SEAM_BAND[0] <= r <= SEAM_BAND[1]:
@@ -134,6 +139,8 @@ def seam(close: pd.Series, start, actions=None, candidates=None) -> dict | None:
             k, why = r, "was listed by the split check to verify"
         if not why and d0.year != d.year and (k := match(STD_RATIOS)):
             why = "on the first trading day of the year, where unadjusted price history shows up"
+        if not why and r > 1 and (dm := next((x for x in dms if abs((d - x).days) <= DEMERGER_DAYS), None)) is not None:
+            k, why = r, f"on its demerger ex-date ({fd(dm)}), the value that moved to the demerged company"
         if why and k:
             return {"date": d, "move": (1 / r - 1) * 100, "ratio": round(k if k >= 1 else 1 / k, 2), "why": why}
     return None
@@ -342,7 +349,7 @@ def derating(close: pd.Series, start, pe_now, quarterly: list) -> dict | None:
 
 # ------------------------------------------------------------------ 5. classify and write the line
 def explain(close: pd.Series, *, moves: Moves, sym: str, large: bool = False, volume: pd.Series | None = None,
-            ctx=None, actions=None, candidates=None, research: dict | None = None, today=None) -> dict | None:
+            ctx=None, actions=None, candidates=None, demergers=None, research: dict | None = None, today=None) -> dict | None:
     """One stock -> {cls, line, window, parts, evidence, ...} or None when the price is not broken. ctx: dict or a callable
     returning it (read only when the stock-specific part needs evidence): evidence() keys plus events_all, deliv, pe_now."""
     b = broken(close)
@@ -351,7 +358,7 @@ def explain(close: pd.Series, *, moves: Moves, sym: str, large: bool = False, vo
     start, end = b["hi_at"], b["end"]
     win = f"since its 52-week high close ({fd(start)})"
     res: dict[str, Any] = {"cls": None, "window": [str(start.date()), str(end.date())], "broken": b["why"], "parts": {}, "evidence": []}
-    sm = seam(close, start, actions, candidates)
+    sm = seam(close, start, actions, candidates, demergers)
     if sm:
         res.update(cls="possible price-data error", seam={"date": str(sm["date"].date()), "move_pct": round(sm["move"], 1), "ratio": sm["ratio"]},
                    line=f"Possible price-data error: a one-day move of {pc(sm['move'])} on {fd(sm['date'])} {sm['why']} (x{sm['ratio']:g}); "
@@ -478,6 +485,13 @@ def to_research(results: dict, levels: dict, priority: dict) -> list[tuple[str, 
     (class 'researched: ...'), so it is not queued again."""
     un = [s for s, r in results.items() if r and r.get("cls") == "unexplained"]
     return sorted(((s, good(levels.get(s) or {})) for s in un), key=lambda x: (not x[1], -(priority.get(x[0]) or 0), x[0]))
+
+
+def since_field(res: dict) -> dict:
+    """{"price_break_since": the fall's window start} for the queue item (the research packs job lists the stock's
+    announcements from that day; the feed reads whether a price_break research belongs to this fall), or {}."""
+    w = res.get("window") or []
+    return {"price_break_since": str(w[0])[:10]} if w and w[0] else {}
 
 
 def reason(res: dict, good_: bool) -> str:

@@ -71,7 +71,10 @@ def test_queue_only_equals_the_daily_queue_and_writes_no_app_file(recorded, tmp_
 def test_recorded_build_covers_the_groups(recorded):
     _, res = daily(recorded)
     groups = {x.get("pos") for x in res["queue"] + res["backlog"] + res["history"]}
-    assert {"requested", "candidate", "flag", "price_break", "price_break_other", "first_study", "history"} <= groups
+    assert {"requested", "complete", "flag", "price_break", "price_break_other", "first_study", "history"} <= groups
+    # the fixture's one "candidate" item was GALAPREC.NS, whose review passed on 28 Nov (held by a data correction):
+    # issue log 53b6a09065, no review is queued for it
+    assert "GALAPREC.NS" not in {x["symbol"] for x in res["queue"] + res["backlog"]}
     assert len(res["waits"]) == 2 and set(res["waits"]) <= set(res["notes"])  # the decision says why they wait
     hist = [x for x in res["history"] if x.get("history_docs")]
     assert hist and all(d["url"].endswith(("t1.pdf", "t0.pdf")) for x in hist for d in x["history_docs"])  # transcripts only
