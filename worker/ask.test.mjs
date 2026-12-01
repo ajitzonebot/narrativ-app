@@ -107,6 +107,7 @@ test("find_stocks: market-cap bound refused when the question names no number; f
   assert.match(r.text, /^refused/);
   r = await runTool(env, "find_stocks", { mcap_max_cr: 5000, decision: ["Buy"], grades: { val: [1, 2] } }, { q: "buys under 5000 cr" });
   assert.equal(r.fields["s.ABC.NS.mcap_cr"], 900);
+  assert.match(r.text, /^find\.total = 1 \(all stocks matching; the list below shows the first 1 in the asked order\)/);
   const [sql, args] = env.calls.at(-1);
   assert.ok(sql.includes("json_extract(pick, '$.t[2]') BETWEEN ? AND ?") && args.includes("Buy") && args.includes(5000));
 });
@@ -164,6 +165,13 @@ test("Gemini 429 with a short retryDelay is waited out once; the quota id is kep
   globalThis.fetch = async () => limited();
   r = await converse(env, "gemini-3.5-flash-lite", "is it a buy", "CAPLIPOINT.NS");
   assert.match(r.error, /^gemini 429 \(GenerateRequestsPerMinutePerProjectPerModel-FreeTier, retry in 0s\)/);
+});
+
+test("prompt: list totals come from find.total, buys are Strong Buy and Buy (one-question test of 1 Dec 2026)", async () => {
+  const { SYSTEM, TOOLS } = await import("./ask.js");
+  assert.match(SYSTEM, /total from find\.total/);
+  assert.match(SYSTEM, /"Buys" means decision Strong Buy and Buy/);
+  assert.match(TOOLS.find((t) => t.name === "find_stocks").description, /"Buys" = decision Strong Buy and Buy/);
 });
 
 test("bad input is refused", async () => {

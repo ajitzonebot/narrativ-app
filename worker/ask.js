@@ -270,7 +270,8 @@ export const TOOLS = [
     parameters: { type: "object", properties: { code: { type: "string", description: "Stock code with exchange suffix, e.g. CAPLIPOINT.NS" },
       sections: { type: "array", items: { type: "string", enum: SECTIONS } } }, required: ["code"] } },
   { name: "find_stocks", description: "Stocks matching a filter over the whole list (latest data). Grades: 1 best to 5 worst. Use grades for vague " +
-      "words: cheap = val 1-2, good outlook = out 1-2, weak momentum = mom 4-5, strong business = qual 1-2. A market-cap bound only when the user " +
+      "words: cheap = val 1-2, good outlook = out 1-2, weak momentum = mom 4-5, strong business = qual 1-2. \"Buys\" = decision Strong Buy and Buy. " +
+      "\"Top\" = the default sort (the app's priority order). A market-cap bound only when the user " +
       "names a number; otherwise ask which size they mean.",
     parameters: { type: "object", properties: {
       decision: { type: "array", items: { type: "string", enum: ["Strong Buy", "Buy", "Hold", "Sell", "Strong Sell"] } },
@@ -341,7 +342,7 @@ export async function runTool(env, name, args, ctx) {
       const cnt = await d1(env, `SELECT count(*) AS n FROM stock_detail${w.length ? ` WHERE ${w.join(" AND ")}` : ""}`, a);
       const { rows, read } = await d1(env, sql, a);
       const fields = { "find.total": cnt.rows[0] ? cnt.rows[0].n : rows.length };
-      const lines = [`find.total = ${fields["find.total"]} (stocks matching)`];
+      const lines = [`find.total = ${fields["find.total"]} (all stocks matching; the list below shows the first ${rows.length} in the asked order)`];
       for (const r of rows) {
         fields[`s.${r.code}.mcap_cr`] = r.mcap_cr;
         lines.push(`${r.code} ${r.name}: ${r.decision}, ${r.verdict}, s.${r.code}.mcap_cr = ${r.mcap_cr} (₹ cr), grades ${r.grades} (${LEVELS.join("/")})`);
@@ -388,7 +389,8 @@ Rules:
 2. If the data does not answer the question, say what is missing. Never guess, never forecast prices.
 3. "Why is the price falling/down": use ONLY px.why_down. If it says none, give the price facts (px.ret_3m_pct, px.from_hi52_pct, px.dist200_pct) and say "no cause found in the data". Never name a cause yourself.
 4. Judgement words (cheap, expensive, strong, weak, risky) come only from the app's grades (lvl.*), never from a number alone. Vague words map to the grades (1 best, 5 worst): cheap = val 1-2, good outlook = out 1-2, weak or bad momentum = mom 4-5, strong business = qual 1-2, low debt = surv 1-2. For "small/mid/large cap" with no number, ask which size they mean.
-5. At most 4 short sentences, plain words. For a list, give the count and the codes.`;
+5. At most 4 short sentences, plain words. For a list, give the total from find.total (all matches, cited) and the codes shown; never call the number shown (the limit) the total.
+6. "Buys" means decision Strong Buy and Buy together; "sells" means Sell and Strong Sell.`;
 
 function geminiSchema(s) {
   if (Array.isArray(s)) return s.map(geminiSchema);
