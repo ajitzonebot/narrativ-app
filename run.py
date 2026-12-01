@@ -794,8 +794,10 @@ def main(limit: int | None) -> None:
         # time or recheck ... which still tracks but not daily"; issue log b7923a00e1): each schedule carried from the last build
         pb_looks_prev = PL.load_prev(OUT / "price_breaks.json")
         # the free models' answers (narrativ/pblane.py, the reader job; owner, 1 Dec 2026): Claude's research wins when newer
-        from narrativ import pblane as PF
-        pb_free = (PF._load(PF.FREE, {}) or {}).get("stocks") or {}
+        # PBF, not PF: PF is narrativ.portfolio in this function (PF.multibagger, PF.top10); rebinding it broke the
+        # daily run of 1 Dec 2026 ("module 'narrativ.pblane' has no attribute 'top10'")
+        from narrativ import pblane as PBF
+        pb_free = (PBF._load(PBF.FREE, {}) or {}).get("stocks") or {}
         for s in syms:
             if s not in px:
                 continue
@@ -803,7 +805,7 @@ def main(limit: int | None) -> None:
                 large = s.endswith(".NS") and ((nsed.get("idx") or {}).get(s[:-3]) or [None])[0] in ("Nifty 50", "Nifty 100")
                 pbr[s] = PBK.explain(px[s]["Close"], moves=pb_moves, sym=s, large=large, volume=px[s].get("Volume"),
                                      ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s), demergers=pb_dem.get(s),
-                                     research=(pb_res := PF.latest((theses.get(s) or {}).get("price_break"), pb_free.get(s))), today=today)
+                                     research=(pb_res := PBF.latest((theses.get(s) or {}).get("price_break"), pb_free.get(s))), today=today)
                 PL.track(s, pbr[s], pb_looks_prev.get(s), pb_res, today, pb_looks)
                 if pbr[s] and (pbr[s].get("research") or {}).get("by") == "free" and pb_res.get("claude"):
                     pbr[s]["claude_check"] = True  # a Buy or candidate, the models disagree, or still unknown at the last look
@@ -1084,13 +1086,13 @@ def main(limit: int | None) -> None:
                 seen.add(k); out.append(x)
         return out
     try:  # commodity prices that move each industry (narrativ/commodities.py): context on the dossier, not a rule
-        from narrativ import commodities as CM
-        cm = CM.refresh(today)
+        from narrativ import commodities as CMD
+        cm = CMD.refresh(today)
         H.source("commodity prices", month=(cm or {}).get("month"), series=len((cm or {}).get("series") or {}),
                  industries=len((cm or {}).get("industries") or {}), missing=len((cm or {}).get("missing_series") or []))
     except Exception as e:  # noqa: BLE001
         print(f"[commodities] failed: {e}")
-        CM, cm = None, None
+        CMD, cm = None, None
     basic_of = s0i["basic_industry"].to_dict() if "basic_industry" in s0i.columns else {}
     try:  # news headlines (publisher RSS, collected every 2 hours by news.yml) and the industry packs for Claude's reasons
         from narrativ import news as NW
@@ -1118,7 +1120,7 @@ def main(limit: int | None) -> None:
             ups = [x for x in mem_ if any(a.get("action") == "Upgrade" and str(a.get("date") or "") >= since30 for a in (rat.get(x) or {}).get("actions") or [])]
             comm = {}
             for x in mem_:
-                for c_ in (CM.for_industry(cm, basic_of.get(x)) if CM else None) or []:
+                for c_ in (CMD.for_industry(cm, basic_of.get(x)) if CMD else None) or []:
                     comm[c_["series"]] = c_
             pgrow = [x for x in mem_ if (mx[x].get("pat_yoy_pct") or {}).get("v") is not None]
             r3 = sorted(v_ for v_ in ((tech.get(x) or {}).get("ret_3m") for x in mem_) if v_ is not None)
@@ -1164,7 +1166,7 @@ def main(limit: int | None) -> None:
         e, Mx, f, t = ev[s], mx[s], fund.get(s) or {}, tech.get(s) or {}
         bd = (bulk.get(s) or [])[:5]
         det = {"metrics": Mx, "analyst": e["an"], "broker_targets": named_of.get(s), "levels": e["L"], "verdict": e["vd"], "decision": dec[s], "audit_flags": aflags.get(s) or None,
-               "conviction": conv.get(s), "exit_hit": exit_hit(s), "u1": (lambda u: {"ok": u[0], "v": u[1]} if u[0] is not None else None)(u1_of.get(s) or (None, None)), "commodity": CM.for_industry(cm, basic_of.get(s)) if CM else None,
+               "conviction": conv.get(s), "exit_hit": exit_hit(s), "u1": (lambda u: {"ok": u[0], "v": u[1]} if u[0] is not None else None)(u1_of.get(s) or (None, None)), "commodity": CMD.for_industry(cm, basic_of.get(s)) if CMD else None,
                "ratings": rat.get(s), "insolvency": ins.get(s), "news": news_of.get(s),
                "statement": FN.statement(e["vd"], e["L"]) if not e["out"] else f"Removed at {FN.LEVEL_NAMES[FN.LEVELS[e['out'][0] - 1]]}: {e['out'][1]}.",
                "standouts": standouts(e["L"]), "setup": e["setup"], "hist": [{k: (round(x, 2) if isinstance(x, float) else x) for k, x in h.items()} for h in e["hist"]],
