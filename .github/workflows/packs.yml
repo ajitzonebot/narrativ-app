@@ -108,12 +108,11 @@ jobs:
           n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=in_progress --jq .total_count 2>/dev/null || echo 0)
           if [ "${n:-0}" != "0" ]; then echo "busy=true" >> $GITHUB_OUTPUT; echo "a daily run is in progress: its completion starts this job again"; fi
       - uses: actions/checkout@v5
+        if: steps.d.outputs.busy != 'true'
         with:
           repository: ajitzonebot/Narrativ
           token: ${{ secrets.NARRATIV_RW_TOKEN }}
           persist-credentials: false
-        if: steps.d.outputs.busy != 'true'
-        with:
           ref: main
       - name: Data files from the data branch (stage 3+; does nothing before)
         if: steps.d.outputs.busy != 'true'

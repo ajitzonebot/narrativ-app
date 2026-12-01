@@ -41,11 +41,11 @@ jobs:
           echo "ipo runs since $since (done or running): ${n:-0}"
           if [ "${n:-0}" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
+        if: steps.skip.outputs.skip != 'true'
         with:
           repository: ajitzonebot/Narrativ
           token: ${{ secrets.NARRATIV_RW_TOKEN }}
           persist-credentials: false
-        if: steps.skip.outputs.skip != 'true'
       - name: Data files from the data branch (stage 3+; does nothing before)
         env:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
