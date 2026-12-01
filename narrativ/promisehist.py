@@ -59,12 +59,13 @@ def progress(th: dict | None, today: date) -> dict:
             "graded": sum(1 for p in proms if p.get("status") in GRADED)}
 
 
-def past_calls(rows: list | None, prog: dict, today: date, n: int = CALLS_PER_ITEM) -> list[dict]:
+def past_calls(rows: list | None, prog: dict, today: date, n: int = CALLS_PER_ITEM, skip: set | None = None) -> list[dict]:
     """The next `n` call transcripts to read: older than `prog['start']`, not older than the reach (less a quarter of slack),
     not read before; newest first (the history walks back from where it stopped). `rows`: narrativ/comms.rows_for rows
-    [date, kind, text, url], newest first (NSE announcements 40 months back, BSE for BSE-only stocks)."""
+    [date, kind, text, url], newest first (NSE announcements 40 months back, BSE for BSE-only stocks). `skip`: filings with no
+    readable document (narrativ/histdocs.py: a cover letter the packs job could not follow), passed over for older calls."""
     lo, hi = str(reach(today) - timedelta(days=SLACK_DAYS)), prog["start"]
-    seen, out = set(prog.get("urls") or []), []
+    seen, out = set(prog.get("urls") or []) | set(skip or ()), []
     for r in sorted(rows or [], key=lambda r: str(r[0]), reverse=True):
         if len(r) < 4 or r[1] != "transcript" or not r[3] or not (lo <= str(r[0])[:10] < hi) or r[3] in seen:
             continue
@@ -88,12 +89,15 @@ def reason(prog: dict, docs: list, today: date) -> str:
             "missed / delayed, with the quote)")
 
 
-def item(sym: str, name: str | None, th: dict | None, rows: list | None, today: date) -> dict | None:
-    """The stock's next history item, or None when its history is complete."""
+def item(sym: str, name: str | None, th: dict | None, rows: list | None, today: date, skip: set | None = None) -> dict | None:
+    """The stock's next history item, or None when its history is complete, or when every call left to read is a filing with
+    no readable document (`skip`, narrativ/histdocs.py)."""
     prog = progress(th, today)
     if prog["complete"]:
         return None
-    docs = past_calls(rows, prog, today)
+    docs = past_calls(rows, prog, today, skip=skip)
+    if not docs and skip and past_calls(rows, prog, today):
+        return None
     return {"symbol": sym, "name": name or sym, "task": TASK, "pos": POS, "reason": reason(prog, docs, today),
             "history": {k: prog[k] for k in ("calls_read", "oldest", "start", "promises", "from_history", "graded")}
             | {"reach": str(reach(today)), "calls_per_item": CALLS_PER_ITEM},

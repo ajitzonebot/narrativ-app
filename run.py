@@ -15,6 +15,7 @@ from narrativ import shp as SHP
 from narrativ import corpfil as CF
 from narrativ import health as H
 from narrativ import netlog
+from narrativ import pblooks as PL
 from narrativ import pricebreak as PBK
 from narrativ.util import prune, write_if_changed
 
@@ -760,6 +761,7 @@ def main(limit: int | None) -> None:
     # ---------- Why the price is down (narrativ/pricebreak.py, RULES.md; owner, 30 Nov 2026) ----------
     # information only: a Momentum item (PB) added after every score, tier and decision is set; nothing reads it
     pbr: dict = {}
+    pb_looks: dict = {}  # symbol -> look schedule of a fall with nothing found (narrativ/pblooks.py)
     try:
         pb_moves = PBK.Moves({s: px[s]["Close"] for s in syms if s in px}, ind_of, bench_close)
         pb_acts = CF.splits()  # split / bonus ratios from the exchanges' corporate actions (the split repair's list)
@@ -788,6 +790,9 @@ def main(limit: int | None) -> None:
                     "downgrade": (rat.get(s) or {}).get("downgrade"), "promoter": prom_hist(s), "shp": (shp_st.get(s) or {}).get("q"),
                     "pit": ((cf_st.get("pit") or {}).get(s) or {}).get("rows"), "pref": ((cf_st.get("pref") or {}).get("rows") or {}).get(s),
                     "bulk": bulk.get(s), "missed": missed, "deliv": {d_: v_[code] for d_, v_ in pb_deliv.items() if code in v_}}
+        # looks at 7, 14 and 30 days for a fall with nothing found (narrativ/pblooks.py; owner, 1 Dec 2026: "give it a breathing
+        # time or recheck ... which still tracks but not daily"; issue log b7923a00e1): each schedule carried from the last build
+        pb_looks_prev = PL.load_prev(OUT / "price_breaks.json")
         for s in syms:
             if s not in px:
                 continue
@@ -796,6 +801,7 @@ def main(limit: int | None) -> None:
                 pbr[s] = PBK.explain(px[s]["Close"], moves=pb_moves, sym=s, large=large, volume=px[s].get("Volume"),
                                      ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s), demergers=pb_dem.get(s),
                                      research=(theses.get(s) or {}).get("price_break"), today=today)
+                PL.track(s, pbr[s], pb_looks_prev.get(s), (theses.get(s) or {}).get("price_break"), today, pb_looks)
                 PBK.apply(ev[s]["L"], pbr[s])
             except Exception as e:  # noqa: BLE001
                 print(f"[pricebreak] {s}: {type(e).__name__}: {e}")
@@ -830,9 +836,11 @@ def main(limit: int | None) -> None:
     try:  # unexplained price falls (narrativ/pricebreak.py; owner, 30 Nov 2026): good stocks first, then the rest, by priority
         pb_list = PBK.to_research(pbr, {s: ev[s]["L"] for s in pbr if s in ev}, {s: ev[s]["pr"] for s in pbr if s in ev})
         pb_items = [{"symbol": s, "good": g, "priority": (ev.get(s) or {}).get("pr"), "line": pbr[s]["line"], "window": pbr[s]["window"]}
-                    for s, g in pb_list]
-        # saved for the queue refill between daily runs (narrativ/refill.py; owner, 30 Nov 2026), in this order
-        (OUT / "price_breaks.json").write_text(json.dumps({"date": str(today), "items": pb_items}, ensure_ascii=False, default=str))
+                    | ({"looks": pb_looks[s]} if s in pb_looks else {}) for s, g in pb_list]
+        # saved for the queue refill between daily runs (narrativ/refill.py; owner, 30 Nov 2026), in this order; `looks`: every
+        # tracked fall's look schedule (narrativ/pblooks.py), carried to the next build
+        (OUT / "price_breaks.json").write_text(json.dumps({"date": str(today), "items": pb_items, "looks": pb_looks}, ensure_ascii=False,
+                                                          default=str))
     except Exception as e:  # noqa: BLE001
         print(f"[pricebreak] queue failed: {type(e).__name__}: {e}")
     hist_rows = {}

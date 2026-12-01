@@ -50,8 +50,9 @@ PANIC_DAY, PANIC_BIG, PANIC_VOL = -5.0, -8.0, 3.0  # a down day of 5%+ on 3x the
 DERATE, EARN_HELD = 0.80, 0.95         # P/E down 20%+ while trailing 4-quarter profit is at least 95% of the start's
 RESEARCH_DAYS = 30                     # Claude's price_break research shown (and the stock not re-queued) this long
 CAUSES = ("real problem", "sentiment", "market", "still unknown")
+NO_REASON_CLS = "no reason found"      # still unknown after the looks of narrativ/pblooks.py (7, 14 and 30 days)
 CLASSES = ("market-driven", "industry-driven", "company-specific: <cause>", "panic selling (no filing)", "de-rating, earnings intact",
-           "unexplained", "possible price-data error")
+           "unexplained", "possible price-data error", "no reason found")
 _DILUTE = re.compile(r"\bqip\b|qualified institution|preferential (issue|allot)|allotment of (equity )?shares on (a )?preferential|"
                      r"rights issue|allotment of warrants", re.I)
 
@@ -422,7 +423,7 @@ def explain(close: pd.Series, *, moves: Moves, sym: str, large: bool = False, vo
         return res
     if ev:  # weaker facts only: a watch filing, a share issue filed, net bulk sales
         return company(ev)
-    res.update(cls="unexplained", line=f"Unexplained: {head2}, with no filing, result or holding change we can see.")
+    res.update(cls="unexplained", line=f"Unexplained: {head2}, with no filing, result or holding change we can see.", head=head2)
     r = research_for(research, start, today)
     if r:
         why = r["why"].rstrip(".")
@@ -483,7 +484,9 @@ def to_research(results: dict, levels: dict, priority: dict) -> list[tuple[str, 
     """Unexplained falls to research, no cap (owner, 30 Nov 2026: "i dont want hard cap on the queue limits"): good stocks
     first, then the rest, each by priority (highest first). [(symbol, good)]. A recent price_break research is already shown
     (class 'researched: ...'), so it is not queued again."""
-    un = [s for s, r in results.items() if r and r.get("cls") == "unexplained"]
+    # also a fall whose next look is due (run.py sets `look_due`; narrativ/pblooks.py) and a fall held as "no reason found",
+    # which the feed serves only when a document is filed after its last research (issue log b7923a00e1)
+    un = [s for s, r in results.items() if r and (r.get("cls") in ("unexplained", NO_REASON_CLS) or r.get("look_due"))]
     return sorted(((s, good(levels.get(s) or {})) for s in un), key=lambda x: (not x[1], -(priority.get(x[0]) or 0), x[0]))
 
 

@@ -387,9 +387,12 @@ def build(st: dict, theses: dict, raw_theses: dict, mem: dict, today: date | Non
             if cur is not None:
                 cur["price_break"] = ask
                 cur.update(PBK.since_field(x))
+                if x.get("looks"):  # its look schedule (narrativ/pblooks.py)
+                    cur["pb_looks"] = x["looks"]
                 continue
             q(s, ask, "recheck" if s in raw_theses else "enrich",
-              {"price_break": x["line"], **PBK.since_field(x)} | ({} if s in raw_theses else {"first_study": True}),
+              {"price_break": x["line"], **PBK.since_field(x)} | ({"pb_looks": x["looks"]} if x.get("looks") else {})
+              | ({} if s in raw_theses else {"first_study": True}),
               "price_break" if g else "price_break_other")
     except Exception as e:  # noqa: BLE001
         print(f"[pricebreak] queue failed: {type(e).__name__}: {e}")
@@ -411,9 +414,11 @@ def build(st: dict, theses: dict, raw_theses: dict, mem: dict, today: date | Non
     # Kept out of the packs (the item lists its past calls); written to backlog.json after the backlog
     hist, in_q = [], seen | {x["symbol"] for x in backlog}
     rows_of = st.get("hist_rows") or {}
+    from . import histdocs as HD
+    no_doc = HD.unreadable(HD.load(OUT / HD.STORE.name))  # past calls whose cover letter could not be followed (packs job)
     for s in sorted((s for s in raw_theses if s in dec and s not in in_q),
                     key=lambda s: PH.order_key(D(s).get("d"), D(s).get("verified"), D(s).get("candidate"), rank.get(s))):
-        if (h := PH.item(s, (mem.get(s) or {}).get("name"), raw_theses.get(s), rows_of.get(s), today)):
+        if (h := PH.item(s, (mem.get(s) or {}).get("name"), raw_theses.get(s), rows_of.get(s), today, no_doc)):
             hist.append(h)
     for i, h in enumerate(hist):
         h["why_pos"] = (f"Promise history: {i + 1} of {len(hist)}, served after all other work (verified Buys first, then Buy "

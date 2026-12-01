@@ -135,6 +135,9 @@ _FETCHES = [0]  # PDF downloads this process: the polite pause follows a downloa
 # that could not be reached (connection error or timeout) is not tried again this run, and its failure is printed once.
 WEB_TIMEOUT = 20
 _DEAD_HOSTS: dict[str, str] = {}
+# What a company website answered this run, per URL: the HTTP status, or "unreachable" (connection error, reset, timeout).
+# narrativ/histdocs.py reads it to say why a cover letter's link gave no text (403 = "site blocks automated reads").
+WEB_STATUS: dict[str, int | str] = {}
 
 
 def _host(url: str) -> str:
@@ -147,11 +150,15 @@ def _web_get(url: str, headers: dict):
     rq = __import__("requests")
     h = _host(url)
     if h in _DEAD_HOSTS:
+        WEB_STATUS[url] = "unreachable"
         return None
     try:
-        return rq.get(url, headers=headers, timeout=WEB_TIMEOUT)
+        r = rq.get(url, headers=headers, timeout=WEB_TIMEOUT)
+        WEB_STATUS[url] = r.status_code
+        return r
     except (rq.ConnectionError, rq.Timeout) as e:
         _DEAD_HOSTS[h] = str(e)[:80]
+        WEB_STATUS[url] = "unreachable"
         print(f"[packs] website {url[:60]}: {str(e)[:80]} (host {h} not tried again this run)")
         return None
 
@@ -162,7 +169,12 @@ def _pdf_bytes(url: str, ns) -> bytes | None:
     bh = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.bseindia.com/"}
     if not EXCHANGE.search(_host(url)):  # a company website (cover-letter link or investor page)
         r = _web_get(url, bh)
-        return r.content if r is not None and r.ok and r.content.startswith(b"%PDF") else None
+        if r is not None and r.ok and r.content.startswith(b"%PDF"):
+            return r.content
+        if r is None or r.status_code in BLOCKED_STATUS:  # refused or unreachable: once in a browser (packs job only)
+            from . import browser
+            return browser.pdf(url)
+        return None
     r = ns.s.get(url, timeout=60) if "nseindia" in url else rq.get(url, headers=bh, timeout=60)
     if r.status_code in (403, 404, 406) and "/AttachLive/" in url:  # BSE moves older attachments to its archive folder (406 seen 28 Nov)
         r = rq.get(url.replace("/AttachLive/", "/AttachHis/"), headers=bh, timeout=60)
@@ -271,6 +283,9 @@ def page_text(url: str) -> str | None:
 # Packs of 28 Nov: 26 of 60 had no exchange transcript in 400 days and 8 cover letters pointed to a web page, not a PDF;
 # none of those documents reached a pack. One level deep: the page, then up to 3 investor-looking pages on the same site.
 IR_PER_DAY = 30  # website lookups per daily run (blocked stocks always get one)
+BLOCKED_STATUS = (401, 403, 406, 429)  # a site refusing automated requests (issue log d3c0d16b00 IHCL, 46e649b454 NORTHARC: 403)
+SCRIPT_PAGES: set[str] = set()  # pages whose document links only a browser found this run (narrativ/histdocs.py reads it)
+NO_PDF_PAGES: set[str] = set()  # pages that loaded with no PDF link in their HTML (a script may fill the list in)
 _HREF = re.compile(r"<a\b[^>]*?href\s*=\s*[\"']([^\"'#]+)[\"'][^>]*>(.*?)</a>", re.I | re.S)
 IR_PAGE = re.compile(r"investor|financial|shareholder|disclosure|earnings|result|concall|con-call|analyst|presentation", re.I)
 DOC_LINK = re.compile(r"transcript|concall|con-call|conference.call|earnings.call|analyst.?(meet|call)|presentation", re.I)
@@ -278,15 +293,27 @@ _YEAR = re.compile(r"(?<!\d)(20[12]\d)(?!\d)|fy ?(\d{2})(?!\d)", re.I)
 
 
 def _page_links(url: str) -> list[tuple[str, str]]:
+    """Links of a company page. A page that is refused, unreachable or whose HTML links no document (its list is filled in by a
+    script: issue log e0edc13baa LICHSGFIN, cb2dbd83a6 KPIL) is opened once in a browser when the packs job runs one."""
     from urllib.parse import urljoin
+    out: list[tuple[str, str]] = []
+    r_ok = [False]
     try:
         r = _web_get(url, {"User-Agent": "Mozilla/5.0"})
-        if r is None or not r.ok or "html" not in r.headers.get("content-type", "html"):
-            return []
-        return [(urljoin(r.url, h.strip()), re.sub(r"<[^>]+>|\s+", " ", t).strip()) for h, t in _HREF.findall(r.text)]
+        if r is not None and r.ok and "html" in r.headers.get("content-type", "html"):
+            r_ok[0] = True
+            out = [(urljoin(r.url, h.strip()), re.sub(r"<[^>]+>|\s+", " ", t).strip()) for h, t in _HREF.findall(r.text)]
     except Exception as e:  # noqa: BLE001
         print(f"[packs] website {url[:60]}: {str(e)[:80]}")
-        return []
+    if not any(h.lower().split("?")[0].endswith(".pdf") for h, _ in out):
+        if r_ok[0]:
+            NO_PDF_PAGES.add(url)  # loaded, but its HTML links no PDF
+        from . import browser
+        more = browser.links(url)
+        if more:
+            SCRIPT_PAGES.add(url)
+            return [(h, t) for h, t in more if h.lower().startswith("http")]
+    return out
 
 
 def _year_of(s: str) -> int:
@@ -1346,8 +1373,18 @@ def run_job(now: datetime | None = None, force: bool = False, minutes: float | N
             removed += 1
     rep = {"data_date": qd, "selected": len(sel), "built": len(res["written"]), "skipped": skipped,
            "not_reached": res["not_reached"], "failed": len(res["failed"]), "removed": removed, "documents": res["docs"],
-           "with_text": res["with_text"], "website_tried": res["website_tried"], "website_found": res["website_found"],
-           "seconds": round(time.time() - t0, 1)}
+           "with_text": res["with_text"], "website_tried": res["website_tried"], "website_found": res["website_found"]}
+    # promise history: past calls that are cover letters followed to the transcript (narrativ/histdocs.py; owner, 1 Dec 2026)
+    from . import browser
+    try:
+        from . import histdocs as HD
+        from .filings import NSESession
+        rep["history"] = HD.run([x for x in backlog.get("items") or [] if x.get("task") == "promise_history"], NSESession, now.date())
+    except Exception as e:  # noqa: BLE001
+        print(f"[history] failed: {type(e).__name__}: {e}")
+    finally:
+        browser.close()
+    rep["seconds"] = round(time.time() - t0, 1)
     print(f"[packs] job: {json.dumps(rep)}")
     return rep
 

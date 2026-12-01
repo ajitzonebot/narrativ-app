@@ -126,6 +126,13 @@ jobs:
           cache: pip
       - if: steps.d.outputs.busy != 'true'
         run: pip install -r requirements.txt
+      # Chromium for company pages that fill their document list with a script or refuse plain requests (narrativ/browser.py;
+      # issue log e0edc13baa, cb2dbd83a6, d3c0d16b00). A failed install leaves the job on plain requests, as before.
+      - name: Browser for company websites
+        if: steps.d.outputs.busy != 'true'
+        continue-on-error: true
+        run: |
+          pip install "playwright==1.49.1" && python -m playwright install --with-deps chromium
       # The daily run's sources cache, read-only (only daily.yml saves it): the announcement store and the documents it read ...
       - uses: actions/cache/restore@v5
         if: steps.d.outputs.busy != 'true'
@@ -148,6 +155,7 @@ jobs:
         if: steps.d.outputs.busy != 'true'
         env:
           PYTHONUNBUFFERED: "1"
+          NARRATIV_BROWSER: "1"   # narrativ/browser.py: used only when Playwright imports
           FORCE: ${{ inputs.force || 'false' }}
           # the announcement store from R2 when the Actions cache was evicted (narrativ/dbsync.restore_caches)
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -169,7 +177,7 @@ jobs:
           if [ "${n:-0}" != "0" ]; then echo "a daily run started meanwhile: not pushing; its completion starts this job again"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: research packs $(TZ=Asia/Kolkata date '+%F %H:%M') IST" --mine docs/data/packs -- docs/data/packs data/netlog/packs.jsonl
+          bash scripts/publish.sh -m "data: research packs $(TZ=Asia/Kolkata date '+%F %H:%M') IST" --mine docs/data/packs -- docs/data/packs docs/data/history_docs.json data/netlog/packs.jsonl
       - name: Save the log in the private repo
         if: failure()
         shell: bash

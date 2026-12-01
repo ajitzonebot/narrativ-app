@@ -30,6 +30,8 @@ from pathlib import Path
 
 from . import config
 from .events import sourced as _sourced
+from . import histdocs as HD
+from . import pblooks as PL
 from .requeue import PB_GROUPS, POS, driver_gap_only, no_driver_held, pb_answered, pb_readable, pos_group
 
 OUT = Path("docs/data")
@@ -51,8 +53,16 @@ NO_DRIVER = "no dated driver filed; waits for a new document"
 PB_DONE = "price break researched in the last 30 days; waits for a new document"
 PB_WAIT = "price break waiting for its research pack"
 PB_EMPTY = "price break with nothing to read (no document, filing or event in its pack)"
+PB_LOOK_WAIT = "price break with nothing to read: waits for its next look (7, 14 and 30 days after the fall was listed)"
+PB_NO_REASON = "price break with no reason found after its 3 looks; waits for a new document"
+HIST_UNREADABLE = "promise history: every past call listed is a cover letter or page the code could not read"
 PASSED = "full review already passed; held only by a data correction"
 DRIVER_HUNTS = ("trigger", "near", "no_driver")
+
+
+def hist_store() -> dict:
+    """The packs job's outcomes for past-call documents (docs/data/history_docs.json; narrativ/histdocs.py)."""
+    return HD.load(OUT / HD.STORE.name)
 
 
 class Unreadable(Exception):
@@ -131,6 +141,7 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     cut = now - timedelta(minutes=config.CLAIM_MINUTES)
     taken = {s for s, c in (claims.get("items") or {}).items() if str(c.get("at") or "") >= cut.isoformat(timespec="minutes")}
     out, seen = [], set()
+    hstore: dict | None = None
     for i, it in enumerate(items):
         s, t, g = it.get("symbol"), it.get("task"), _group(it, theses)
         if not s or (s, t) in seen:
@@ -149,7 +160,13 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
             # 308ffcb4d4 (1 Dec 2026): DSSL's dated-trigger hunt was served on 1 Dec, its search of 30 Nov holding
             skipped[NO_DRIVER] += 1
             continue
-        if g in PB_GROUPS and pb_answered(th, it, today):  # 308ffcb4d4: answered after the daily run built queue.json
+        # looks at 7, 14 and 30 days for a fall whose pack holds nothing to read (narrativ/pblooks.py, issue log b7923a00e1)
+        look = PL.state(it.get("pb_looks"), th.get("price_break"), date.fromisoformat(today)) if g in PB_GROUPS else None
+        if look and PL.held(look, th.get("price_break"), it.get("filings")):
+            skipped[PB_NO_REASON] += 1
+            continue
+        look_due = bool(look and look["due"] and not pb_readable(pack_of(s)))
+        if g in PB_GROUPS and not look_due and pb_answered(th, it, today):  # 308ffcb4d4: answered after the daily run built queue.json
             skipped[PB_DONE] += 1
             continue
         if t == "review" and g == "candidate" and not it.get("requested") and passed_hold(pack_of(s)):
@@ -175,10 +192,26 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
                 skipped[WAIT_FIRST if g == "first_study" else WAIT_CALL] += 1
                 continue
         if g in PB_GROUPS and not pb_readable(pk := pack_of(s)):  # b7923a00e1: a still-unknown price_break names what was read
-            skipped[PB_WAIT if pk is None or pk.get("light") else PB_EMPTY] += 1
-            continue
+            if pk is None or pk.get("light"):
+                skipped[PB_WAIT] += 1
+                continue
+            if not look:
+                skipped[PB_EMPTY] += 1
+                continue
+            if not look_due:
+                skipped[PB_LOOK_WAIT] += 1
+                continue
+        served: dict | None = it
+        if g in PB_GROUPS and look_due and look:
+            served = PL.mark(it, look)  # look n of 3: the run searches the announcements and news itself
+        if t == "promise_history" and it.get("history_docs"):  # cover letters followed by the packs job (narrativ/histdocs.py)
+            hstore = hist_store() if hstore is None else hstore
+            served = HD.apply_item(it, hstore)
+            if served is None:
+                skipped[HIST_UNREADABLE] += 1
+                continue
         lead = 0 if task == "review" and t in REVIEW_TASKS else 1
-        out.append((lead, SLOT.get(g, UNKNOWN_SLOT), i, it))
+        out.append((lead, SLOT.get(g, UNKNOWN_SLOT), i, served))
     out.sort(key=lambda x: x[:3])
     return [x[3] for x in out], skipped
 
