@@ -116,6 +116,8 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
     var error by mutableStateOf<String?>(null)
     var watch by mutableStateOf(prefs.getStringSet("watch", emptySet())!!.toSet())
     var showFeedback by mutableStateOf(false)
+    var showAsk by mutableStateOf(false)  // Ask Narrativ.ai sheet (AskUi.kt)
+    var askSeed: Int? = null  // CI route: the suggested question the sheet asks when it opens
     var feedbackContext by mutableStateOf("Home")
     /** The screen on show (set by its top bar); a sheet's feedback button adds the sheet's title to it (feedback #151). */
     var screenContext = "Home"
@@ -512,6 +514,12 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             startRoute?.startsWith("stock:") == true -> st.go(Screen.Stock(startRoute.removePrefix("stock:")))
             startRoute?.startsWith("tab:") == true -> st.go(Screen.Stock(startRoute.removePrefix("tab:").substringBefore("@")))
             startRoute?.startsWith("why:") == true -> startRoute.removePrefix("why:").let { s -> AppRef.openWhy = s; st.go(Screen.Stock(s)) }
+            // Ask Narrativ.ai (CI shots): the sheet open on Stocks, or on a stock, with its suggested question n asked
+            startRoute?.startsWith("ask") == true -> {
+                val arg = startRoute.removePrefix("ask").removePrefix(":")
+                if (arg.substringBefore("@").isBlank()) st.tab(Screen.Screener()) else st.go(Screen.Stock(arg.substringBefore("@")))
+                st.askSeed = arg.substringAfter("@", "").toIntOrNull(); st.showAsk = true
+            }
         }
     }
     BackHandler(enabled = st.stack.size > 1) { st.back() }
@@ -608,6 +616,11 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
                 BottomBar(st, Modifier)
             } else BottomBar(st, Modifier.align(Alignment.BottomCenter))
         }
+        if (st.picks != null) {
+            // Ask Narrativ.ai (owner, 1 Dec 2026): centred 16 dp above the dock on every screen; it does not scroll with the page
+            AskButton(st, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (Look.paper) 80.dp else 94.dp))
+        }
+        if (st.showAsk) AskSheet(st)
         if (st.showUpdate) UpdateDialog(st)
         if (st.showFeedback) FeedbackSheet(st)
         st.toast?.let { msg ->

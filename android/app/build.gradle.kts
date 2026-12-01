@@ -96,6 +96,10 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Ask Narrativ.ai: Gemini Nano on the phone through Android AICore (no model in the APK). beta2 carries Kotlin 2.2 class
+    // metadata (so the compiler is Kotlin 2.1, root build.gradle.kts) and asks for the Kotlin 1.8 standard library; beta3 and
+    // later ask for a Kotlin 2.3+ standard library, which needs a newer compiler.
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta2")
     testImplementation("junit:junit:4.13.2")
     detektPlugins("io.nlopez.compose.rules:detekt:0.4.22")  // Compose rules built for detekt 1.23 / Kotlin 2.0.21
 }
