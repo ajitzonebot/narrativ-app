@@ -44,7 +44,7 @@ RESERVE = 0.05
 MIN_SAMPLES = 3
 # until MIN_SAMPLES items of a group are measured: an assumption, replaced by the run's own readings
 DEFAULT_COST = {"five_hour": 0.02, "seven_day": 0.003}
-SCHEDULE = {"review": ("04:05", "09:05", "14:05", "18:05", "23:05"), "catalyst": ("07:05", "12:05", "16:05")}  # IST, RESEARCH.md
+SCHEDULE = {"review": ("01:05", "04:05", "09:05", "20:05", "23:05"), "catalyst": ("07:05", "12:05", "21:05")}  # IST, RESEARCH.md
 MAX_RUN = timedelta(hours=2)  # wall-clock safety cap of a usage-driven run
 PROBE_CMD = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--max-turns", "1", "Reply with the word ok."]
 NOT_AVAILABLE = "usage not available: minute limit applies"

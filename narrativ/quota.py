@@ -2,8 +2,8 @@
 
 Limits are the Narrativ project's free tier as shown in AI Studio (aistudio.google.com/rate-limit, read 26 Nov 2026), set a
 little under Google's numbers. Every call is counted per model per Pacific day (the free tier resets at midnight Pacific,
-about 13:30 IST) in data/reader/usage.json. The story job (narrativ/story.py) does not write this count, and its 06:30 and
-09:30 IST runs fall in the SAME Pacific day as the previous evening's reader (17:40 IST is ~04:10 Pacific; 06:30 IST next
+about 13:30 IST) in data/reader/usage.json. The story job (narrativ/story.py) adds its calls to this count (Quota.count, committed
+by story.yml since 1 Dec 2026), and its 06:30 and 09:30 IST runs fall in the SAME Pacific day as the previous evening's reader (17:40 IST is ~04:10 Pacific; 06:30 IST next
 day is ~17:00 Pacific, before the reset; audit 26 Nov 2026). So the reader leaves STORY_RESERVE calls of each story model
 unused (reader_cap). A refused call (HTTP 429) is retried once after a minute; a second refusal in a row ends that model for
 the day and the caller moves to the next model in its list (a successful call resets the count).

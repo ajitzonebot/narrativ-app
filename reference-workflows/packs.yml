@@ -53,7 +53,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120  # 75 for the build, 45 for the OCR wait
     steps:
       - name: Skip while a daily run is in progress
         id: d
@@ -62,6 +62,26 @@ jobs:
         run: |
           n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=in_progress --jq .total_count 2>/dev/null || echo 0)
           if [ "${n:-0}" != "0" ]; then echo "busy=true" >> $GITHUB_OUTPUT; echo "a daily run is in progress: its completion starts this job again"; fi
+      # owner, 1 Dec 2026: packs read the OCR text of scanned PDFs (docling.yml), which starts on the same daily run; built
+      # alongside it, the packs of 1 Dec finished at 19:04 IST and the OCR at 19:19, so the night runs read without that text.
+      # Wait for it (up to 45 minutes), then build either way: a late OCR's text reaches the next packs run.
+      - name: Wait for the OCR job of this daily run
+        if: steps.d.outputs.busy != 'true' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 60   # both start on the same daily run: give the OCR job time to be queued
+          for i in $(seq 1 30); do
+            n=0
+            for st in queued in_progress; do
+              c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/docling.yml/runs" -f status=$st --jq .total_count 2>/dev/null || echo 0)
+              n=$(( n + ${c:-0} ))
+            done
+            if [ "$n" = "0" ]; then echo "no OCR run queued or running"; exit 0; fi
+            echo "OCR run in progress; waiting ($i of 30)"
+            sleep 90
+          done
+          echo "OCR still running after 45 minutes: building the packs without its newest text (the next packs run reads it)"
       - uses: actions/checkout@v5
         if: steps.d.outputs.busy != 'true'
         with:

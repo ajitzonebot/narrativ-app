@@ -23,7 +23,7 @@ def test_parses_the_rate_limit_event_of_claude_code():
 
 def test_runs_left_counts_this_run_and_every_scheduled_run_before_the_weekly_reset():
     reset = datetime.fromtimestamp(WEEK_RESET, timezone.utc)
-    # after 14:10 on 1 Dec: 16:05 18:05 23:05, then 04:05 07:05 09:05 12:05 14:05 on 2 Dec (14:30 reset): 8, plus this run
+    # after 14:10 on 1 Dec: 20:05 21:05 23:05, then 01:05 04:05 07:05 09:05 12:05 on 2 Dec (14:30 reset): 8, plus this run
     assert U.runs_left(NOW, reset) == 9
 
 

@@ -110,6 +110,9 @@ const SCHEDULE = [
   { wf: "factors.yml", at: ["06:50"], days: [6], maxH: 8 * 24 },     // 12:20 IST Saturday, before the Sunday review
   { wf: "split-check.yml", at: ["07:50"], days: [6], maxH: 8 * 24 }, // 13:20 IST Saturday: charts vs eod2's adjusted closes
   { wf: "replay.yml", at: ["07:20"], monthDay: 1, maxH: 32 * 24 },   // 12:50 IST on the 1st
+  // 23:00 IST publish audit, after the 17:10 run and its 20:10 / 22:10 retries: GitHub's own timer fired it 5 to 14 hours late
+  // (26 Nov to 1 Dec 2026: 13:20, 04:46, 04:24, 06:07, 06:35 IST), so the Worker starts it (owner, 1 Dec 2026)
+  { wf: "audit.yml", at: ["17:30"], maxH: 26 },
   { wf: "mirror.yml", at: ["14:30"] },                               // 20:00 IST code copy (also run by hand on each release)
   { wf: "ipo.yml", at: ["03:00", "10:00"], days: WEEKDAYS },         // 08:30 and 15:30 IST (not critical)
 ];
@@ -533,7 +536,9 @@ async function rerunTick(env, T, ms, att) {
 // and the freshness check of /data are skipped on purpose (the manifest is large to parse in a tick); a copy that R2 failed
 // to update shows as "queue status stale".
 // Research run slots (IST): tasks/README.md, the scheduled tasks' times.
-const RESEARCH_SLOTS = { review: ["04:05", "09:05", "14:05", "18:05", "23:05"], catalyst: ["07:05", "12:05", "16:05"] };
+// owner, 1 Dec 2026 ("build it"): runs moved to when the feed holds work. The 09:05 / 14:05 / 16:05 / 18:05 runs mostly found it
+// empty (the feed drains overnight and refills after the 17:10 daily run); runs started by hand near 21:00 did 60 and 80 items.
+const RESEARCH_SLOTS = { review: ["01:05", "04:05", "09:05", "20:05", "23:05"], catalyst: ["07:05", "12:05", "21:05"] };
 const QUEUE_STATUS = "data/queue_status.json";
 const RUN_GRACE_MIN = 45;          // a slot passed by this long with no run seen: "research run missed"
 const RUN_EARLY_MIN = 30;          // a run started this long before its slot still counts for it

@@ -4,10 +4,9 @@ name: story
 # in priority order, resuming where the last run stopped. Mornings IST, when the free tier is least busy; the daily run
 # puts the sheets on the dossiers.
 on:
-  schedule:
-    - cron: "0 1 * * *"     # 06:30 IST
-    - cron: "30 4 * * *"    # 10:00 IST
-  # The Worker also starts it at 06:30 and 09:30 IST (worker.js STORY_CRON): GitHub skipped both runs on 26 Nov 2026.
+  # The Worker starts it at 06:30 and 09:30 IST (worker.js SCHEDULE). GitHub's own timers were removed on 1 Dec 2026: they
+  # skipped both runs on 26 Nov and later fired hours late (29-30 Nov: 13:42, 14:48, 19:12, 21:30 IST), after the 13:30 IST
+  # Gemini reset, so those runs used the next day's allowance the evening reader counts on.
   workflow_dispatch:
     inputs:
       mode:
@@ -67,7 +66,7 @@ jobs:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "story: $(TZ=Asia/Kolkata date +'%Y-%m-%d %H:%M') sheets" --mine all -- data/story.json data/story_compare.json
+          bash scripts/publish.sh -m "story: $(TZ=Asia/Kolkata date +'%Y-%m-%d %H:%M') sheets" --mine all -- data/story.json data/story_compare.json data/reader/usage.json
       - name: Save the log in the private repo
         if: failure()
         shell: bash

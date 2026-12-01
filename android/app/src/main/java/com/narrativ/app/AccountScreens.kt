@@ -879,11 +879,11 @@ fun LazyListScope.queueSearch(st: AppState, q: QueueFile?, d: DoneFile?, text: S
 }
 
 // Research runs (RESEARCH.md / KNOWLEDGE.md): full reviews and flags in the 5 review slots, at most 8 a run; rechecks and
-// catalysts in the 3 catalyst slots (07:05 12:05 16:05 IST), at most 15 a run. The estimate assumes every run does its maximum.
+// catalysts in the 3 catalyst slots (07:05 12:05 21:05 IST), at most 15 a run. The estimate assumes every run does its maximum.
 val REVIEW_TASKS = setOf("review", "review_flag", "audit")
 const val REVIEW_PER_RUN = 8
 const val CATALYST_PER_RUN = 15
-val CATALYST_SLOTS = listOf(7 * 60 + 5, 12 * 60 + 5, 16 * 60 + 5)
+val CATALYST_SLOTS = listOf(7 * 60 + 5, 12 * 60 + 5, 21 * 60 + 5)
 
 /** The run each queued item is expected in, in queue order: (date-time of the run, slot minutes). */
 fun queueEtas(tasks: List<String?>): List<Pair<java.time.LocalDateTime, Int>> {
@@ -925,7 +925,7 @@ fun QueueInfoSheet(onDismiss: () -> Unit) {
             Triple("Flags checked", C.white, "A warning in a filing looked at: no issue found, or a real problem.")).forEach { (n, c, d) ->
             Row(Modifier.padding(vertical = 3.dp)) { T(n, 12.sp, c, FontWeight.SemiBold, modifier = Modifier.width(96.dp)); T(d, 12.sp, C.muted, lineHeight = 16.sp) }
         }
-        T("Times are estimates: full reviews at most $REVIEW_PER_RUN a run (04:05 09:05 14:05 18:05 23:05), rechecks and catalysts at most $CATALYST_PER_RUN a run (07:05 12:05 16:05).",
+        T("Times are estimates: full reviews at most $REVIEW_PER_RUN a run (01:05 04:05 09:05 20:05 23:05), rechecks and catalysts at most $CATALYST_PER_RUN a run (07:05 12:05 21:05).",
             11.sp, C.dim, lineHeight = 15.sp, modifier = Modifier.padding(top = 10.dp))
     }
 }

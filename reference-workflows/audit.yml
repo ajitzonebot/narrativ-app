@@ -3,9 +3,8 @@ name: audit
 # copy and the dated archive) and D1, and that no daily run failed. Writes docs/data/audit.json; a failed check opens or
 # updates one `pipeline-audit` issue in the private repo, all checks passing closes it. 23:00 IST, after the 17:10 run and
 # its 20:10 / 22:10 retries.
+# Started by the Worker at 23:00 IST (worker.js SCHEDULE, 1 Dec 2026): GitHub's own timer fired it 5 to 14 hours late.
 on:
-  schedule:
-    - cron: "30 17 * * *"
   workflow_dispatch:
 permissions:
   actions: read   # the public job's own token reads daily.yml's runs in this repo

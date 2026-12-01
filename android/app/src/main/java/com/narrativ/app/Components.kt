@@ -285,7 +285,7 @@ fun reviewState(st: AppState, sym: String): ReviewState {
     return if (j >= 0) ReviewState(pos = -1, studied = studied) else ReviewState(studied = studied)
 }
 
-val RESEARCH_SLOTS = listOf(4 * 60 + 5, 9 * 60 + 5, 14 * 60 + 5, 18 * 60 + 5, 23 * 60 + 5)
+val RESEARCH_SLOTS = listOf(1 * 60 + 5, 4 * 60 + 5, 9 * 60 + 5, 20 * 60 + 5, 23 * 60 + 5)
 
 /** Research run that should reach queue position [pos] at about 6 full reviews a run (an estimate). */
 fun expectedRun(pos: Int): String {

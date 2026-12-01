@@ -34,7 +34,7 @@ private val CAL_TABS = listOf("Due", "Next 45 days", "Changes", "Removed")
 private val CP_TYPE get() = mapOf("results" to ("Results" to C.muted), "shareholding" to ("Shareholding" to TierC.grey), "must_go_right" to ("Must go right" to C.amber),
     "kill_switch" to ("Kill switch" to TierC.lightRed), "promise" to ("Promise" to C.dim))
 
-/** "Claude reviews 5 times a day: 04:05, 09:05, 14:05, 18:05, 23:05 IST", from the research schedule. */
+/** "Narrativ.ai reviews 5 times a day: 01:05, 04:05, 09:05, 20:05, 23:05 IST", from the research schedule. */
 private fun researchScheduleText(): String =
     "Narrativ.ai reviews ${RESEARCH_SLOTS.size} times a day: " + RESEARCH_SLOTS.joinToString(", ") { "%02d:%02d".format(it / 60, it % 60) } + " IST"
 

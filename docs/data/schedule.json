@@ -2,13 +2,13 @@
  "note": "All times IST. The 08:30, 15:30 and 17:10 jobs are started by the Cloudflare Worker (GitHub timer as backup). After each research run a GitHub job publishes Narrativ.ai's verdicts.",
  "jobs": [
   {
-   "time": "04:05 09:05 14:05 18:05 23:05",
+   "time": "01:05 04:05 09:05 20:05 23:05",
    "days": "Daily",
    "name": "Research: full reviews and red flags: rule-Buys, your requests, filings flagged as risky",
    "by": "Narrativ.ai"
   },
   {
-   "time": "07:05 12:05 16:05",
+   "time": "07:05 12:05 21:05",
    "days": "Daily",
    "name": "Catalysts and upkeep: dated drivers, rechecks after news, industry reasons",
    "by": "Narrativ.ai"
@@ -65,6 +65,12 @@
    "time": "20:45",
    "days": "Daily",
    "name": "Results filings catch-up",
+   "by": "GitHub"
+  },
+  {
+   "time": "23:00",
+   "days": "Daily",
+   "name": "Publish audit: the day's data reached git, R2 and D1, no daily run failed",
    "by": "GitHub"
   },
   {
