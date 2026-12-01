@@ -155,3 +155,14 @@ def test_one_file_per_run_and_all_runs_read(tmp_path):
     names = sorted(f.name for f in d.iterdir())
     assert names == ["catalyst-2026-12-01T07-05-05-30.jsonl", "review-2026-12-01T09-05-05-30.jsonl"]
     assert len(U.read_log(d)) == 2
+
+
+def test_guard_stops_inside_the_reserve_and_writes_nothing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ok = {"five_hour": {"used": 0.5, "resets": 1}, "seven_day": {"used": 0.94, "resets": 2}, "overage": False}
+    full = {"five_hour": {"used": 0.5, "resets": 1}, "seven_day": {"used": 0.95, "resets": 2}, "overage": False}
+    assert U.guard("watch", read=lambda: (ok, None))["go"] is True
+    r = U.guard("watch", read=lambda: (full, None))
+    assert r["go"] is False and "weekly" in r["reason"]
+    assert U.guard("tprm", read=lambda: (None, "claude not found"))["go"] is True
+    assert list(tmp_path.iterdir()) == []

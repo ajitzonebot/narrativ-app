@@ -10,6 +10,7 @@ one tiny call.
     python3 -m narrativ.usage start --task review --run <start time>     # read, log, print this run's budget
     python3 -m narrativ.usage next  --task review --run <start time> --kind first_study [--symbol X]   # go / stop
     python3 -m narrativ.usage end   --task review --run <start time>     # last reading (closes the last item's cost)
+    python3 -m narrativ.usage guard --task watch                          # other scheduled tasks: stop inside the 5% reserve
 
 The live feed (narrativ/next.py --usage-run) calls `check` before it claims an item, so a run only asks the feed.
 
@@ -278,14 +279,37 @@ def check(task: str, run: str, phase: str = "item", kind: str | None = None, sym
     return d
 
 
+# the account's other scheduled tasks that read this repo (tasks/README.md): they only guard the 5% reserve, write nothing,
+# and their use is counted in the other jobs' share (other_rate) like any other job on the account
+GUARDED = ("weekly", "watch", "tprm")
+
+
+def guard(task: str, read=probe) -> dict:
+    """go / stop for a whole run of another scheduled task: stop when either window is already past 1 - RESERVE. Writes
+    nothing (tasks/tprm.md may change only TPRM.md)."""
+    reading, why = read()
+    if not reading:
+        return {"go": True, "task": task, "reason": f"{NOT_AVAILABLE} ({why})"}
+    five, week = reading["five_hour"]["used"], reading["seven_day"]["used"]
+    over = [n for n, u in (("5-hour", five), ("weekly", week)) if u >= 1 - RESERVE]
+    return {"go": not over, "task": task, "five_hour_used": five, "weekly_used": week,
+            "reason": f"{' and '.join(over)} window already in the 5% reserve" if over else "within the 95% limit"}
+
+
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("phase", choices=("start", "next", "end"))
-    ap.add_argument("--task", choices=tuple(SCHEDULE), required=True)
-    ap.add_argument("--run", required=True, help="this run's start time (ISO), the same as the feed's --run")
+    ap.add_argument("phase", choices=("start", "next", "end", "guard"))
+    ap.add_argument("--task", choices=tuple(SCHEDULE) + GUARDED, required=True)
+    ap.add_argument("--run", help="this run's start time (ISO), the same as the feed's --run (not for guard)")
     ap.add_argument("--kind", help="the next item's group (the feed's `group`)")
     ap.add_argument("--symbol")
     a = ap.parse_args(argv)
+    if a.phase == "guard":
+        r = guard(a.task)
+        print(json.dumps(r, ensure_ascii=False))
+        return r
+    if a.task not in SCHEDULE or not a.run:
+        ap.error("start / next / end are for the research tasks (review, catalyst) and need --run")
     r = check(a.task, a.run, "item" if a.phase == "next" else a.phase, a.kind, a.symbol)
     print(json.dumps(r, ensure_ascii=False))
     return r
