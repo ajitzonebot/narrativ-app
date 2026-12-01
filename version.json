@@ -1,11 +1,33 @@
 {
- "versionCode": 112,
- "versionName": "2.33.9",
- "date": "2026-11-30",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.9-b112/narrativ-v2.33.9-b112.apk",
- "sizeMb": 12.5,
- "sha256": "ca7c3ceeb64e2776cca734c226878ed7ae5c7c45f16645da62850bd8e40405cf",
+ "versionCode": 114,
+ "versionName": "2.33.10",
+ "date": "2026-12-01",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.10-b114/narrativ-v2.33.10-b114.apk",
+ "sizeMb": 14.9,
+ "sha256": "61c2adcdcf88f8ee88dd0d0bc865536c7feb1c79716932ef6170d1ed80448720",
  "changelog": [
+  {
+   "version": "2.33.10",
+   "date": "2026-12-01",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Ask Narrativ.ai: a button centred above the bottom bar on every screen. On a list it turns a question into the app's own filters (\"Buys under \u20b95,000 cr, smallest first\") and lists the matching stocks; on a stock page it answers why it is rated as it is, its weak spot and what is next, from the stock's own data only"
+    },
+    {
+     "type": "new",
+     "text": "Typed questions run on Gemini Nano on the phone, so nothing leaves it; every number in an answer is checked against the app's data, and an answer with any other number is not shown"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: the title and Waiting tab show the full waiting count, and price-fall and grading items read Why the price fell and Grade targets"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: Completed rows for price falls and graded targets read as plain words"
+    }
+   ]
+  },
   {
    "version": "2.33.9",
    "date": "2026-11-30",
