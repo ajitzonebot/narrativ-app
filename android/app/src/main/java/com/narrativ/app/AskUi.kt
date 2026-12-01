@@ -230,6 +230,7 @@ fun AskSheet(st: AppState) {
     else listOf("Verified Buys" to "verified buys", "Good outlook, weak momentum" to "stocks with good outlook but weak momentum",
         "Cheap Buys" to "cheap buys", "Buys under ₹5,000 cr" to "buys under 5000 cr")
     LaunchedEffect(Unit) { st.askSeed?.let { n -> sugg.getOrNull(n)?.let { st.askSeed = null; ask(it.second, typed = false) } } }
+    LaunchedEffect(Unit) { st.askText?.let { q -> st.askText = null; ask(q, typed = true) } }
     LaunchedEffect(turns.size, turns.lastOrNull()?.turn) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.size) }
 
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = close,

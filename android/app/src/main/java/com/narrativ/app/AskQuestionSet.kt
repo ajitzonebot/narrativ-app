@@ -426,5 +426,7 @@ object AskQuestionSet {
         Case("syrma roe vs industry", "peers SYRMA.NS"),
         Case("is tcs pe higher than industry pe", "peers TCS.NS"),
         Case("hindzinc dividend", "help"),
+        Case("what is it's 52week high and low", "stock CAPLIPOINT.NS figures m=hi52,lo52", lock = "CAPLIPOINT.NS"),
+        Case("what is its 52 week high and low", "stock CAPLIPOINT.NS figures m=hi52,lo52", focus = "CAPLIPOINT.NS"),
     )
 }

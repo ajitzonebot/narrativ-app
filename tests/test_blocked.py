@@ -76,3 +76,34 @@ def test_research_on_the_other_listing_unblocks():  # issue #264: BONDADA.BO blo
     from narrativ import blocked as B
     blocks = {"BONDADA.BO": [{"date": "2026-11-28", "why": "x"}, {"date": "2026-11-28", "why": "y"}]}
     assert B.stuck(blocks, {}) and not B.stuck(blocks, {"BONDADA.NS": {"updated": "2026-11-28T14:09"}})
+
+
+def test_issue_reasons_are_never_rewritten_to_none(tmp_path, monkeypatch):
+    """1 Dec 2026: the "blocked" issues said "0 times" with no reasons; an open issue keeps the reasons the last sync saw."""
+    monkeypatch.setattr(BL, "RUNS", tmp_path / "runs.jsonl")
+    monkeypatch.setattr(BL, "STATE", tmp_path / "blocked.json")
+    BL.RUNS.write_text("")
+    old = [{"date": "2026-11-26", "why": "cover letters", "task": "catalyst"}, {"date": "2026-11-27", "why": "no docs", "task": "review"}]
+    BL.STATE.write_text(json.dumps({"date": "2026-11-27", "stuck": {"KPIL.NS": old}}))
+    h = Http([{"number": 404, "title": "blocked: KPIL.NS", "state": "open", "created_at": "2026-11-27T09:02:52Z", "body": "x"}])
+    st = BL.sync_issues({}, T, "o/r", "tok", h)
+    assert st["stuck"]["KPIL.NS"] == old
+    assert h.calls[0][0] == "patch" and "2 times" in h.calls[0][2]["body"] and "cover letters" in h.calls[0][2]["body"]
+    BL.STATE.write_text(json.dumps({"date": "2026-11-27", "stuck": {}}))
+    h = Http([{"number": 404, "title": "blocked: KPIL.NS", "state": "open", "created_at": "2026-11-27T09:02:52Z", "body": "x"}])
+    BL.sync_issues({}, T, "o/r", "tok", h)
+    assert h.calls == []  # nothing known: the issue is left as it is
+
+
+def test_one_entry_naming_several_stocks_counts_each():
+    lines = [json.dumps({"task": "review", "start": "2026-11-30T12:35+00:00", "blocked": [
+        {"symbol": "ORIENTHOT.NS / VHL.NS / AEROENTER.NS", "why": "no docs"}, {"symbol": "about 60 price_break items", "why": "x"}]})]
+    assert set(BL.recent(lines, T)) == {"ORIENTHOT.NS", "VHL.NS", "AEROENTER.NS"}
+
+
+def test_blocks_caused_by_the_feed_do_not_count():
+    """Promise histories served with no past call listed (fixed in the feed on 1 Dec 2026) say nothing about the stock."""
+    lines = [json.dumps({"task": "review", "start": "2026-11-30T12:35+00:00", "blocked": [
+        {"symbol": "AEROENTER.NS", "why": "promise_history with empty history_docs and no pack; BSE archive probe refused"},
+        {"symbol": "KPIL.NS", "why": "cover letters (open issue)"}]})]
+    assert set(BL.recent(lines, T)) == {"KPIL.NS"}

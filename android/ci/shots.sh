@@ -13,6 +13,9 @@ for i in 0 1 2 3 4 5 6 7 8; do ROUTES+=("tab:TALBROAUTO.NS@$i"); done
 ROUTES+=("tab:SAHYADRI.NS@7" "tab:SAHYADRI.NS@8")
 # feedback #149-#153 cases: SATIN Discovery (institutions bar), MARKSANS Summary, Management, Outlook
 ROUTES+=("ask@1" "ask:CAPLIPOINT.NS@0" "ask:TALBROAUTO.NS@3" "asktest")  # Ask Narrativ.ai: a filter question, a stock's data, the question set
+# Ask's figures (app 2.34.0): filters, sorts, a stock's figures, a comparison and a meaning ("_" for spaces)
+ROUTES+=("askq:@stocks_with_roce_above_20_and_pe_below_15" "askq:@buys_near_52_week_low" "askq:@highest_roe_among_buys"
+  "askq:CAPLIPOINT.NS@what_is_its_pe_roe_and_debt_to_equity" "askq:@compare_roe_of_syrma_and_caplipoint" "askq:@what_is_roce")
 ROUTES+=("stock:IIFL.NS" "why:SATIN.NS" "stock:SATIN.NS" "tab:SATIN.NS@6" "tab:MARKSANS.NS@0" "tab:MARKSANS.NS@4" "tab:MARKSANS.NS@7")
 # LOOKS="paper classic" shoots every route once per look (files prefixed paper_ / classic_); empty = as the app opens
 for look in ${LOOKS:-default}; do

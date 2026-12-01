@@ -120,6 +120,7 @@ class AppState(private val ctx: Context, startStack: List<Screen> = listOf(Scree
     var showFeedback by mutableStateOf(false)
     var showAsk by mutableStateOf(false)  // Ask Narrativ.ai sheet (AskUi.kt)
     var askSeed: Int? = null  // CI route: the suggested question the sheet asks when it opens
+    var askText: String? = null  // CI route askq: a typed question the sheet asks when it opens
     var feedbackContext by mutableStateOf("Home")
     /** The screen on show (set by its top bar); a sheet's feedback button adds the sheet's title to it (feedback #151). */
     var screenContext = "Home"
@@ -517,6 +518,13 @@ fun App(startRoute: String? = null, ci: Boolean = false) {
             startRoute?.startsWith("stock:") == true -> st.go(Screen.Stock(startRoute.removePrefix("stock:")))
             startRoute?.startsWith("tab:") == true -> st.go(Screen.Stock(startRoute.removePrefix("tab:").substringBefore("@")))
             startRoute?.startsWith("why:") == true -> startRoute.removePrefix("why:").let { s -> AppRef.openWhy = s; st.go(Screen.Stock(s)) }
+            // Ask Narrativ.ai (CI shots): a typed question, "askq:@stocks_with_roce_above_20" on Stocks or
+            // "askq:CAPLIPOINT.NS@what_is_its_pe" on a stock ("_" for spaces: adb splits the route at spaces)
+            startRoute?.startsWith("askq:") == true -> {
+                val arg = startRoute.removePrefix("askq:")
+                if (arg.substringBefore("@").isBlank()) st.tab(Screen.Screener()) else st.go(Screen.Stock(arg.substringBefore("@")))
+                st.askText = arg.substringAfter("@", "").replace('_', ' ').ifBlank { null }; st.showAsk = true
+            }
             // Ask Narrativ.ai (CI shots): the sheet open on Stocks, or on a stock, with its suggested question n asked
             startRoute != null && Regex("""ask([:@].*)?""").matches(startRoute) -> {  // not "asktest", the test screen
                 val arg = startRoute.removePrefix("ask").removePrefix(":")

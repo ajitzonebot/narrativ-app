@@ -112,6 +112,8 @@ class DecodeTest {
         val SOMETIMES_ABSENT = setOf("QItem.requested", "QItem.overdue", "QItem.targets",
             // run.py: events only on recheck items for a new filing (bad news, watch, news), none in some queues
             "QItem.events",
+            // narrativ/queuebuild.py: flags only on review_flag items (a filing's red flags); the queue of 1 Dec 2026 had none
+            "QItem.flags",
             // narrativ/runlog.detail: news only for a stock whose research read a warning filing (feedback #326)
             "DoneDetail.news")
         /** Declared by a model but in no file by design, and shown by no screen from the file: IpoOpen.key_risk / missing / rating

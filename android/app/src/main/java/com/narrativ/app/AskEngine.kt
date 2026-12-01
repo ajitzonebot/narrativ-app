@@ -232,7 +232,7 @@ class AskData(val picks: List<P>, val tiers: Map<String, List<String>> = DEFAULT
 
 object AskEngine {
     private val TOPIC_WORDS: List<Pair<Topic, Regex>> = listOf(
-        Topic.BUSINESS to Regex("""wh?at (does|do|dose|is) (?:[a-z0-9&-]+ ){1,3}(do|make|makes|sell|sells|does)\b|\bwhat\b[^?]{0,30}\b(do|does|make|makes|sell|sells)\s*\??\s*$|\bbusiness\b(?!\s+(good\s+)?quality)|what they do|what it does|\bproducts?\b|about (the )?company|\bwhat is (it|this)\b|tell me about"""),
+        Topic.BUSINESS to Regex("""wh?at (does|do|dose|is) (?:[a-z0-9&-]+ ){1,3}(do|make|makes|sell|sells|does)\b|\bwhat\b[^?]{0,30}\b(do|does|make|makes|sell|sells)\s*\??\s*$|\bbusiness\b(?!\s+(good\s+)?quality)|what they do|what it does|\bproducts?\b|about (the )?company|\bwhat is (it|this)\b(?!'s)|tell me about"""),
         Topic.GOING to Regex("""how('s| is| are)? (it|this|the business|business|they|the company|things) (doing|going)|\bhow (is|are|'s) [a-z0-9&-]+ (doing|performing)\b|\bresults?\b|\bprofits?\b|\brevenue\b|\bsales\b|\bearnings\b|\bquarter"""),
         Topic.WHY to Regex("""\bwhy\b.*\b(buy|hold|sell|rated|rating|recommend)|\brating\b|\bdecision\b|should i (buy|sell|hold)|is (it|this|[a-z0-9&-]+) (a|an) (good )?(buy|hold|sell)\b|\bis (it|this|[a-z0-9&-]+) (good|bad|worth|any good)\b|\bbuy or (not|sell)\b|\bverdict\b"""),
         Topic.WEAK to Regex("""weak spot|weakness|weakest|\bworst\b|bad about|downside of"""),

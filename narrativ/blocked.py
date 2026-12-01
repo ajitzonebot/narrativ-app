@@ -10,11 +10,19 @@ the last block, is stuck:
 """
 import json
 import os
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
 RUNS = Path("docs/data/research_runs.jsonl")
 STATE = Path("docs/data/blocked.json")
+CODE = re.compile(r"^(?=.*[A-Z])[A-Z0-9&-]{1,20}(\.(NS|BO))?$")
+# blocks caused by the feed, not the stock, do not count towards stopping a stock: promise_history items served with no past
+# call listed (1 Dec 2026; the feed holds those since, next.HIST_NO_DOCS)
+# and price falls served with nothing to read (issue log b7923a00e1, held by the feed since #398)
+FEED_FIXED = re.compile(r"(?i)promise_history[^.;]*(empty|no|without)[^.;]*history_docs|history_docs[^.;]*empty|"
+                        r"only promise_history items|^\s*no history_docs\b|price_break items with no documents|"
+                        r"pack has no documents or filings")
 DAYS = 3
 STUCK_AFTER = 2
 API = "https://api.github.com"
@@ -46,8 +54,14 @@ def recent(lines: list[str], today: date, days: int = DAYS) -> dict[str, list[di
         if d < cut:
             continue
         for b in r.get("blocked") or []:
-            if isinstance(b, dict) and b.get("symbol"):
-                out.setdefault(_sym(b["symbol"]), []).append({"date": d, "why": str(b.get("why") or "")[:300], "task": r.get("task")})
+            if isinstance(b, dict) and b.get("symbol") and not FEED_FIXED.search(str(b.get("why") or "")):
+                # one entry may name several stocks ("ORIENTHOT.NS / VHL.NS / AEROENTER.NS", 1 Dec 2026) or none ("about 60
+                # price_break items"): each code counts for itself, words that are no stock code are left out
+                toks = [t for t in re.split(r"[\s/,;]+", str(b["symbol"]).strip()) if t]
+                for tok in toks:
+                    # a code as written (upper case); several words: only codes, never "about 60 price_break items"
+                    if CODE.match(tok.upper()) and (len(toks) == 1 or tok == tok.upper()):
+                        out.setdefault(_sym(tok), []).append({"date": d, "why": str(b.get("why") or "")[:300], "task": r.get("task")})
     return out
 
 
@@ -95,6 +109,7 @@ def sync_issues(theses: dict, today: date, repo: str | None = None, tok: str | N
     repo, tok = repo or os.environ.get("NARRATIV_REPO") or os.environ.get("GITHUB_REPOSITORY"), tok or os.environ.get("GITHUB_TOKEN")
     state = load_state()
     cleared = dict(state.get("cleared") or {})
+    prev = state.get("stuck") or {}
     lines = RUNS.read_text().splitlines() if RUNS.exists() else []
     blocks = recent(lines, today)
     issues: list[dict] = []
@@ -120,16 +135,21 @@ def sync_issues(theses: dict, today: date, repo: str | None = None, tok: str | N
         it = next((x for x in its if x.get("state") == "open"), None)
         upd = _upd(theses, s)
         if it and s not in now and not (upd and upd >= str(it.get("created_at") or "")[:10]):
-            now[s] = blocks.get(s) or []
+            # its blocks may be past the 3-day window: the reasons the last sync saw stay (1 Dec 2026: issues were
+            # rewritten as "0 times" with no reasons)
+            now[s] = blocks.get(s) or prev.get(s) or []
     if repo and tok:
         for s, bs in now.items():
             open_ = next((it for it in by_sym.get(s, []) if it.get("state") == "open"), None)
             try:
+                r = None
                 if open_ is None:
-                    http.post(f"{API}/repos/{repo}/issues", json={"title": f"blocked: {s}", "body": body(s, bs), "labels": ["blocked"]},
-                              headers=hdr, timeout=30)
-                elif open_.get("body") != body(s, bs):
-                    http.patch(f"{API}/repos/{repo}/issues/{open_['number']}", json={"body": body(s, bs)}, headers=hdr, timeout=30)
+                    r = http.post(f"{API}/repos/{repo}/issues", json={"title": f"blocked: {s}", "body": body(s, bs), "labels": ["blocked"]},
+                                  headers=hdr, timeout=30)
+                elif bs and open_.get("body") != body(s, bs):  # never rewrite an issue's reasons to none
+                    r = http.patch(f"{API}/repos/{repo}/issues/{open_['number']}", json={"body": body(s, bs)}, headers=hdr, timeout=30)
+                if r is not None and getattr(r, "ok", True) is False:
+                    print(f"[blocked] issue for {s}: GitHub answered {getattr(r, 'status_code', '?')}")
             except Exception as e:  # noqa: BLE001
                 print(f"[blocked] issue for {s} failed: {e}")
         for s, its in by_sym.items():  # research saved since: the stock is unblocked
