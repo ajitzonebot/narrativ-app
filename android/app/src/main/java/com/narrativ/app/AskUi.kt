@@ -74,6 +74,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
@@ -208,6 +209,7 @@ fun AskSheet(st: AppState) {
     val pf = st.picks ?: return
     val sheet by produceFiles(st.repo.peek<AskSheetFile>(ASK_SHEET), st, ASK_SHEET) { st.repo.cacheFirst<AskSheetFile>(ASK_SHEET) { value = it } }
     val d = remember(pf, sheet) { AskData(pf.picks, pf.tiers.ifEmpty { DEFAULT_TIERS }, AskSheet(sheet)) }
+    val dNow = androidx.compose.runtime.rememberUpdatedState(d)
     val stock = (st.current as? Screen.Stock)?.symbol?.let { st.pick(it) }
     // on a stock's page Ask answers about that stock only; elsewhere about anything
     LaunchedEffect(stock?.s) { val m = AskSession.memory; val want = m.copy(focus = stock?.s ?: m.focus, lock = stock?.s); if (want != m) AskSession.memory = want }
@@ -223,7 +225,14 @@ fun AskSheet(st: AppState) {
         if (q.isBlank()) return
         val h = AskTurnHolder(q.trim())
         turns.add(h)
-        scope.launch { h.turn = runTurn(st, d, q.trim(), typed) }
+        scope.launch {
+            // a question about figures waits for the numbers sheet (up to 10 s) when it is still loading: the emulator check
+            // of 1 Dec 2026 asked as the sheet opened and got "no stock matches" before the file arrived
+            if (!dNow.value.sheet.loaded && AskMetrics.read(" " + q.lowercase() + " ").let { it.where.isNotEmpty() || it.sort != null } ||
+                !dNow.value.sheet.loaded && AskMetrics.askedOf(" " + q.lowercase() + " ").isNotEmpty())
+                kotlinx.coroutines.withTimeoutOrNull(10_000) { androidx.compose.runtime.snapshotFlow { dNow.value.sheet.loaded }.first { it } }
+            h.turn = runTurn(st, dNow.value, q.trim(), typed)
+        }
     }
     val sugg = if (stock != null) listOf("What does it do?" to "what does ${stock.c} do", "Why ${stock.dc ?: "this rating"}?" to "why is ${stock.c} rated ${(stock.dc ?: "this way").lowercase()}",
         "Is it cheap?" to "is ${stock.c} cheap", "What could go wrong?" to "${stock.c} risks")

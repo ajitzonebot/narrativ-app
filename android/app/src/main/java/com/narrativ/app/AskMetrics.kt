@@ -298,7 +298,11 @@ object AskMetrics {
             "prom" -> sheet.value(p, "prom_chg")?.let { " (${pctStr(it)} last quarter)" }.orEmpty()
             else -> ""
         }
-        if (v == null) "${m.label}: not in the data for ${p.c}." else "${m.label}: ${show(m, v)}$extra."
+        when {
+            v != null -> "${m.label}: ${show(m, v)}$extra."
+            !sheet.loaded && m.key !in NATIVE -> "${m.label}: the figures haven't loaded yet; ask again in a moment."
+            else -> "${m.label}: not in the data for ${p.c}."
+        }
     }
 
     /** The figures a broad word asks about on a stock: "debt" -> debt to equity, net debt / EBITDA, interest cover. */
@@ -322,6 +326,9 @@ object AskMetrics {
         if (direct.isNotEmpty()) return direct.take(6)
         return GROUPS.firstOrNull { (r, _) -> r.containsMatchIn(s) }?.second.orEmpty()
     }
+
+    /** Figures picks.json itself holds (always there, sheet or not). */
+    val NATIVE = setOf("mcap", "price", "upside", "day")
 
     /** The figures compared when two stocks are compared and none is named. */
     val COMPARE_DEFAULT = listOf("pe", "roce", "de", "rev_yoy", "pat_yoy", "from_hi")
