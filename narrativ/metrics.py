@@ -645,7 +645,104 @@ def compute(fin: dict, price: float, yahoo: dict | None = None, promoter_pct: fl
         M["free_float_mcap_cr"] = _m(mcap * (1 - promoter_pct / 100), "Market cap × (1 − promoter holding)",
                                      {"mcap_cr": mcap, "promoter_pct": promoter_pct}, "NSE shareholding filing", None, 0, "₹ cr")
     M["quarters_available"] = len(s["q"])
+    _restated(M, s, latest)
     return _neg_revenue(M)
+
+
+# ---------------------------------------------------------------- restated quarters (demerger, sale, merger)
+# Issue log adee16158e (INDIAGLYCO, 1 Dec 2026): after the demerger of its spirits / biofuel and biopharma businesses the
+# 30 Sep 2026 filing states the half year at ₹719.5 cr, while the June quarter as first filed (₹2,988.4 cr) still holds the
+# demerged businesses. The last 4 quarters then added two different companies: revenue ₹8,262 cr, P/E 6.6, revenue -85% on a
+# year, and the valuation rule read the old company's profit. A filing whose year to date restates its earlier quarters
+# marks a break; every figure that mixes quarters from both sides of it is shown as not meaningful (kept out of scores and
+# rules) until enough quarters on the new basis are filed.
+RESTATE_TOL = 0.25          # the earlier quarters as restated differ from those first filed by more than this share
+RESTATE_BAND = (0.5, 2.0)   # restated earlier quarters must be in line with the latest quarter, the stored ones must not
+RESTATE_LOOKBACK = 16       # breaks older than this many quarters touch no figure
+# figure -> quarters it reads, as offsets from the latest quarter (0 = latest): with the new basis from offset d (that quarter
+# and newer), a figure that reads any quarter older than d is not meaningful
+RESTATE_SPAN = {
+    **{k: 3 for k in ("revenue_ttm_cr", "pat_ttm_cr", "pe", "ev_ebitda", "ev_sales", "ebitda_margin_pct", "roce_pct", "roe_pct",
+                      "roa_pct", "interest_cover", "net_debt_ebitda", "other_income_pct_pbt", "receivable_days",
+                      "inventory_days", "asset_turnover", "loss_quarters_4")},
+    **{k: 4 for k in ("rev_yoy_pct", "pat_yoy_pct", "debt_chg_yoy_pct", "ebitda_margin_q_yago_pct")},
+    "rev_yoy_prev_pct": 5, "rev_yoy_prev2_pct": 6,
+    **{k: 7 for k in ("rev_ttm_growth_pct", "pat_ttm_growth_pct", "ebitda_margin_prev_pct")},
+    **{k: 11 for k in ("rev_ttm_growth_prev_pct", "margin_range_12q_pts")},
+    # full-year figures over up to 4 years
+    **{k: 15 for k in ("rev_cagr_3y_pct", "pat_cagr_3y_pct", "eps_cagr_3y_pct", "peg", "cfo_to_ebitda_pct", "capex_pct_rev",
+                       "fcf_yield_pct", "roce_3y_avg_pct", "roce_fy", "margin_chg_3y_pts", "cfo_negative_years",
+                       "ev_midcycle_ebitda")},
+}
+
+
+def restated_break(s: dict) -> dict | None:
+    """The newest filing whose year to date restates the earlier quarters of its year: {"quarter", "new_basis_from" (the oldest
+    stored quarter already on the new basis), "ytd_cr", "restated_cr", "first_filed_cr"} (revenue), or None. Counted only when the restated earlier quarters are in line with the filing's own
+    quarter and the stored ones are not (RESTATE_BAND): a year-to-date column parsed wrongly (one quarter read as nine months)
+    leaves a negative or out-of-line remainder and is not a break."""
+    q = s.get("q") or {}
+    for qe, p in q.items():  # newest first
+        y, ys, cur = p.get("ytd") or {}, p.get("ytd_start"), (p.get("q") or {}).get("rev")
+        if y.get("rev") is None or not ys or p.get("q_start") == ys or not cur or cur <= 0 or p.get("q_derived"):
+            continue
+        earlier, prev, whole = [], _prev_q(_q_end(qe), 1), False
+        for _ in range(3):
+            pp = q.get(prev)
+            if not pp or (pp.get("q") or {}).get("rev") is None:
+                break
+            earlier.append(pp["q"]["rev"])
+            if pp.get("q_start") == ys:
+                whole = True
+                break
+            prev = _prev_q(_q_end(prev), 1)
+        stored, restated = sum(earlier), y["rev"] - cur
+        if not whole or stored <= 0 or restated <= 0:
+            continue
+        n = len(earlier)
+        if (abs(restated - stored) / max(restated, stored) > RESTATE_TOL
+                and RESTATE_BAND[0] <= restated / n / cur <= RESTATE_BAND[1]
+                and not RESTATE_BAND[0] <= stored / n / cur <= RESTATE_BAND[1]):
+            # the new basis starts at the oldest quarter before this one already in line with it (ALLCARGO: the Mar 2026
+            # filing restates Apr-Dec, but Sep and Dec 2025 were already filed without the demerged business)
+            start, prev = qe, _prev_q(_q_end(qe), 1)
+            for _ in range(n):
+                pv = ((q.get(prev) or {}).get("q") or {}).get("rev")
+                if not pv or not RESTATE_BAND[0] <= pv / cur <= RESTATE_BAND[1]:
+                    break
+                start, prev = prev, _prev_q(_q_end(prev), 1)
+            return {"quarter": qe, "new_basis_from": start, "ytd_cr": round(_cr(y["rev"]), 1), "restated_cr": round(_cr(restated), 1),
+                    "first_filed_cr": round(_cr(stored), 1)}
+    return None
+
+
+def _restated(M: dict, s: dict, latest: str) -> None:
+    """Figures reading quarters from both sides of a restatement break (restated_break) are shown as not meaningful."""
+    b = restated_break(s)
+    if not b:
+        return
+    d, qe = None, latest
+    for i in range(RESTATE_LOOKBACK):
+        if qe == b["new_basis_from"]:
+            d = i
+            break
+        qe = _prev_q(_q_end(qe), 1)
+    if d is None:
+        return
+    why = (f"the {b['quarter']} filing restates the earlier quarters of its year (year to date ₹{b['ytd_cr']:,} cr: "
+           f"₹{b['restated_cr']:,} cr before that quarter against ₹{b['first_filed_cr']:,} cr as first filed; a demerger, sale or "
+           f"merger): this figure would mix the company before and after")
+    hit = []
+    for k, span in RESTATE_SPAN.items():
+        m = M.get(k)
+        if isinstance(m, dict) and span > d and not m.get("nm"):
+            m.update({"nm": True, "nm_why": why})
+            hit.append(k)
+    if hit:
+        M.setdefault("flags", []).append(f"Earlier quarters restated in the {b['quarter']} filing (₹{b['restated_cr']:,} cr against "
+                                         f"₹{b['first_filed_cr']:,} cr as first filed): {len(hit)} figures that mix both bases "
+                                         f"are not meaningful until enough quarters on the new basis are filed")
+    M["restated"] = {**b, "quarters_since": d, "figures": hit}
 
 
 def _neg_revenue(M: dict) -> dict:

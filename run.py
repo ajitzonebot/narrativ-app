@@ -1099,15 +1099,16 @@ def main(limit: int | None) -> None:
         since30 = str(today - timedelta(days=30))
         facts = {}
         # the whole market's share of companies growing over 10%: an industry's numbers test is measured against it
-        mk_rev = [mx[x]["rev_yoy_pct"]["v"] for x in syms if (mx[x].get("rev_yoy_pct") or {}).get("v") is not None]
-        mk_pat = [mx[x]["pat_yoy_pct"]["v"] for x in syms if (mx[x].get("pat_yoy_pct") or {}).get("v") is not None]
+        # MX.val: a growth figure marked not meaningful (capped, or across a demerger: issue log adee16158e) is left out
+        mk_rev = [v_ for x in syms if (v_ := MX.val(mx[x], "rev_yoy_pct")) is not None]
+        mk_pat = [v_ for x in syms if (v_ := MX.val(mx[x], "pat_yoy_pct")) is not None]
         mk_ = {"market_revenue_growth_pct": round(100 * sum(v_ > 10 for v_ in mk_rev) / len(mk_rev)) if mk_rev else None,
                "market_profit_growth_pct": round(100 * sum(v_ > 10 for v_ in mk_pat) / len(mk_pat)) if mk_pat else None}
         for ind_, r_ in rot_ind.items():
             if r_.get("q") not in ("Leading", "Improving"):
                 continue
             mem_ = [x for x in syms if ind_of.get(x) == ind_]
-            grow = [x for x in mem_ if (mx[x].get("rev_yoy_pct") or {}).get("v") is not None]
+            grow = [x for x in mem_ if MX.val(mx[x], "rev_yoy_pct") is not None]
             orders, urls = [], []
             for x in mem_:
                 try:
@@ -1122,7 +1123,7 @@ def main(limit: int | None) -> None:
             for x in mem_:
                 for c_ in (CMD.for_industry(cm, basic_of.get(x)) if CMD else None) or []:
                     comm[c_["series"]] = c_
-            pgrow = [x for x in mem_ if (mx[x].get("pat_yoy_pct") or {}).get("v") is not None]
+            pgrow = [x for x in mem_ if MX.val(mx[x], "pat_yoy_pct") is not None]
             r3 = sorted(v_ for v_ in ((tech.get(x) or {}).get("ret_3m") for x in mem_) if v_ is not None)
             facts[ind_] = {"members": len(mem_), "rev_growth_over_10pct": sum(1 for x in grow if mx[x]["rev_yoy_pct"]["v"] > 10), "rev_reported": len(grow),
                            # narrativ/industrywhy.py tests: profit growth, typical member move, when the move began
