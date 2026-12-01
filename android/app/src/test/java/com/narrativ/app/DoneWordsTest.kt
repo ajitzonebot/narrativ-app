@@ -74,6 +74,19 @@ class DoneWordsTest {
         assertEquals("Promise history", doneGroup("promise_history 4 calls"))
     }
 
+    @Test fun priceBreakAndBareFalseAlarm() {  // 1 Dec 2026: codes the research runs wrote
+        val pb = doneWords(DoneItem(s = "NAM-INDIA.NS", r = "price_break still unknown, no story priced"))
+        assertEquals("Why the price fell", pb.what)
+        assertEquals("cause still unknown; has a story, but the price already reflects it", pb.result)
+        assertEquals("a real problem found", doneWords(DoneItem(s = "X.NS", r = "price_break real problem")).result)
+        val ceo = doneWords(DoneItem(s = "X.NS", r = "news CEO exit (real)"))
+        assertEquals("Checked the filing" to "CEO exit: a real problem", ceo.what to ceo.result)
+        assertEquals("ICRA outlook positive: not a real problem", doneWords(DoneItem(s = "X.NS", r = "news ICRA outlook positive (false alarm)")).result)
+        assertEquals("Targets graded", doneWords(DoneItem(s = "X.NS", r = "graded 2 driver targets delivered")).what)
+        val fa = doneWords(DoneItem(s = "X.NS", r = "false_alarm"))
+        assertEquals("Checked the filing" to "not a real problem", fa.what to fa.result)
+    }
+
     /** Every result in the real file (docs/data/research_done.json, 7 days) reads in plain words: no codes, no "false alarm". */
     @Test fun realFileHasNoCodes() {
         val f = File(docs, "research_done.json").takeIf { it.exists() } ?: return

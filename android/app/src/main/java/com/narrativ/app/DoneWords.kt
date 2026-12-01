@@ -109,8 +109,9 @@ fun doneWords(it: DoneItem): DoneWords {
     val rest = raw.drop(word.length).trim()
     val inner = raw.substringAfter("(", "").substringBeforeLast(")", "")
     val flags = flagsIn(raw, it.detail?.flags.orEmpty())
-    val newsReal = Regex("\\bnews real\\b").containsMatchIn(low)
-    val falseAlarm = "false alarm" in low
+    // "news real", or the filing's subject then the verdict: "news CEO exit (real)" (1 Dec 2026)
+    val newsReal = Regex("\\bnews real\\b").containsMatchIn(low) || (word == "news" && "(real)" in low)
+    val falseAlarm = "false alarm" in low || "false_alarm" in low  // a run may log the verdict code itself ("false_alarm")
     val integrityOpen = "integrity open" in low
     val read = it.detail?.news.orEmpty()
     val news = when {
@@ -129,10 +130,14 @@ fun doneWords(it: DoneItem): DoneWords {
         return DoneWords(if (flags.count > 1) "Red flags checked" else "Red flag checked", flags.text().ifEmpty { "checked" },
             if (flags.real.isNotEmpty()) DoneTone.Bad else DoneTone.Good, open = flags.open.isNotEmpty())
     }
-    // warning filings (news_reviews): "news false alarm", "news real", "recheck false alarm", "news real + integrity open"
-    if (news != null && (word == "news" || word == "recheck")) {
+    // warning filings (news_reviews): "news false alarm", "news real", "recheck false alarm", "news real + integrity open",
+    // or the verdict code alone ("false_alarm", 1 Dec 2026)
+    if (news != null && (word == "news" || word == "recheck" || word == "false_alarm")) {
         val tail = if (integrityOpen) "; management integrity question still open" else ""
-        return DoneWords(if (newsReal && falseAlarm) "Checked the filings" else "Checked the filing", news + tail,
+        // the filing's subject when the run named it: "news CEO exit (real)" -> "CEO exit: a real problem"
+        val subject = Regex("^news\\s+(.+?)\\s*\\((?:real|false[ _]alarm)\\)$", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
+            ?.takeIf { t -> !t.equals("real", true) && !t.startsWith("real", true) }
+        return DoneWords(if (newsReal && falseAlarm) "Checked the filings" else "Checked the filing", (subject?.let { t -> "$t: " } ?: "") + news + tail,
             if (newsReal || integrityOpen) DoneTone.Watch else DoneTone.Good, open = integrityOpen)
     }
 
@@ -170,6 +175,19 @@ fun doneWords(it: DoneItem): DoneWords {
             "completed" -> ""
             else -> r.replace(Regex("\\bstory\\b(?! weakening)"), "story found")
         }, DoneTone.Info)
+        // why the price is down (owner, 30 Nov 2026): "price_break still unknown, no story priced", "price_break real problem"
+        word == "price_break" -> {
+            val cause = when {
+                "real problem" in low -> "a real problem found"
+                "sentiment" in low -> "sentiment, no real problem found"
+                "market" in low -> "the market or its industry"
+                else -> "cause still unknown"
+            }
+            val story = if ("no story" in low || "no_story" in low) "; " + triageResult(true, failsOnIn(low)) else ""
+            DoneWords("Why the price fell", cause + story, if ("real problem" in low) DoneTone.Watch else DoneTone.Info)
+        }
+        // grading past-due targets and promises (owner, 30 Nov 2026): "graded 2 driver targets delivered"
+        word == "graded" -> DoneWords("Targets graded", tidy(rest), DoneTone.Info)
         word == "no_dated_driver" || low.startsWith("no dated") -> DoneWords("Looked for a dated driver", "none with a confirmed date", DoneTone.Quiet)
         word == "no_concall" -> DoneWords("Looked for a dated driver", "no earnings call to read", DoneTone.Quiet)
         low.startsWith("no change") -> DoneWords("Research refreshed", "nothing new" + (tidy(inner).takeIf { s -> s.isNotEmpty() }?.let { s -> ": $s" } ?: ""), DoneTone.Info)

@@ -155,6 +155,7 @@ const JOB_LISTS_PER_TICK = 2;
 const MISSED_GRACE_H = 2;          // a missed job still overdue this long after its window is flagged ("watchdog: <wf>")
 const MISSED_GROUPS = 3;           // the watched jobs are read in 3 groups, one a tick: each job every 30 minutes
 const ATTENTION = "needs attention: ";
+const FAIL_STREAK = 3;  // failed runs in a row of one workflow that need a person even while reruns go on
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 const DECISIVE = new Set(["success", ...FAILED]);  // cancelled / skipped / neutral runs say nothing about the job
 // Never rerun by the Worker: the first failure opens "needs attention: <wf>". Every other workflow is rerun: the scheduled
@@ -433,7 +434,16 @@ export function rerunPlan(failedRows, recentByWf, open, nowMs, schedule = SCHEDU
       if (sched.has(wf) && k <= RERUN_MAX) { out.push({ do: "dispatch", ...a, k }); continue; }
       why = sched.has(wf) ? `failed to start ${k} times in a row (started again ${k - 1} times)`
         : "failed to start; such a run cannot be rerun, and the job is not in the Worker's schedule";
-    } else if (a.attempt <= RERUN_MAX) { out.push({ do: "rerun", ...a }); continue; }
+    } else if (a.attempt <= RERUN_MAX) {
+      out.push({ do: "rerun", ...a });
+      // a job on a short schedule (republish every 30 minutes) starts a new run before an old one reaches its last rerun, so
+      // "newest run failed on attempt 4" may never happen: FAIL_STREAK failed runs in a row also need a person (1 Dec 2026:
+      // republish failed every run from 00:00 to 08:20 IST and no issue opened)
+      let k = 0;
+      while (k < dec.length && dec[k].status === "completed" && dec[k].conclusion !== "success") k++;
+      if (k >= FAIL_STREAK && !open.has(title)) out.push({ do: "attention", ...a, why: `failed ${k} runs in a row (newest on attempt ${a.attempt}; reruns continue)` });
+      continue;
+    }
     else why = `${head.conclusion} on attempt ${a.attempt} (${a.attempt - 1} reruns)`;
     if (!open.has(title)) out.push({ do: "attention", ...a, why });
   }

@@ -302,3 +302,15 @@ test("/health reads the heartbeat; plain ok without R2", async () => {
   assert.equal(j.age_min, 12);
   assert.equal(await (await worker.fetch(new Request("https://w/health"), fakeEnv({ r2: false }).env, {})).text(), "ok");
 });
+
+test("three failed runs in a row need attention even while reruns go on (1 Dec 2026: republish every 30 minutes)", () => {
+  const rows = [run("republish.yml", 0.2, "failure", { run_attempt: 3 }), run("republish.yml", 0.7, "failure", { run_attempt: 3 }),
+    run("republish.yml", 1.2, "failure", { run_attempt: 3 })];
+  const a = plan(rows);
+  assert.deepEqual(a.map((x) => x.do), ["rerun", "attention"]);
+  assert.match(a[1].why, /failed 3 runs in a row/);
+  assert.deepEqual(plan(rows, ["needs attention: republish.yml"]).map((x) => x.do), ["rerun"]);  // one issue only
+  // two failures after a success: reruns only
+  assert.deepEqual(plan([run("republish.yml", 0.2, "failure"), run("republish.yml", 0.7, "failure"), run("republish.yml", 1.2, "success")])
+    .map((x) => x.do), ["rerun"]);
+});
