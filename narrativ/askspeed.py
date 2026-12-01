@@ -1,7 +1,7 @@
 """Ask speed test (owner, 1 Dec 2026: "are the responses quicker with gemma"; "run the groq test"): would a free cloud model
 answer Ask Narrativ.ai questions fast and correctly enough? Nothing here is used by the app or the pipeline.
 
-    python -m narrativ.askspeed MODEL [LIMIT]     # MODEL: groq/<id> (e.g. groq/openai/gpt-oss-120b) or a Gemini model id
+    python -m narrativ.askspeed MODEL [LIMIT] [--full]   # --full: the stock page's file too (docs/data/fin/<code>.json); MODEL: groq/<id> (e.g. groq/openai/gpt-oss-120b) or a Gemini model id
 
 The same questions an owner asks in the app (AskEngine.kt AskCases, the owner's feedback of 1 Dec 2026): stock questions get
 that stock's data sheet (docs/data/picks.json row, level names, Claude's story and outlook scan from docs/data/theses.json)
@@ -30,9 +30,10 @@ STOCK_QS = {
     "TALBROAUTO.NS": ["what does talbros auto make", "why is price falling", "is it expensive vs peers", "will it double"],
     "IOC.NS": ["is ioc a buy", "how is the business doing", "debt?", "what are the next dates to watch"],
 }
-LIST_QS = ["show me stocks with good outlook but bad momentum", "cheap buys in pharma", "small cap stocks with promoter buying",
+LIST_QS = ["low debt stocks with roce above 20", "stocks near their 52 week low that are still buys", "show me stocks with good outlook but bad momentum", "cheap buys in pharma", "small cap stocks with promoter buying",
            "top 5 verified buys", "stocks under 5000 cr that are undervalued"]
-FILTER_FIELDS = {"decision": ["Strong Buy", "Buy", "Hold", "Sell", "Strong Sell"], "verified": [True, False],
+FILTER_FIELDS = {"pe_max": "number", "debt_to_equity_max": "number", "roce_min_pct": "number", "return_3m_min_pct": "number",
+                 "return_3m_max_pct": "number", "promoter_holding_min_pct": "number", "near_52w_low": [True, False], "decision": ["Strong Buy", "Buy", "Hold", "Sell", "Strong Sell"], "verified": [True, False],
                  "industry": "an industry name from the data", "market_cap_min_cr": "number", "market_cap_max_cr": "number",
                  "levels": {k: "1 (best) to 5 (worst), as [min, max]" for k in LEVELS}, "reason_contains": "text",
                  "sort": ["score", "market_cap_asc", "market_cap_desc", "analyst_upside"], "limit": "number"}
@@ -82,6 +83,83 @@ def sheet(sym: str, picks: dict, theses: dict) -> str:
     return "\n".join(str(x) for x in lines)
 
 
+METRICS = {"mcap_cr": "Market cap (₹ cr)", "revenue_ttm_cr": "Revenue, last 4 quarters (₹ cr)", "pat_ttm_cr": "Profit, last 4 quarters (₹ cr)",
+           "pe": "P/E", "pb": "P/B", "ev_ebitda": "EV/EBITDA", "peg": "PEG", "de": "Debt to equity", "net_debt_ebitda": "Net debt / EBITDA",
+           "interest_cover": "Interest cover", "net_cash_pct_mcap": "Net cash (% of market cap)", "lease_cr": "Lease liabilities (₹ cr)",
+           "current_ratio": "Current ratio", "roe_pct": "ROE %", "roce_pct": "ROCE %", "roce_3y_avg_pct": "ROCE 3-year average %",
+           "ebitda_margin_pct": "EBITDA margin %, last 4 quarters", "ebitda_margin_q_pct": "EBITDA margin %, latest quarter",
+           "rev_yoy_pct": "Revenue growth vs same quarter last year %", "pat_yoy_pct": "Profit growth vs same quarter last year %",
+           "rev_ttm_growth_pct": "Revenue growth, last 4 quarters vs year before %", "pat_ttm_growth_pct": "Profit growth, last 4 quarters vs year before %",
+           "rev_cagr_3y_pct": "Revenue growth a year over 3 years %", "pat_cagr_3y_pct": "Profit growth a year over 3 years %",
+           "cfo_to_ebitda_pct": "Cash from operations as % of EBITDA", "fcf_yield_pct": "Free cash flow yield %", "capex_pct_rev": "Capex % of revenue",
+           "receivable_days": "Receivable days", "inventory_days": "Inventory days", "other_income_pct_pbt": "Other income % of profit before tax",
+           "cwip_pct_ppe": "Capital work in progress % of fixed assets", "dilution_3y_pct": "Share dilution over 3 years %",
+           "loss_quarters_4": "Loss-making quarters in the last 4"}
+
+
+def full_sheet(sym: str, picks: dict, theses: dict) -> str:
+    """The short sheet plus the stock page's own file (docs/data/fin/<code>.json): figures, last 4 quarters, 52-week range,
+    returns, holdings, industry P/E, the level reasons, what it does and how it is going, analysts, entry setup, events."""
+    base = sheet(sym, picks, theses)
+    try:
+        d = json.loads((Path("docs/data/fin") / f"{sym}.json").read_text())
+    except (OSError, ValueError):
+        return base
+    out = [base, "", "FIGURES (latest filings):"]
+    m = d.get("metrics") or {}
+    for k, lab in METRICS.items():
+        x = m.get(k)
+        v = x.get("v") if isinstance(x, dict) and not x.get("nm") else (x if isinstance(x, (int, float)) else None)
+        if v is not None:
+            out.append(f"{lab}: {v}")
+    q = m.get("quarterly") or []
+    if q:
+        out.append("Last 4 quarters (quarter end: revenue ₹ cr, profit ₹ cr, EBITDA margin %): " +
+                   "; ".join(f"{r[0]}: {r[1]}, {r[2]}, {r[3]}" for r in q[-4:] if isinstance(r, list) and len(r) >= 4))
+    st = d.get("stock") or {}
+    for k, lab in (("hi52", "52-week high"), ("lo52", "52-week low"), ("ret_3m", "Return over 3 months %"), ("ret_6m", "Return over 6 months %"),
+                   ("dist200", "Distance from 200-day average %"), ("rs_pct", "Relative strength percentile"), ("ind_pe", "Industry P/E"),
+                   ("inst_pct", "Institutional holding %"), ("rotation", "Industry rotation"), ("stage", "Price stage")):
+        if st.get(k) not in (None, ""):
+            out.append(f"{lab}: {st[k]}")
+    pro = [x for x in st.get("promoter") or [] if isinstance(x, dict)]
+    if pro:
+        out.append("Promoter holding % by quarter: " + "; ".join(f"{x.get('date')}: {x.get('promoter_pct')}" for x in pro[-4:]))
+    if st.get("summary"):
+        out.append(f"Company summary: {str(st['summary'])[:500]}")
+    for e in (st.get("events") or [])[:6]:
+        if isinstance(e, dict):
+            out.append(f"Filing {e.get('date')}: {e.get('type')}: {str(e.get('text'))[:160]}")
+    for b in (st.get("bulk_deals") or [])[:3]:
+        out.append(f"Bulk deal: {json.dumps(b, ensure_ascii=False)[:200]}")
+    nv = d.get("narrativ") or {}
+    if nv.get("what"):
+        out.append(f"What it does: {nv['what']}")
+    g = nv.get("going") or {}
+    if isinstance(g, dict) and g.get("text"):
+        out.append(f"How it is going ({g.get('tone')}): {g['text']}")
+    for x in nv.get("plans") or []:
+        out.append(f"Plan: {x.get('text') if isinstance(x, dict) else x} (due {x.get('due') if isinstance(x, dict) else '-'})")
+    for x in nv.get("risks") or []:
+        out.append(f"Risk: {x}")
+    for k, lv in (d.get("levels") or {}).items():
+        if not isinstance(lv, dict):
+            continue
+        items = "; ".join(f"{i.get('n')}: {i.get('v')}" for i in (lv.get("items") or [])[:6] if isinstance(i, dict))
+        out.append(f"Level {k} = {lv.get('name')} (grade {lv.get('t')}, score {lv.get('s')}): {lv.get('why')}. {items}")
+    a = d.get("analyst") or {}
+    if a:
+        out.append(f"Analysts ({a.get('src')}, {a.get('asof')}): {a.get('n')} analysts, mix {a.get('mix')}, target mean {a.get('mean')}, "
+                   f"low {a.get('low')}, high {a.get('high')}, upside {a.get('upside')}%")
+    su = d.get("setup") or {}
+    if su:
+        out.append(f"Entry setup: buy between {su.get('lo')} and {su.get('hi')}, stop {su.get('stop')}, 50-day average {su.get('sma50')}; {su.get('note')}")
+    dec = d.get("decision") or {}
+    if dec.get("why"):
+        out.append("Decision reasons: " + " | ".join(str(x) for x in dec["why"][:8]))
+    return "\n".join(str(x) for x in out)
+
+
 def call(model: str, prompt: str, as_json: bool) -> tuple[str | None, float, str | None]:
     """(text, seconds, error) for one question."""
     t0 = time.time()
@@ -127,13 +205,13 @@ def bad_filter(text: str) -> str | None:
     return f"unknown fields {extra}" if extra else None
 
 
-def main(model: str, limit: int = 30) -> dict:
+def main(model: str, limit: int = 30, full: bool = False) -> dict:
     picks = json.loads(Path("docs/data/picks.json").read_text())
     theses = json.loads(Path("docs/data/theses.json").read_text()) if Path("docs/data/theses.json").exists() else {}
     jobs = [(s, q) for s, qs in STOCK_QS.items() for q in qs] + [(None, q) for q in LIST_QS]
     rows = []
     for sym, q in jobs[:limit]:
-        data = sheet(sym, picks, theses) if sym else ""
+        data = (full_sheet if full else sheet)(sym, picks, theses) if sym else ""
         prompt = STOCK_PROMPT.format(sheet=data, q=q) if sym else LIST_PROMPT.format(fields=json.dumps(FILTER_FIELDS), q=q)
         text, secs, err = call(model, prompt, as_json=sym is None)
         row = {"stock": sym, "q": q, "secs": round(secs, 2), "error": err, "answer": text}
@@ -145,23 +223,25 @@ def main(model: str, limit: int = 30) -> dict:
         rows.append(row)
         print(f"[ask] {secs:5.1f}s {'ERR ' + err if err else 'ok'} | {sym or 'list'} | {q}", flush=True)
         if model.startswith("groq/"):
-            time.sleep(max(0.0, 9 - secs))  # free plan: 8,000 tokens a minute; a question with its sheet is ~1,000-1,500
+            # free plan: 8,000 tokens a minute per model; ~4 characters a token, plus up to 600 for the answer
+            time.sleep(max(0.0, (len(prompt) / 4 + 600) / 7000 * 60 - secs))
         else:
             time.sleep(max(0.0, 4.5 - secs))  # Flash-Lite: 15 requests a minute
     ok = [r for r in rows if not r["error"]]
     secs = sorted(r["secs"] for r in ok)
-    summary = {"model": model, "date": time.strftime("%Y-%m-%d"), "questions": len(rows), "answered": len(ok),
+    summary = {"model": model, "sheet": "full" if full else "short", "date": time.strftime("%Y-%m-%d"), "questions": len(rows), "answered": len(ok),
                "errors": len(rows) - len(ok), "median_secs": round(statistics.median(secs), 2) if secs else None,
                "p90_secs": secs[int(0.9 * (len(secs) - 1))] if secs else None, "max_secs": secs[-1] if secs else None,
                "stock_answers_with_numbers_not_in_data": sum(1 for r in ok if r.get("numbers_not_in_data")),
                "no_answer": sum(1 for r in ok if r.get("no_answer")),
                "list_filters_invalid": sum(1 for r in ok if r.get("filter_problem"))}
     OUT.mkdir(parents=True, exist_ok=True)
-    name = re.sub(r"[^A-Za-z0-9._-]+", "_", model)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", model) + ("_full" if full else "")
     (OUT / f"ask_{name}.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1))
     print(json.dumps(summary))
     return summary
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 30)
+    a = [x for x in sys.argv[1:] if x != "--full"]
+    main(a[0], int(a[1]) if len(a) > 1 else 30, full="--full" in sys.argv)
