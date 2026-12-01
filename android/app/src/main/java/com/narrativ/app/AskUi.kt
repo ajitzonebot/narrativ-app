@@ -77,6 +77,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
+/** The numbers sheet Ask filters and answers figures with (narrativ/asksheet.py, AskMetrics.kt). */
+const val ASK_SHEET = "data/ask_sheet.json"
+
 /** Gemini Nano on the phone (ML Kit Prompt API, Android AICore): nothing leaves the phone and the app ships no model. */
 enum class NanoState { CHECKING, READY, DOWNLOADABLE, DOWNLOADING, NONE }
 
@@ -203,7 +206,8 @@ private suspend fun turnNow(st: AppState, d: AskData, q: String, typed: Boolean)
 @Composable
 fun AskSheet(st: AppState) {
     val pf = st.picks ?: return
-    val d = remember(pf) { AskData(pf.picks, pf.tiers.ifEmpty { DEFAULT_TIERS }) }
+    val sheet by produceFiles(st.repo.peek<AskSheetFile>(ASK_SHEET), st, ASK_SHEET) { st.repo.cacheFirst<AskSheetFile>(ASK_SHEET) { value = it } }
+    val d = remember(pf, sheet) { AskData(pf.picks, pf.tiers.ifEmpty { DEFAULT_TIERS }, AskSheet(sheet)) }
     val stock = (st.current as? Screen.Stock)?.symbol?.let { st.pick(it) }
     // on a stock's page Ask answers about that stock only; elsewhere about anything
     LaunchedEffect(stock?.s) { val m = AskSession.memory; val want = m.copy(focus = stock?.s ?: m.focus, lock = stock?.s); if (want != m) AskSession.memory = want }
@@ -372,7 +376,8 @@ private fun AskBlockView(st: AppState, b: AskBlock, mem: AskMemory, close: () ->
 @Composable
 fun AskTestScreen(st: AppState) {
     val pf = st.picks
-    val d = remember(pf) { pf?.let { AskData(it.picks, it.tiers.ifEmpty { DEFAULT_TIERS }) } }
+    val sheet by produceFiles(st.repo.peek<AskSheetFile>(ASK_SHEET), st, ASK_SHEET) { st.repo.cacheFirst<AskSheetFile>(ASK_SHEET) { value = it } }
+    val d = remember(pf, sheet) { pf?.let { AskData(it.picks, it.tiers.ifEmpty { DEFAULT_TIERS }, AskSheet(sheet)) } }
     var rules by remember { mutableStateOf<List<Pair<AskCases.Case, String>>?>(null) }
     var model by remember { mutableStateOf<List<Triple<AskCases.Case, String, Long>>?>(null) }
     var running by remember { mutableStateOf(false) }

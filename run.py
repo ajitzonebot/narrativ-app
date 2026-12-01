@@ -1191,6 +1191,11 @@ def main(limit: int | None) -> None:
         if ype and ope and abs(ope / ype - 1) > 0.15:
             audit.append({"s": s, "metric": "P/E", "ours": ope, "yahoo": round(ype, 1), "src": Mx.get("source")})
     prune(fin_dir, {f"{s}.json" for s in details})  # only stocks that dropped out of today's detail set are removed
+    try:  # the phone's numbers sheet for Ask (narrativ/asksheet.py; owner, 1 Dec 2026): figures copied from the pages above
+        from narrativ import asksheet
+        print(f"[asksheet] {asksheet.write(details, picks, str(today))} stocks")
+    except Exception as e:  # noqa: BLE001
+        print(f"[asksheet] failed: {e}")
     (OUT / "source_audit.json").write_text(json.dumps({"date": str(today), "note": "Our computed value vs Yahoo's ratio; Yahoo is never shown",
                                                        "items": audit}, separators=(",", ":"), ensure_ascii=False))
 

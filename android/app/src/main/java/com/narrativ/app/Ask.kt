@@ -30,8 +30,11 @@ data class AskSpec(
     val trigger: String? = null,
     /** "top 5": how many to show. */
     val limit: Int? = null,
+    /** Figure filters from the numbers sheet: "ROCE > 20%", "P/E < 15x" (AskMetrics.kt). */
+    val where: List<Cond> = emptyList(),
 ) {
-    fun isEmpty(): Boolean = this == AskSpec(sort = sort, limit = limit)
+    /** No filter at all: a figure sort ("highest ROE") counts as one, since it keeps only stocks that have the figure. */
+    fun isEmpty(): Boolean = this == AskSpec(sort = sort, limit = limit) && AskMetrics.sortOf(sort) == null
 
     /** The filters in words, as chips under the answer. */
     fun chips(tiers: Map<String, List<String>> = DEFAULT_TIERS): List<String> = listOfNotNull(
@@ -39,11 +42,13 @@ data class AskSpec(
         mcapMin?.let { "Market cap > ₹${fmt(it, 0)} cr" }, mcapMax?.let { "Market cap < ₹${fmt(it, 0)} cr" },
         setup?.let { "Setup = $it" }, industries.takeIf { it.isNotEmpty() }?.let { "Industry = ${it.joinToString(" or ")}" },
         sector?.let { "Sector = $it" }, if (inZone) "Price inside the entry zone" else null) +
-        levels.toSortedMap().map { (i, g) -> "${LEVEL_SHORT[i]} = " + gradeNames(i, g, tiers).joinToString(" or ") } + listOfNotNull(sortWords(sort))
+        levels.toSortedMap().map { (i, g) -> "${LEVEL_SHORT[i]} = " + gradeNames(i, g, tiers).joinToString(" or ") } + where.map { it.words() } +
+        listOfNotNull(sortWords(sort))
 
     /** This filter with [o]'s filled in where this one has none (a follow-up narrows the list already shown). */
     fun merge(o: AskSpec): AskSpec = AskSpec(dc ?: o.dc, verdict ?: o.verdict, cv ?: o.cv, mcapMin ?: o.mcapMin, mcapMax ?: o.mcapMax,
-        setup ?: o.setup, industries.ifEmpty { o.industries }, sector ?: o.sector, inZone || o.inZone, sort ?: o.sort, o.levels + levels, verified || o.verified, trigger ?: o.trigger, limit ?: o.limit)
+        setup ?: o.setup, industries.ifEmpty { o.industries }, sector ?: o.sector, inZone || o.inZone, sort ?: o.sort, o.levels + levels, verified || o.verified, trigger ?: o.trigger, limit ?: o.limit,
+        o.where.filter { w -> where.none { it.key == w.key && it.op == w.op } } + where)
 }
 
 /** The grade names a good (1: top two) or bad (-1: bottom two) level filter keeps, from the data's tier names. */
@@ -56,7 +61,7 @@ fun gradeNames(level: Int, g: Int, tiers: Map<String, List<String>> = DEFAULT_TI
 val ASK_SORTS = listOf("score", "upside", "mc_asc", "mc_desc", "day")
 private fun sortWords(s: String?): String? = when (s) {
     "upside" -> "Sorted by analyst upside"; "mc_asc" -> "Smallest first"; "mc_desc" -> "Largest first"
-    "day" -> "Sorted by today's move"; else -> null
+    "day" -> "Sorted by today's move"; else -> AskMetrics.sortWords(s)
 }
 
 val DECISIONS = listOf("Buy", "Hold", "Sell", "Strong Sell", "Not rated")
@@ -74,7 +79,9 @@ object Ask {
 
     /** The filters a question names, read from its words (works without a model). */
     fun parse(q: String, picks: List<P>): AskSpec {
-        val s = " " + q.lowercase().replace("’", "'") + " "
+        // figure filters and sorts first ("roce above 20", "highest roe", "near 52 week low"); the rest is read without their words
+        val fig = AskMetrics.read(" " + q.lowercase().replace("’", "'") + " ")
+        val s = fig.rest
         // the first decision named ("holds that might become buys" asks for Holds)
         val dc = listOf("Strong Sell" to """\bstrong sells?\b""", "Not rated" to """\bnot rated\b""", "Buy" to """\bbuys?\b""",
             "Hold" to """\bholds?\b""", "Sell" to """(?<!strong )\bsells?\b""")
@@ -94,13 +101,15 @@ object Ask {
             }
             if (m.groupValues[1] in setOf("under", "below", "less than", "upto", "up to", "<")) hi = cr else lo = cr
         }
+        // "market cap above 5000 cr" read as a figure is the same market-cap filter
+        fig.where.filter { it.key == "mcap" }.forEach { c -> if (c.op == ">") lo = c.value else hi = c.value }
         val setup = SETUP_NAMES.firstOrNull { Regex("""\b${it.lowercase()}\b""").containsMatchIn(s) }
         val levels = levelWords(if (verdict != null) s.replace(verdict.lowercase(), " ") else s)
         val inZone = Regex("""entry zone|in (the )?zone|near entry|at entry""").containsMatchIn(s)
         val industries = industriesIn(q, s, picks)
         val sector = if (industries.isNotEmpty()) null else picks.mapNotNull { sectorOf(it) }.distinct().sortedByDescending { it.length }
             .firstOrNull { has(s, it) }
-        val sort = when {
+        val sort = fig.sort ?: when {
             Regex("""upside|analyst target""").containsMatchIn(s) -> "upside"
             Regex("""smallest|small first""").containsMatchIn(s) -> "mc_asc"
             Regex("""largest|biggest""").containsMatchIn(s) -> "mc_desc"
@@ -110,7 +119,9 @@ object Ask {
         val verified = Regex("""\bverified\b""").containsMatchIn(s)
         val trigger = TRIGGERS.firstOrNull { (r, _) -> Regex(r).containsMatchIn(s) }?.second
         val limit = Regex("""\btop (\d{1,2})\b""").find(s)?.groupValues?.get(1)?.toIntOrNull()
-        return AskSpec(dc, verdict, cv, lo, hi, setup, industries, sector, inZone, sort, levels, verified, trigger, limit)
+        // "promoters buying" is now the filing's promoter change (a figure), not the main-reason text
+        val trigger2 = if (fig.where.any { it.key == "prom_chg" }) null else trigger
+        return AskSpec(dc, verdict, cv, lo, hi, setup, industries, sector, inZone, sort, levels, verified, trigger2, limit, fig.where.filter { it.key != "mcap" })
     }
 
     /** Everyday words for the main reasons the data gives (P.why starts with these). */
@@ -176,7 +187,8 @@ object Ask {
     }
 
     /** The stocks the filters keep, sorted. Decisions and verdicts come from the data, never from the model. */
-    fun apply(spec: AskSpec, picks: List<P>): List<P> {
+    fun apply(spec: AskSpec, picks: List<P>, sheet: AskSheet = AskSheet.EMPTY): List<P> {
+        val figSort = AskMetrics.sortOf(spec.sort)
         val kept = picks.filter { p ->
             (spec.dc == null || p.dc == spec.dc) && (spec.verdict == null || p.vd == spec.verdict) &&
                 (spec.cv == null || p.cv == spec.cv) &&
@@ -185,8 +197,12 @@ object Ask {
                 (spec.sector == null || sectorOf(p) == spec.sector) &&
                 (!spec.inZone || inZone(p) == 0) &&
                 (!spec.verified || p.vf == "pass") && (spec.trigger == null || p.why?.startsWith(spec.trigger) == true) &&
-                spec.levels.all { (i, g) -> p.tier(i).let { t -> if (g > 0) t in 1..2 else t in 4..5 } }
+                spec.levels.all { (i, g) -> p.tier(i).let { t -> if (g > 0) t in 1..2 else t in 4..5 } } &&
+                spec.where.all { it.holds(sheet.value(p, it.key)) } &&
+                // a figure sort keeps the stocks that have the figure; a lowest multiple must be a real one (above 0)
+                (figSort == null || sheet.value(p, figSort.first.key)?.let { v -> figSort.second || figSort.first.key !in POSITIVE_ONLY || v > 0 } == true)
         }
+        if (figSort != null) return if (figSort.second) kept.sortedByDescending { sheet.value(it, figSort.first.key) } else kept.sortedBy { sheet.value(it, figSort.first.key) }
         return when (spec.sort) {
             "upside" -> kept.sortedByDescending { it.up ?: Double.NEGATIVE_INFINITY }
             "mc_asc" -> kept.sortedBy { it.mc ?: Double.MAX_VALUE }
@@ -195,6 +211,9 @@ object Ask {
             else -> kept.sortedByDescending { it.pr }
         }
     }
+
+    /** Multiples that mean nothing at or below 0 (a loss): "lowest P/E" leaves those out. */
+    private val POSITIVE_ONLY = setOf("pe", "pb", "ev_ebitda", "peg")
 
     /** -1 below the entry zone, 0 inside, 1 above; null without a zone or a price. */
     fun inZone(p: P): Int? {

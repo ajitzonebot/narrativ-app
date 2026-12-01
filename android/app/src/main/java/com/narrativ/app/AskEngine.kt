@@ -88,6 +88,7 @@ class AskVocab(picks: List<P>, tiers: Map<String, List<String>>) {
         (tiers.values.flatten() + DEFAULT_TIERS.values.flatten() + LEVEL_SHORT + LEVEL_TITLES + DECISIONS + CONVICTION_LEVELS + SETUP_NAMES +
             picks.mapNotNull { it.i } + picks.mapNotNull { sectorOf(it) } + picks.map { it.vd })
             .forEach { t -> Regex("""[a-z]{2,}""").findAll(t.lowercase()).forEach { add(it.value) } }
+        addAll(AskMetrics.TERMS)
         addAll(listOf("pharma", "pharmaceutical", "banks", "bank", "banking", "auto", "autos", "metal", "metals", "power", "cement",
             "chemical", "chemicals", "realty", "textile", "textiles", "fmcg", "telecom", "defence", "defense", "software", "hardware"))
     }
@@ -102,7 +103,9 @@ class AskVocab(picks: List<P>, tiers: Map<String, List<String>>) {
 enum class Topic(val label: String) {
     BUSINESS("What they do"), GOING("How it's going"), WHY("Why this rating"), WEAK("Weak spot"), RISKS("Risks"), PLANS("Plans"),
     NEXT("Dates to watch"), VALUATION("Valuation"), MOMENTUM("Momentum"), OUTLOOK("Outlook"), QUALITY("Quality"),
-    STABILITY("Stability"), MANAGEMENT("Management"), DISCOVERY("Discovery"), ANALYSTS("Analysts"), PRICE("Price")
+    STABILITY("Stability"), MANAGEMENT("Management"), DISCOVERY("Discovery"), ANALYSTS("Analysts"), PRICE("Price"),
+    /** Named figures from the numbers sheet (Reading.metrics): "what is its ROE", "debt to equity", "52 week high". */
+    FIGURES("Figures")
 }
 
 /** What the stock's own page holds beyond picks.json (data/fin/<symbol>.json): the Story and each level's grade and reason. */
@@ -140,13 +143,13 @@ data class AskMemory(val focus: String? = null, val list: List<String> = emptyLi
 data class Reading(val kind: Kind, val stocks: List<String> = emptyList(), val topics: List<Topic> = emptyList(),
                    val spec: AskSpec = AskSpec(), val refine: Boolean = false, val ask: String? = null,
                    val choices: List<AskChoice> = emptyList(), val fixes: List<Pair<String, String>> = emptyList(),
-                   val guess: String? = null) {
+                   val guess: String? = null, val metrics: List<String> = emptyList()) {
     enum class Kind { FIND, STOCK, COMPARE, FORECAST, CLARIFY, HELP, EXPLAIN, PEERS, SMALL, SCOPE }
 
     fun key(): String = when (kind) {
         Kind.FIND -> "find" + (if (refine) "+" else "") + " " + specKey(spec)
-        Kind.STOCK -> "stock ${stocks.joinToString(",")} ${topics.joinToString(",") { it.name.lowercase() }}"
-        Kind.COMPARE -> "compare ${stocks.joinToString(",")}"
+        Kind.STOCK -> "stock ${stocks.joinToString(",")} ${topics.joinToString(",") { it.name.lowercase() }}" + mKey()
+        Kind.COMPARE -> "compare ${stocks.joinToString(",")}" + mKey()
         Kind.FORECAST -> "forecast" + if (stocks.isNotEmpty()) " ${stocks.joinToString(",")}" else ""
         Kind.CLARIFY -> "clarify"
         Kind.HELP -> "help"
@@ -156,6 +159,8 @@ data class Reading(val kind: Kind, val stocks: List<String> = emptyList(), val t
         Kind.SCOPE -> "scope"
     }.trim()
 
+    private fun mKey(): String = if (metrics.isEmpty()) "" else " m=" + metrics.joinToString(",")
+
     companion object {
         fun specKey(s: AskSpec): String = listOfNotNull(
             s.dc?.let { "dc=$it" }, s.verdict?.let { "vd=$it" }, s.cv?.let { "cv=$it" }, s.mcapMin?.let { "mc>${it.toLong()}" },
@@ -163,7 +168,10 @@ data class Reading(val kind: Kind, val stocks: List<String> = emptyList(), val t
             s.industries.takeIf { it.isNotEmpty() }?.let { "ind=${it.joinToString("|")}" }, s.sector?.let { "sec=$it" },
             if (s.inZone) "zone" else null, s.sort?.let { "sort=$it" }, if (s.verified) "verified" else null,
             s.trigger?.let { "why=$it" }, s.limit?.let { "top=$it" }).plus(
-            s.levels.toSortedMap().map { (i, g) -> "${LEVELS[i]}${if (g > 0) "+" else "-"}" }).joinToString(" ")
+            s.levels.toSortedMap().map { (i, g) -> "${LEVELS[i]}${if (g > 0) "+" else "-"}" }).plus(
+            s.where.map { "${it.key}${it.op}${fmtKey(it.value)}" }).joinToString(" ")
+
+        private fun fmtKey(v: Double): String = if (v == Math.floor(v) && kotlin.math.abs(v) < 1e12) v.toLong().toString() else v.toString()
     }
 }
 
@@ -179,7 +187,7 @@ data class AskReply(val blocks: List<AskBlock>, val choices: List<AskChoice> = e
                     val facts: List<String> = emptyList(), val note: String? = null)
 
 /** The data an answer may use. */
-class AskData(val picks: List<P>, val tiers: Map<String, List<String>> = DEFAULT_TIERS) {
+class AskData(val picks: List<P>, val tiers: Map<String, List<String>> = DEFAULT_TIERS, val sheet: AskSheet = AskSheet.EMPTY) {
     val bySym: Map<String, P> = picks.associateBy { it.s }
     val vocab = AskVocab(picks, tiers)
     private val byCode = picks.groupBy { it.c.lowercase() }
@@ -223,26 +231,26 @@ class AskData(val picks: List<P>, val tiers: Map<String, List<String>> = DEFAULT
 
 object AskEngine {
     private val TOPIC_WORDS: List<Pair<Topic, Regex>> = listOf(
-        Topic.BUSINESS to Regex("""wh?at (does|do|dose|is) (?:[a-z0-9&-]+ ){1,3}(do|make|makes|sell|sells|does)\b|\bwhat\b[^?]{0,30}\b(do|does|make|makes|sell|sells)\s*\??\s*$|\bbusiness\b|what they do|what it does|\bproducts?\b|about (the )?company|\bwhat is (it|this)\b|tell me about"""),
-        Topic.GOING to Regex("""how('s| is| are)? (it|this|the business|business|they|the company|things) (doing|going)|\bresults?\b|\bprofits?\b|\brevenue\b|\bsales\b|\bearnings\b|\bquarter"""),
+        Topic.BUSINESS to Regex("""wh?at (does|do|dose|is) (?:[a-z0-9&-]+ ){1,3}(do|make|makes|sell|sells|does)\b|\bwhat\b[^?]{0,30}\b(do|does|make|makes|sell|sells)\s*\??\s*$|\bbusiness\b(?!\s+(good\s+)?quality)|what they do|what it does|\bproducts?\b|about (the )?company|\bwhat is (it|this)\b|tell me about"""),
+        Topic.GOING to Regex("""how('s| is| are)? (it|this|the business|business|they|the company|things) (doing|going)|\bhow (is|are|'s) [a-z0-9&-]+ (doing|performing)\b|\bresults?\b|\bprofits?\b|\brevenue\b|\bsales\b|\bearnings\b|\bquarter"""),
         Topic.WHY to Regex("""\bwhy\b.*\b(buy|hold|sell|rated|rating|recommend)|\brating\b|\bdecision\b|should i (buy|sell|hold)|is (it|this|[a-z0-9&-]+) (a|an) (good )?(buy|hold|sell)\b|\bis (it|this|[a-z0-9&-]+) (good|bad|worth|any good)\b|\bbuy or (not|sell)\b|\bverdict\b"""),
         Topic.WEAK to Regex("""weak spot|weakness|weakest|\bworst\b|bad about|downside of"""),
         Topic.RISKS to Regex("""\brisks?\b|risky|go wrong|went wrong|\bconcerns?\b|\bworr(y|ies)\b|red flags?|\bdanger"""),
         Topic.PLANS to Regex("""\bplans?\b|expansion|\bcapex\b|new (plant|unit|factory|product|capacity)|\bpipeline\b|\bgrowing\b"""),
-        Topic.NEXT to Regex("""\bnext\b|\bwhen\b|\bdates?\b|upcoming|\bevents?\b|what to watch|watch for"""),
+        Topic.NEXT to Regex("""\bnext\b(?!\s+(year|years|month|months))|\bwhen\b|\bdates?\b|upcoming|\bevents?\b|what to watch|watch for"""),
         Topic.VALUATION to Regex("""\bcheap|\bexpensive|valuation|\bvalued?\b|undervalued|overvalued|\bp/?e\b|price to earnings"""),
         Topic.MOMENTUM to Regex("""momentum|\btrend|\bchart\b|why is (it|the price) (down|falling|up|rising)|price (falling|rising|down|up)|\bfalling\b"""),
         Topic.OUTLOOK to Regex("""outlook|\bfuture\b|prospects|\btriggers?\b|catalysts?|growth (ahead|prospects)"""),
         Topic.QUALITY to Regex("""\bquality\b|\broce\b|\bmargins?\b"""),
-        Topic.STABILITY to Regex("""stability|\bdebt\b|balance sheet|\bsafe\b|bankrupt"""),
+        Topic.STABILITY to Regex("""stability|\bstable\b|\bdebt\b|balance sheet|\bsafe\b|bankrupt"""),
         Topic.MANAGEMENT to Regex("""management|promoters?|\bceo\b|governance|\bboard\b"""),
         Topic.DISCOVERY to Regex("""discovery|discovered|institutions|mutual funds?|\bfiis?\b|\bdiis?\b|who owns|ownership"""),
         Topic.ANALYSTS to Regex("""analysts?|\btarget\b|upside"""),
-        Topic.PRICE to Regex("""\bentry\b|buy (it )?at|what price|\bprice\b|\bstop\b|\bexit\b"""),
+        Topic.PRICE to Regex("""\bentry\b|buy (it )?at|what price|\bprice\b(?!\s+target)|\bstop\b|\bexit\b"""),
     )
     private val FORECAST = Regex("""\bwill\s+(go|rise|fall|grow|jump|crash|shoot)\b|\btomorrow\b|\bdouble\b|\btriple\b|multibagger|will (it|this|they|[a-z]+) (go|rise|fall|grow|hit|reach|make)|\bpredict|\bforecast|how much will|price (in|by|next) (\d|a |next|20)|future price""")
     private val COMPARE = Regex("""\bcompare\b|\bvs\.?\b|\bversus\b|better than|\bor\b.*\bbetter\b|which is better|difference between""")
-    private val REFINE = Regex("""\bonly\b|\bof (these|them|those)\b|\bamong (these|them|those)\b|\btoo\b|\balso\b|\bwhich of\b|\bthese\b|\bthose\b|\bthem\b|\bnarrow|\bjust the\b|\bfrom (these|this list)\b""")
+    private val REFINE = Regex("""\bonly\b|\bfilter\b|\bof (these|them|those)\b|\bamong (these|them|those)\b|\btoo\b|\balso\b|\bwhich of\b|\bthese\b|\bthose\b|\bthem\b|\bnarrow|\bjust the\b|\bfrom (these|this list)\b""")
     private val VAGUE = Regex("""\b(good|best|top|great|nice) (stocks?|shares?|companies|picks?|ideas?)\b|what should i buy|\bsuggest|\brecommend|\bstocks? to buy\b|\bany ideas\b|^\s*(good|best|top) ones?\??\s*$""")
     private val ORDINALS = listOf("first" to 0, "1st" to 0, "second" to 1, "2nd" to 1, "third" to 2, "3rd" to 2, "fourth" to 3, "4th" to 3,
         "fifth" to 4, "5th" to 4)
@@ -316,7 +324,10 @@ object AskEngine {
         val refersIt = IT_WORDS.containsMatchIn(s)
         val listQ = (if (locked) LOCK_LIST_WORDS else LIST_WORDS).containsMatchIn(s)
         if (named.isEmpty() && refersIt && mem.focus != null) named += mem.focus
-        var topics = TOPIC_WORDS.filter { (_, r) -> r.containsMatchIn(s) }.map { it.first }
+        // figures named ("roe", "debt to equity", "52 week high"): a level topic the figure word alone set is replaced by the figures
+        val figKeys = AskMetrics.askedOf(s)
+        val sNoFig = AskMetrics.mentions(s).fold(s) { acc, (_, r) -> acc.substring(0, r.first) + " ".repeat(r.last - r.first + 1) + acc.substring(r.last + 1) }
+        var topics = TOPIC_WORDS.filter { (t, r) -> r.containsMatchIn(s) && (t !in FIGURE_SET || r.containsMatchIn(sNoFig)) }.map { it.first }
         if (EVERYTHING.containsMatchIn(s)) topics = listOf(Topic.BUSINESS, Topic.GOING, Topic.WHY, Topic.RISKS)
         if (Topic.GOING in topics && Regex("""\b(doing|going)\b""").containsMatchIn(s)) topics = topics - Topic.BUSINESS
         // filters from the words, without the named stocks' own names ("talbros auto" is a stock, not the auto industry)
@@ -326,22 +337,29 @@ object AskEngine {
             if (w.length >= 3 && w !in Typo.COMMON && nameWords.any { it.startsWith(w) }) " " else m.value
         }
         val spec = Ask.parse(forSpec, d.picks)
+        if (figKeys.isNotEmpty()) topics = if (AskMetrics.keysIn(s).isNotEmpty()) listOf(Topic.FIGURES) + topics else topics + Topic.FIGURES
+        // a figure filter or sort with no stock named ("roce above 20", "highest roe") asks for a list, even with a stock in focus
+        val figList = named.isEmpty() && !refersIt && (spec.where.isNotEmpty() || AskMetrics.sortOf(spec.sort) != null)
 
         // terms: "what is deep value", "what does momentum mean", "explain outlook"
         // with a stock in focus, "what is the outlook" asks about that stock unless the words ask for a meaning
         val meaning = Regex("""\bmeans?\b|\bmeaning\b|\bexplain\b|\bdefine\b""").containsMatchIn(s)
         if (named.isEmpty() && EXPLAIN.containsMatchIn(s)) term(s)?.takeIf { meaning || mem.focus == null || listQ || '|' in it }?.let { return Reading(Reading.Kind.EXPLAIN, ask = it, fixes = fixes) }
+        // "what is roce", "what does debt to equity mean": the figure's meaning
+        if (named.isEmpty() && !figList && EXPLAIN.containsMatchIn(s) && (meaning || mem.focus == null || listQ))
+            AskMetrics.keysIn(s).singleOrNull()?.let { return Reading(Reading.Kind.EXPLAIN, ask = "m:$it", fixes = fixes) }
         unsupported(s)?.let { return it.copy(fixes = fixes) }
         if (FORECAST.containsMatchIn(s)) return Reading(Reading.Kind.FORECAST, stocks = named.take(1), fixes = fixes)
         val both = Regex("""\bboth\b|\bthe two\b|\bthese two\b""").containsMatchIn(s) && mem.recent.size >= 2
-        if (COMPARE.containsMatchIn(s) || both || (named.size >= 2 && Regex("""\bor\b|\band\b""").containsMatchIn(s) && topics.isEmpty())) {
+        val figCompare = named.size >= 2 && figKeys.isNotEmpty() && Regex("""\b(higher|lower|more|less|better|bigger|smaller|or|vs)\b""").containsMatchIn(s)
+        if (COMPARE.containsMatchIn(s) || both || figCompare || (named.size >= 2 && Regex("""\bor\b|\band\b""").containsMatchIn(s) && topics.isEmpty())) {
             val pair = when {
                 named.size >= 2 -> named
                 both && named.isEmpty() -> mem.recent
                 refersIt || named.isEmpty() -> listOfNotNull(mem.focus) + named
                 else -> named + listOfNotNull(mem.focus)
             }.distinct().take(2)
-            if (pair.size == 2 && !PEERS.containsMatchIn(s)) return Reading(Reading.Kind.COMPARE, stocks = pair, fixes = fixes)
+            if (pair.size == 2 && !PEERS.containsMatchIn(s)) return Reading(Reading.Kind.COMPARE, stocks = pair, fixes = fixes, metrics = figKeys)
             val one = pair.singleOrNull()?.let { d.bySym[it] }
             if (one != null && !PEERS.containsMatchIn(s)) return Reading(Reading.Kind.CLARIFY, ask = "Compare ${one.c} with which stock?", fixes = fixes,
                 choices = (mem.recent + mem.list.take(3)).filter { it != one.s }.distinct().take(3).mapNotNull { d.bySym[it] }
@@ -351,17 +369,18 @@ object AskEngine {
         if (PEERS.containsMatchIn(s) && subject != null) return Reading(Reading.Kind.PEERS, stocks = listOf(subject), fixes = fixes)
         // a stock question: named stocks ("is reliance a buy": a decision word next to a stock asks about it)
         if (named.isNotEmpty() && (topics.isNotEmpty() || spec.isEmpty() || spec.copy(dc = null).isEmpty()))
-            return Reading(Reading.Kind.STOCK, stocks = named.take(2), fixes = fixes, topics = trimTopics(topics.ifEmpty { listOf(Topic.BUSINESS, Topic.WHY) }))
+            return Reading(Reading.Kind.STOCK, stocks = named.take(2), fixes = fixes, topics = trimTopics(topics.ifEmpty { listOf(Topic.BUSINESS, Topic.WHY) }), metrics = figKeys)
         // the stock in focus, when the question is not about the list ("why is the price falling", "should i sell")
-        if (mem.focus != null && !listQ && (topics.isNotEmpty() || (spec.dc != null && spec.copy(dc = null).isEmpty())))
-            return Reading(Reading.Kind.STOCK, stocks = listOf(mem.focus), topics = trimTopics(topics.ifEmpty { listOf(Topic.WHY) }), fixes = fixes)
+        if (mem.focus != null && !listQ && !figList && (topics.isNotEmpty() || (spec.dc != null && spec.copy(dc = null).isEmpty())))
+            return Reading(Reading.Kind.STOCK, stocks = listOf(mem.focus), topics = trimTopics(topics.ifEmpty { listOf(Topic.WHY) }), fixes = fixes, metrics = figKeys)
         CAPS.find(s)?.let { m -> if (spec.mcapMin == null && spec.mcapMax == null) return capSize(q, m.value, fixes) }
         // a level named without good or bad, in a list question ("stocks with momentum"): its good grades
         val implied = if (listQ) topics.mapNotNull { LEVEL_OF[it] }.filter { it !in spec.levels && Regex("""\b${LEVEL_SHORT[it].lowercase()}\b""").containsMatchIn(s) }
             .associateWith { 1 } else emptyMap()
         val spec2 = if (implied.isEmpty()) spec else spec.copy(levels = spec.levels + implied)
-        if (!spec2.isEmpty() || (spec2.sort != null && mem.list.isNotEmpty())) {
-            val refine = mem.list.isNotEmpty() && (REFINE.containsMatchIn(s) || (spec2.isEmpty() && spec2.sort != null))
+        if (!spec2.isEmpty() || spec2.sort != null) {
+            // a sort alone ("smallest first", "sort by roe") reorders the list shown
+            val refine = mem.list.isNotEmpty() && (REFINE.containsMatchIn(s) || (spec2.copy(sort = null, limit = null) == AskSpec() && spec2.sort != null))
             return Reading(Reading.Kind.FIND, spec = spec2, refine = refine, fixes = fixes)
         }
         if (topics.isNotEmpty()) {
@@ -378,6 +397,10 @@ object AskEngine {
             choices = listOf(AskChoice("Verified Buys", "verified buys")))
         return Reading(Reading.Kind.HELP, fixes = fixes)
     }
+
+    // level topics a figure word alone may set ("roce" -> Quality): replaced by the figures when only the figure word set them
+    private val FIGURE_SET = setOf(Topic.VALUATION, Topic.QUALITY, Topic.STABILITY, Topic.PRICE, Topic.ANALYSTS, Topic.MOMENTUM,
+        Topic.DISCOVERY, Topic.MANAGEMENT, Topic.GOING, Topic.PLANS)
 
     private val LEVEL_OF = mapOf(Topic.STABILITY to 0, Topic.QUALITY to 1, Topic.VALUATION to 2, Topic.MANAGEMENT to 3, Topic.MOMENTUM to 4,
         Topic.DISCOVERY to 5, Topic.OUTLOOK to 6)
@@ -397,7 +420,7 @@ object AskEngine {
     private fun unsupported(s: String): Reading? = when {
         Regex("""\bpenny\b""").containsMatchIn(s) -> Reading(Reading.Kind.HELP, ask = "Narrativ doesn't sort stocks by share price. The smallest companies instead?",
             choices = listOf(AskChoice("Smallest companies", "stocks under 500 cr smallest first"), AskChoice("Smallest Buys", "buys smallest first")))
-        Regex("""\bdividends?\b|\byield\b""").containsMatchIn(s) -> Reading(Reading.Kind.HELP, ask = "Ask doesn't have dividend figures yet.",
+        Regex("""\bdividends?\b|(?<!fcf )(?<!flow )(?<!earnings )\byield\b""").containsMatchIn(s) -> Reading(Reading.Kind.HELP, ask = "Ask doesn't have dividend figures yet.",
             choices = listOf(AskChoice("Verified Buys", "verified buys"), AskChoice("Strong stability", "stocks with strong stability")))
         Regex("""\bmy (portfolio|stocks|holdings|shares)\b|\bportfolio\b|\bholdings\b""").containsMatchIn(s) ->
             Reading(Reading.Kind.HELP, ask = "Your holdings are on the Portfolio tab; Ask can't read them yet. Ask about any one of them by name.")
@@ -426,6 +449,7 @@ object AskEngine {
     /** Broad topics first, at most four per answer. */
     private fun trimTopics(t: List<Topic>): List<Topic> {
         var x = t.distinct()
+        if (Topic.FIGURES in x && x.size > 4) x = (x - Topic.FIGURES).take(3) + Topic.FIGURES
         if (Topic.VALUATION in x) x = x - Topic.PRICE  // "is it cheap at this price" is one valuation question
         if (Topic.MOMENTUM in x && Topic.PRICE in x) x = x - Topic.PRICE
         return x.take(4)
@@ -455,9 +479,10 @@ object AskEngine {
                 val facts = mutableListOf<String>()
                 val blocks = r.stocks.mapNotNull { d.bySym[it] }.flatMap { p ->
                     val t = text(p.s)
-                    facts += Ask.facts(p) + listOfNotNull(t?.what, t?.going) + t?.plans.orEmpty() + t?.risks.orEmpty()
+                    val figs = AskMetrics.lines(p, r.metrics, d.sheet)
+                    facts += Ask.facts(p) + listOfNotNull(t?.what, t?.going) + t?.plans.orEmpty() + t?.risks.orEmpty() + figs
                     (if (r.stocks.size > 1) listOf(AskBlock.Text(p.c + " · " + p.n)) else emptyList()) +
-                        r.topics.map { tp -> AskBlock.Text(topic(tp, p, t, d), tp.label) }
+                        r.topics.map { tp -> AskBlock.Text(if (tp == Topic.FIGURES) figs.joinToString(" ") else topic(tp, p, t, d), tp.label) }
                 }
                 AskReply(blocks, followUps(r, d), mem.copy(focus = r.stocks.first(), clarified = 0, recent = mem.talked(r.stocks)), facts, fixNote)
             }
@@ -498,15 +523,16 @@ object AskEngine {
 
     private fun find(r: Reading, d: AskData, mem: AskMemory, fixNote: String?): AskReply {
         val spec = if (r.refine) r.spec.merge(mem.filters) else r.spec
-        val all = Ask.apply(spec, d.picks)
+        val all = Ask.apply(spec, d.picks, d.sheet)
         val chips = spec.chips(d.tiers)
         val words = chips.joinToString("; ").ifBlank { "all stocks" }
         val head = when {
             all.isEmpty() -> "No stock matches: $words."
             else -> "${all.size} ${if (all.size == 1) "stock matches" else "stocks match"}" + mix(all, spec) + "."
-        }
+        } + coverage(spec, d)
         val choices = mutableListOf<AskChoice>()
-        if (all.isEmpty()) spec.chips(d.tiers).take(3).forEach { c -> choices += AskChoice("Without $c", withoutQ(spec, c)) }
+        // "Without X" only when another filter stays (without the only one, the question would read as plain "stocks")
+        if (all.isEmpty()) { if (chips.size > 1) chips.take(3).forEach { c -> choices += AskChoice("Without $c", withoutQ(spec, c)) } }
         else {
             if (spec.dc == null && all.any { it.dc == "Buy" }) choices += AskChoice("Buys only", "only buys")
             if (spec.dc == null && all.size > SHOWN && all.any { it.dc == "Hold" }) choices += AskChoice("Holds only", "only holds")
@@ -519,6 +545,19 @@ object AskEngine {
         return AskReply(blocks, choices.take(4), mem.copy(list = all.map { it.s }, filters = spec, clarified = 0), note = fixNote)
     }
 
+    /** " ROCE is known for 951 of 2,359 stocks; the others are left out." for the figures a list filters or sorts on. */
+    private fun coverage(spec: AskSpec, d: AskData): String {
+        val keys = (spec.where.map { it.key } + listOfNotNull(AskMetrics.sortOf(spec.sort)?.first?.key)).distinct()
+            .filter { it !in setOf("mcap", "price", "upside", "day") }
+        if (keys.isEmpty()) return ""
+        if (!d.sheet.loaded) return " The figures haven't loaded yet; try again in a moment."
+        val parts = keys.mapNotNull { k -> AskMetrics.byKey[k]?.let { m -> m to d.picks.count { d.sheet.value(it, k) != null } } }
+            .filter { it.second < d.picks.size }
+        if (parts.isEmpty()) return ""
+        return " " + parts.joinToString("; ") { (m, n) -> "${m.label} is known for ${fmt(n.toDouble(), 0)} of ${fmt(d.picks.size.toDouble(), 0)} stocks" } +
+            "; the others are left out."
+    }
+
     /** Things to ask next, after small talk. */
     private fun starters(d: AskData, mem: AskMemory): List<AskChoice> = if (mem.lock != null) followUps(Reading(Reading.Kind.STOCK, stocks = listOf(mem.lock)), d) else
         listOfNotNull(mem.focus?.let { d.bySym[it] }?.let { AskChoice("What could go wrong with ${it.c}?", "${it.c} risks") },
@@ -526,6 +565,7 @@ object AskEngine {
 
     /** What a level or grade means: the level's full name and its five grades, best to worst. */
     private fun explain(term: String, d: AskData, mem: AskMemory, fixNote: String?): AskReply {
+        if (term.startsWith("m:")) return explainFigure(term.removePrefix("m:"), d, mem, fixNote)
         val grade = term.substringBefore("|", "").ifBlank { null }
         val i = term.substringAfter("|", "").toIntOrNull() ?: LEVEL_SHORT.indexOf(term)
         if (i < 0) return AskReply(listOf(AskBlock.Text("I don't have a meaning for that.")), memory = mem, note = fixNote)
@@ -541,13 +581,28 @@ object AskEngine {
             AskChoice("Stocks with weak ${LEVEL_SHORT[i].lowercase()}", "stocks with weak ${LEVEL_SHORT[i].lowercase()}")), mem, note = fixNote)
     }
 
+    /** What a figure is: its label, the formula the stock pages state, and how many stocks have it. */
+    private fun explainFigure(key: String, d: AskData, mem: AskMemory, fixNote: String?): AskReply {
+        val m = AskMetrics.byKey[key] ?: return AskReply(listOf(AskBlock.Text("I don't have a meaning for that.")), memory = mem, note = fixNote)
+        val n = d.picks.count { d.sheet.value(it, key) != null }
+        val line = "${m.label}" + (d.sheet.def(key)?.let { ": $it." } ?: ".") +
+            (if (d.sheet.loaded || key in setOf("mcap", "price", "upside", "day")) " Known for ${fmt(n.toDouble(), 0)} of ${fmt(d.picks.size.toDouble(), 0)} stocks." else "")
+        val own = mem.lock?.let { d.bySym[it] }
+        if (own != null) return AskReply(listOf(AskBlock.Text(line)), listOf(AskChoice("${own.c}'s ${m.label}", "${own.c} ${m.words.first()}")), mem, note = fixNote)
+        val word = m.words.first()
+        return AskReply(listOf(AskBlock.Text(line)), listOfNotNull(
+            AskChoice("Highest ${m.label}", "stocks with highest $word"), AskChoice("Lowest ${m.label}", "stocks with lowest $word"),
+            mem.focus?.let { d.bySym[it] }?.let { AskChoice("${it.c}'s ${m.label}", "${it.c} $word") }), mem, note = fixNote)
+    }
+
     /** A stock against the others in its industry: its valuation, then the industry list by score. */
     private fun peers(r: Reading, d: AskData, mem: AskMemory, text: (String) -> StockText?, fixNote: String?): AskReply {
         val p = d.bySym[r.stocks.firstOrNull()] ?: return AskReply(listOf(AskBlock.Text("Which stock's peers?")), memory = mem, note = fixNote)
         val ind = p.i ?: return AskReply(listOf(AskBlock.Text("${p.c} has no industry in the data.")), memory = mem, note = fixNote)
-        val all = Ask.apply(AskSpec(industries = listOf(ind)), d.picks)
+        val all = Ask.apply(AskSpec(industries = listOf(ind)), d.picks, d.sheet)
         val rank = all.indexOfFirst { it.s == p.s } + 1
-        val head = "${p.c} is ${rank} of ${all.size} in $ind by Narrativ's score. " + topic(Topic.VALUATION, p, text(p.s), d)
+        val head = "${p.c} is ${rank} of ${all.size} in $ind by Narrativ's score. " + topic(Topic.VALUATION, p, text(p.s), d) +
+            (d.sheet.value(p, "pe")?.let { " " + AskMetrics.lines(p, listOf("pe"), d.sheet).first() }.orEmpty())
         if (mem.lock != null) return AskReply(listOf(AskBlock.Text(head)), followUps(Reading(Reading.Kind.STOCK, stocks = listOf(p.s), topics = listOf(Topic.VALUATION)), d),
             mem.copy(focus = p.s, clarified = 0), note = fixNote)
         return AskReply(listOf(AskBlock.Text(head), AskBlock.Stocks(all.take(SHOWN).map { it.s }, all.size, listOf("Industry = $ind"))),
@@ -577,6 +632,8 @@ object AskEngine {
             chip.startsWith("Industry") -> spec.copy(industries = emptyList())
             chip.startsWith("Sector") -> spec.copy(sector = null)
             chip.startsWith("Price inside") -> spec.copy(inZone = false)
+            spec.where.any { it.words() == chip } -> spec.copy(where = spec.where.filter { it.words() != chip })
+            chip == AskMetrics.sortWords(spec.sort) -> spec.copy(sort = null)
             else -> spec
         }
         return describe(s2)
@@ -592,7 +649,24 @@ object AskEngine {
         s.industries.firstOrNull()?.let { "in ${it.lowercase()}" }, s.sector?.let { "in ${it.lowercase()}" },
         s.levels.entries.takeIf { it.isNotEmpty() }?.joinToString(" and ", prefix = "with ") { (i, g) -> (if (g > 0) "good " else "bad ") + LEVEL_SHORT[i].lowercase() },
         s.mcapMin?.let { "over ${it.toLong()} cr" }, s.mcapMax?.let { "under ${it.toLong()} cr" },
-        if (s.inZone) "inside their entry zone" else null).joinToString(" ")
+        if (s.inZone) "inside their entry zone" else null,
+        s.where.takeIf { it.isNotEmpty() }?.joinToString(" and ", prefix = "with ") { condWords(it) },
+        AskMetrics.sortOf(s.sort)?.let { (m, desc) -> when (m.key) {
+            "from_hi" -> if (desc) "near 52 week high" else "furthest from 52 week high"
+            "from_lo" -> if (desc) "furthest from 52 week low" else "near 52 week low"
+            else -> (if (desc) "highest " else "lowest ") + m.words.first()
+        } }).joinToString(" ")
+
+    /** A figure filter in words the app reads back the same way. */
+    private fun condWords(c: Cond): String {
+        val m = AskMetrics.byKey[c.key] ?: return ""
+        val n = Reading.specKey(AskSpec(where = listOf(c.copy(value = kotlin.math.abs(c.value))))).substringAfter(c.op)
+        return when (c.key) {
+            "from_hi" -> if (c.op == ">") "within $n% of 52 week high" else "fallen $n% from 52 week high"
+            "from_lo" -> if (c.op == "<") "within $n% of 52 week low" else "more than $n% above 52 week low"
+            else -> "${m.words.first()} ${if (c.op == ">") "above" else "below"} ${if (c.value < 0) "-" else ""}$n"
+        }
+    }
 
     /** One topic about one stock, from its data. */
     @Suppress("CyclomaticComplexMethod")
@@ -624,6 +698,7 @@ object AskEngine {
             Topic.DISCOVERY -> level(5)
             Topic.ANALYSTS -> p.up?.let { u -> "The average analyst target is ${fmt(u, 1)}% above today's price" + (p.na?.let { " ($it analysts)." } ?: ".") }
                 ?: "No analyst target for ${p.c} in the data."
+            Topic.FIGURES -> ""
             Topic.PRICE -> "Price ₹${fmt(p.p, 2)}" + (p.d1?.let { " (${pctStr(it)} today)" }.orEmpty()) + "." +
                 (p.ez?.takeIf { it.size >= 2 }?.let { z -> " Entry zone ₹${fmt(z[0], 2)} to ₹${fmt(z[1], 2)}, price " +
                     when (Ask.inZone(p)) { 0 -> "inside it."; -1 -> "below it."; else -> "above it." } } ?: (p.su?.let { " Setup: $it." }.orEmpty())) +
@@ -661,10 +736,24 @@ object AskEngine {
         }
         rows += listOf("Analysts", a.up?.let { "+${fmt(it, 1)}%" + (a.na?.let { n -> " ($n)" }.orEmpty()) } ?: "–",
             b.up?.let { "+${fmt(it, 1)}%" + (b.na?.let { n -> " ($n)" }.orEmpty()) } ?: "–")
+        // figures: the ones asked about, else a few key ones when the numbers sheet is there; the better value is marked
+        val figWins = mutableMapOf(0 to mutableListOf<String>(), 1 to mutableListOf<String>())
+        r.metrics.ifEmpty { if (d.sheet.loaded) AskMetrics.COMPARE_DEFAULT else emptyList() }.mapNotNull { AskMetrics.byKey[it] }.forEach { m ->
+            val va = d.sheet.value(a, m.key); val vb = d.sheet.value(b, m.key)
+            if (va == null && vb == null) return@forEach
+            rows += listOf(m.label, AskMetrics.show(m, va), AskMetrics.show(m, vb))
+            if (va != null && vb != null && va != vb && m.higherBetter != null) {
+                val w = if ((va > vb) == m.higherBetter) 0 else 1
+                better += rows.lastIndex to (w + 1)
+                if (r.metrics.isNotEmpty()) figWins.getValue(w) += m.label
+            }
+        }
         val summary = listOfNotNull(
             if (a.dc == b.dc && a.dc != null) "Both are ${a.dc}s." else "${a.c} is ${a.dc ?: "not rated"}; ${b.c} is ${b.dc ?: "not rated"}.",
             wins.getValue(0).takeIf { it.isNotEmpty() }?.let { "${a.c} is stronger on ${it.joinToString(", ")}." },
-            wins.getValue(1).takeIf { it.isNotEmpty() }?.let { "${b.c} is stronger on ${it.joinToString(", ")}." }).joinToString(" ")
+            wins.getValue(1).takeIf { it.isNotEmpty() }?.let { "${b.c} is stronger on ${it.joinToString(", ")}." },
+            figWins.getValue(0).takeIf { it.isNotEmpty() }?.let { "${a.c} has the better ${it.joinToString(", ")}." },
+            figWins.getValue(1).takeIf { it.isNotEmpty() }?.let { "${b.c} has the better ${it.joinToString(", ")}." }).joinToString(" ")
         return AskReply(listOf(AskBlock.Table(listOf("", a.c, b.c), rows, better), AskBlock.Text(summary)),
             listOf(AskChoice("What does ${b.c} do?", "${b.c} what does it do"), AskChoice("Risks of ${a.c}", "${a.c} risks")),
             mem.copy(focus = a.s, list = listOf(a.s, b.s), clarified = 0, recent = mem.talked(listOf(a.s, b.s))), note = fixNote)
@@ -729,7 +818,7 @@ object AskCases {
         Case("compare reliance and tcs", "compare RELIANCE.NS,TCS.NS"),
         Case("top 5 buys", "find dc=Buy top=5"),
         Case("stocks with momentum", "find mom+"),
-        Case("stocks with promoter buying", "find why=Promoters buying"),
+        Case("stocks with promoter buying", "find prom_chg>0"),
         Case("penny stocks", "help"),
         Case("dividend stocks", "help"),
         Case("multibagger stocks", "forecast"),
@@ -746,7 +835,7 @@ object AskCases {
         Case("any red flags", "stock CAPLIPOINT.NS risks", focus = "CAPLIPOINT.NS"),
         Case("tell me everything", "stock CAPLIPOINT.NS business,going,why,risks", focus = "CAPLIPOINT.NS"),
         Case("is it expensive vs peers", "peers CAPLIPOINT.NS", focus = "CAPLIPOINT.NS"),
-        Case("debt?", "stock CAPLIPOINT.NS stability", focus = "CAPLIPOINT.NS"),
+        Case("debt?", "stock CAPLIPOINT.NS stability,figures m=de,nde,icov", focus = "CAPLIPOINT.NS"),
         Case("the second one", "help"),
         Case("talbros auto", "stock TALBROAUTO.NS business,why"),
         Case("why did the app rate caplipoint buy", "stock CAPLIPOINT.NS why"),
@@ -770,7 +859,7 @@ object AskCases {
         // the same words elsewhere, with the stock in focus: anything
         Case("show me cheap stocks", "find val+", focus = "CAPLIPOINT.NS"),
         Case("what does syrma do", "stock SYRMA.NS business", focus = "CAPLIPOINT.NS"),
-    )
+    ) + AskQuestionSet.ALL
 }
 
 /**
@@ -791,6 +880,10 @@ object AskModel {
         "industry": an industry word the question names
         "mcap_max_cr" / "mcap_min_cr": market cap in crore rupees
         "refine": true when the question narrows the list already shown
+        "where" (for "find"): figure filters, each {"metric": a figure key, "op": ">" or "<", "value": a number}
+        "sort_by" and "order" (for "find"): a figure key and "high" or "low", when the question asks for the highest, lowest or nearest
+        "metrics" (for "stock" or "compare"): figure keys the question asks about
+        Figure keys: FIGURES
         Examples:
         Q: shw me stocks wiht good outlook but bad momentum -> {"type":"find","good":["Outlook"],"bad":["Momentum"]}
         Q: wat dose caplin point do -> {"type":"stock","stocks":["caplin point"],"topics":["business"]}
@@ -801,18 +894,28 @@ object AskModel {
         Q: hindzinc or ioc which one better -> {"type":"compare","stocks":["hindzinc","ioc"]}
         Q: will tcs go to 5000 -> {"type":"forecast","stocks":["tcs"]}
         Q: hmm -> {"type":"unclear"}
-    """.trimIndent()
+        Q: companys with return on capital more than 20 and pe below 15 -> {"type":"find","where":[{"metric":"roce","op":">","value":20},{"metric":"pe","op":"<","value":15}]}
+        Q: which shares are closest to there 52 week low -> {"type":"find","sort_by":"from_lo","order":"low"}
+        Q: whats syrma's return on equity -> {"type":"stock","stocks":["syrma"],"metrics":["roe"]}
+        Q: is ioc more indebted than hindzinc -> {"type":"compare","stocks":["ioc","hindzinc"],"metrics":["de","nde"]}
+    """.trimIndent().replace("FIGURES", AskMetrics.promptList())
 
     fun readPrompt(q: String, d: AskData, mem: AskMemory): String = PREFIX + "\n" +
         (mem.focus?.let { d.bySym[it] }?.let { "Stock in focus: ${it.c} (${it.n})\n" }.orEmpty()) +
         (if (mem.list.isNotEmpty()) "A list of ${mem.list.size} stocks is shown.\n" else "") + "Q: $q ->"
 
     @kotlinx.serialization.Serializable
+    private data class FormCond(val metric: String? = null, val op: String? = null, val value: Double? = null)
+
+    @kotlinx.serialization.Serializable
     private data class Form(val type: String? = null, val stocks: List<String> = emptyList(), val topics: List<String> = emptyList(),
                             val decision: String? = null, val good: List<String> = emptyList(), val bad: List<String> = emptyList(),
                             val industry: String? = null, val refine: Boolean = false,
                             @kotlinx.serialization.SerialName("mcap_max_cr") val mcapMax: Double? = null,
-                            @kotlinx.serialization.SerialName("mcap_min_cr") val mcapMin: Double? = null)
+                            @kotlinx.serialization.SerialName("mcap_min_cr") val mcapMin: Double? = null,
+                            val where: List<FormCond> = emptyList(),
+                            @kotlinx.serialization.SerialName("sort_by") val sortBy: String? = null, val order: String? = null,
+                            val metrics: List<String> = emptyList())
 
     /** The model's form as a [Reading], or null when it is not valid JSON or names nothing the data has. */
     fun fromModel(reply: String?, d: AskData, mem: AskMemory): Reading? {
@@ -823,19 +926,28 @@ object AskModel {
             else d.mentions(name, Typo.fix(name, d.vocab).first).filter { it.size == 1 }.map { it.first().s }
         }.distinct()
         fun lv(names: List<String>, g: Int) = names.mapNotNull { n -> LEVEL_SHORT.indexOfFirst { it.equals(n.trim(), true) }.takeIf { it >= 0 }?.let { it to g } }
+        // figures: only keys the catalogue has, ops > or <, a number
+        val where = f.where.mapNotNull { c -> val k = c.metric?.trim()?.lowercase(); val v = c.value
+            if (k != null && v != null && AskMetrics.byKey[k] != null && (c.op == ">" || c.op == "<")) Cond(k, c.op, v) else null }
+        val sort = f.sortBy?.trim()?.lowercase()?.takeIf { AskMetrics.byKey[it] != null && it != "mcap" }?.let { k ->
+            "m:$k:" + when (f.order?.trim()?.lowercase()) { "low" -> "a"; "high" -> "d"; else -> if (AskMetrics.byKey.getValue(k).higherBetter == false) "a" else "d" } }
+        val metrics = f.metrics.map { it.trim().lowercase() }.filter { AskMetrics.byKey[it] != null }.distinct().take(6)
         return when (f.type) {
             "find" -> {
                 val spec = AskSpec(dc = DECISIONS.firstOrNull { it.equals(f.decision?.trim(), true) }, mcapMin = f.mcapMin?.takeIf { it > 0 },
                     mcapMax = f.mcapMax?.takeIf { it > 0 },
                     industries = f.industry?.let { w -> Ask.industriesIn(w, " ${w.lowercase()} ", d.picks) }.orEmpty(),
-                    levels = (lv(f.good, 1) + lv(f.bad, -1)).toMap())
+                    levels = (lv(f.good, 1) + lv(f.bad, -1)).toMap(), sort = sort,
+                    where = where.filter { it.key != "mcap" }).let { sp ->
+                        where.filter { it.key == "mcap" }.fold(sp) { acc, c -> if (c.op == ">") acc.copy(mcapMin = c.value) else acc.copy(mcapMax = c.value) } }
                 if (spec.isEmpty()) null else Reading(Reading.Kind.FIND, spec = spec, refine = f.refine && mem.list.isNotEmpty())
             }
             "stock" -> {
                 val tps = f.topics.mapNotNull { t -> Topic.entries.firstOrNull { it.name.equals(t.trim(), true) } }
-                if (stocks.isEmpty()) null else Reading(Reading.Kind.STOCK, stocks = stocks.take(2), topics = tps.ifEmpty { listOf(Topic.BUSINESS, Topic.WHY) }.take(4))
+                val tps2 = if (metrics.isNotEmpty()) (listOf(Topic.FIGURES) + tps).take(4) else tps.ifEmpty { listOf(Topic.BUSINESS, Topic.WHY) }.take(4)
+                if (stocks.isEmpty()) null else Reading(Reading.Kind.STOCK, stocks = stocks.take(2), topics = tps2, metrics = metrics)
             }
-            "compare" -> (stocks + listOfNotNull(mem.focus)).distinct().take(2).takeIf { it.size == 2 }?.let { Reading(Reading.Kind.COMPARE, stocks = it) }
+            "compare" -> (stocks + listOfNotNull(mem.focus)).distinct().take(2).takeIf { it.size == 2 }?.let { Reading(Reading.Kind.COMPARE, stocks = it, metrics = metrics) }
             "forecast" -> Reading(Reading.Kind.FORECAST, stocks = stocks.take(1))
             else -> null
         }

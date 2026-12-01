@@ -1,5 +1,27 @@
 [
  {
+  "version": "2.34.0",
+  "date": "2026-12-01",
+  "changes": [
+   {
+    "type": "new",
+    "text": "Ask finds stocks by their figures: \"ROCE above 20\", \"P/E under 15 and ROE above 18\", \"debt to equity below 0.5\", \"profitable buys under ₹2,000 cr\", \"promoters buying\""
+   },
+   {
+    "type": "new",
+    "text": "Ask sorts by any figure and by distance from the 52-week high or low: \"highest ROE\", \"lowest P/E buys\", \"stocks near their 52-week low\", \"within 10% of the 52-week high\""
+   },
+   {
+    "type": "new",
+    "text": "Ask answers a stock's figures: P/E (with the industry's), ROE, ROCE, margins, growth, debt, cash flow, promoter and institutional holding, 52-week high and low, returns; and compares two stocks on them"
+   },
+   {
+    "type": "improved",
+    "text": "Ask says how many stocks have a figure it filtered on, and what a figure means (\"what is ROCE\") with the formula the stock pages use"
+   }
+  ]
+ },
+ {
   "version": "2.33.11",
   "date": "2026-12-01",
   "changes": [
