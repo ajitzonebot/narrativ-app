@@ -1,6 +1,7 @@
 """Ask speed test (owner, 1 Dec 2026: "are the responses quicker with gemma"; "run the groq test"): would a free cloud model
 answer Ask Narrativ.ai questions fast and correctly enough? Nothing here is used by the app or the pipeline.
 
+    python -m narrativ.askspeed MODEL [LIMIT] --worker   # through the Worker's POST /ask with tools (NARRATIV_APP_KEY)
     python -m narrativ.askspeed MODEL [LIMIT] [--full]   # --full: the stock page's file too (docs/data/fin/<code>.json); MODEL: groq/<id> (e.g. groq/openai/gpt-oss-120b) or a Gemini model id
 
 The same questions an owner asks in the app (AskEngine.kt AskCases, the owner's feedback of 1 Dec 2026): stock questions get
@@ -242,6 +243,54 @@ def main(model: str, limit: int = 30, full: bool = False) -> dict:
     return summary
 
 
+WORKER = os.environ.get("NARRATIV_API_URL", "https://narrativ.ajithnnaik.workers.dev")  # tasks/watch.md
+
+
+def main_worker(model: str, limit: int = 30) -> dict:
+    """The same questions through the Worker's POST /ask (worker/ask.js): the model fetches what it needs with tools over our R2
+    and D1 data, cites a field id for every number, and the Worker checks them. Output data/reader_test/ask_worker_<model>.json."""
+    key = os.environ["NARRATIV_APP_KEY"]
+    jobs = [(s, q) for s, qs in STOCK_QS.items() for q in qs] + [(None, q) for q in LIST_QS]
+    rows = []
+    for sym, q in jobs[:limit]:
+        t0 = time.time()
+        try:
+            r = requests.post(f"{WORKER}/ask", headers={"X-App-Key": key}, json={"q": q, "stock": sym, "model": model}, timeout=180)
+            j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"error": f"HTTP {r.status_code}"}
+        except (requests.RequestException, ValueError) as e:
+            j = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+        secs = round(time.time() - t0, 2)
+        c = j.get("checks") or {}
+        rows.append({"stock": sym, "q": q, "secs": secs, "worker_secs": j.get("secs"), "model": j.get("model"), "fell_back": j.get("fell_back"),
+                     "error": j.get("error"), "answer": j.get("answer"), "cited": j.get("fields"), "tool_calls": j.get("tool_calls"),
+                     "rounds": j.get("rounds"), "numbers_ok": c.get("numbers_ok"), "unmatched": c.get("unmatched"),
+                     "uncited": c.get("uncited"), "cause_rule_ok": c.get("cause_rule_ok")})
+        print(f"[ask-worker] {secs:5.1f}s {'ERR ' + str(j.get('error')) if j.get('error') else 'ok'} | rounds {j.get('rounds')} | "
+              f"numbers_ok {c.get('numbers_ok')} | {sym or 'list'} | {q}", flush=True)
+        # Groq free plan: 8,000 tokens a minute per model; a question with its tool results is a few thousand
+        time.sleep(max(0.0, (30 if model.startswith("groq/") else 5) - secs))
+    ok = [r for r in rows if not r["error"]]
+    secs = sorted(r["secs"] for r in ok)
+    cause = [r["cause_rule_ok"] for r in ok if r["cause_rule_ok"] is not None]
+    summary = {"model": model, "engine": "worker", "date": time.strftime("%Y-%m-%d"), "questions": len(rows), "answered": len(ok),
+               "errors": len(rows) - len(ok), "fell_back": sum(1 for r in rows if r["fell_back"]),
+               "median_secs": round(statistics.median(secs), 2) if secs else None, "p90_secs": secs[int(0.9 * (len(secs) - 1))] if secs else None,
+               "max_secs": secs[-1] if secs else None,
+               "median_rounds": statistics.median([r["rounds"] for r in ok if r["rounds"]]) if ok else None,
+               "numbers_ok": sum(1 for r in ok if r["numbers_ok"]), "numbers_checked": len(ok),
+               "cause_rule_ok": f"{sum(cause)} of {len(cause)}" if cause else None,
+               "tool_calls": sum(len(r["tool_calls"] or []) for r in ok)}
+    OUT.mkdir(parents=True, exist_ok=True)
+    name = "ask_worker_" + re.sub(r"[^A-Za-z0-9._-]+", "_", model)
+    (OUT / f"{name}.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1))
+    print(json.dumps(summary))
+    return summary
+
+
 if __name__ == "__main__":
+    if "--worker" in sys.argv:
+        a = [x for x in sys.argv[1:] if x != "--worker"]
+        main_worker(a[0], int(a[1]) if len(a) > 1 else 30)
+        sys.exit(0)
     a = [x for x in sys.argv[1:] if x != "--full"]
     main(a[0], int(a[1]) if len(a) > 1 else 30, full="--full" in sys.argv)

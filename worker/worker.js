@@ -24,6 +24,9 @@
  *                         Without R2 every version is "@<tip sha>". Content ETag and 304; no-store. Manifest held 30 s and
  *                         the freshness state 60 s in isolate memory (shared with /data), branch tips 60 s: 0 to 4
  *                         subrequests a call, usually 0 or 1.
+ *  POST /ask           -> TEST: one Ask Narrativ.ai question answered by a free cloud model with tools over our R2 and D1 data
+ *                         (worker/ask.js; owner, 1 Dec 2026). Groq gpt-oss-120b by default, Gemini 3.5 Flash-Lite on a Groq
+ *                         429 / 5xx; Worker secrets GROQ_API_KEY, GEMINI_API_KEY; D1 binding DB. Not used by the app yet.
  *  POST /feedback      -> issue in the private repo, label "feedback"
  *  POST /scan          -> issue "scan: SYMBOL", label "scan" (the daily pipeline queues it for Claude research)
  *  GET  /feedback/stats -> open / closed counts and the latest in-app feedback issues
@@ -84,6 +87,7 @@
  *  - /scan for a symbol that already has a "scan: SYMBOL" issue (open or closed) created in the last 7 days returns that issue
  *    number with duplicate:true instead of creating another.
  */
+import { askRoute } from "./ask.js";
 const JSON_HDR = { "content-type": "application/json; charset=utf-8" };
 // Scheduler (owner, 27 Nov 2026): the free plan allows 5 cron triggers per account, and GitHub's own schedules started the
 // 20:10 IST daily retry and the history backfill late or never (27 Nov 2026). One trigger every 10 minutes runs this table.
@@ -793,6 +797,8 @@ const IP_DAILY_CAP = 10;      // feedback + scan posts per IP per UTC day (best-
 const GLOBAL_DAILY_CAP = 100; // feedback + scan issues per rolling 24 h, counted from GitHub
 const SCAN_DEDUPE_DAYS = 7;
 const ipHits = new Map();     // ip -> { day, n }
+const ASK_IP_DAILY_CAP = 100; // /ask questions per IP per UTC day (best-effort, per isolate; the test runner asks 24 in a row)
+const askIpHits = new Map();
 
 // /data in isolate memory. The Cache API is a no-op on workers.dev, so without this every /data request went to api.github.com.
 // Best-effort like ipHits: per isolate, gone when it is evicted. After DATA_TTL_MS a copy is re-checked with GitHub using its
@@ -1264,16 +1270,16 @@ async function readCapped(req, max) {
 }
 
 // Best-effort per-IP daily counter in isolate memory (see header comment).
-function ipLimited(req) {
+function ipLimited(req, hits = ipHits, cap = IP_DAILY_CAP) {
   const ip = req.headers.get("cf-connecting-ip") || "unknown";
   const day = new Date().toISOString().slice(0, 10);
-  if (ipHits.size > 5000) for (const [k, v] of ipHits) if (v.day !== day) ipHits.delete(k);
-  const h = ipHits.get(ip);
+  if (hits.size > 5000) for (const [k, v] of hits) if (v.day !== day) hits.delete(k);
+  const h = hits.get(ip);
   if (!h || h.day !== day) {
-    ipHits.set(ip, { day, n: 1 });
+    hits.set(ip, { day, n: 1 });
     return false;
   }
-  return ++h.n > IP_DAILY_CAP;
+  return ++h.n > cap;
 }
 
 // Feedback / scan issues created in the last 24 h (up to 300 rows read) against GLOBAL_DAILY_CAP. Fails open.
@@ -1470,6 +1476,12 @@ export default {
       return new Response(e.body.slice(), { headers: hdr });
     }
 
+    if (req.method === "POST" && url.pathname === "/ask") {
+      if (ipLimited(req, askIpHits, ASK_IP_DAILY_CAP)) return bad(429, "rate limit");
+      const raw = await readCapped(req, MAX_BODY);
+      if (raw === null) return bad(413, "too large");
+      return askRoute(env, raw);
+    }
     if (req.method === "POST" && (url.pathname === "/feedback" || url.pathname === "/scan")) {
       if (ipLimited(req)) return bad(429, "rate limit");
       const raw = await readCapped(req, MAX_BODY);

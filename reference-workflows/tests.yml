@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: node --test worker/scheduler.test.mjs worker/watch.test.mjs worker/version.test.mjs   # the Worker's job table, watchdog, reruns, queue watch and /data/_version
+      - run: node --test worker/scheduler.test.mjs worker/watch.test.mjs worker/version.test.mjs worker/ask.test.mjs   # the Worker's job table, watchdog, reruns, queue watch, /data/_version and /ask
       - name: Quality report (every check; red fails the run)
         if: success() || failure()   # not after a cancel (a newer run replaces this one)
         env:

@@ -11,6 +11,10 @@ name: worker-deploy
 # CLOUDFLARE_API_TOKEN deploys the Worker with its R2 binding (wrangler.toml [[r2_buckets]] DATA_R2 -> narrativ-data): it needs
 # Account > Workers Scripts > Edit and Account > Workers R2 Storage > Edit (the pipeline's R2 uploads already use the latter).
 # Deploy after a daily run has uploaded the app files (R2 app/_manifest.json exists); until then /data reads GitHub as before.
+# POST /ask (worker/ask.js, a test of Ask Narrativ.ai with a free model and tools; owner, 1 Dec 2026) needs the Worker secrets
+# GROQ_API_KEY and GEMINI_API_KEY (copied from the Actions secrets of the same names; a missing one is reported, not fatal)
+# and the D1 binding DB: the database id is looked up by name ("narrativ") with CLOUDFLARE_API_TOKEN. If the deploy with the
+# binding fails (the token may need Account > D1 > Edit), the Worker is deployed without it and the run summary says so.
 on:
   workflow_dispatch:
 
@@ -36,7 +40,12 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WT: ${{ secrets.NARRATIV_WORKER_TOKEN }}
           KEY: ${{ secrets.NARRATIV_APP_KEY }}
+          GROQ: ${{ secrets.GROQ_API_KEY }}
+          GEMINI: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          # /ask only (not fatal): which model keys the Worker will get
+          [ -n "$GROQ" ] || echo "::warning::GROQ_API_KEY is not set: /ask can use only Gemini"
+          [ -n "$GEMINI" ] || echo "::warning::GEMINI_API_KEY is not set: /ask has no fallback model"
           ok=1
           [ -n "$CF" ] || { echo "::error::CLOUDFLARE_API_TOKEN is not set"; ok=0; }
           # No fallback to NARRATIV_RW_TOKEN: the Worker must never hold the private repo's write token.
@@ -56,10 +65,29 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ secrets.NARRATIV_WORKER_TOKEN }}
           APP_KEY: ${{ secrets.NARRATIV_APP_KEY }}
+          GROQ: ${{ secrets.GROQ_API_KEY }}
+          GEMINI: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt"
+          # D1 binding DB for /ask's database tools: the id by name, written into the config for this deploy only
+          id=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?name=narrativ" \
+            | python3 -c "import sys, json; r = json.load(sys.stdin).get('result') or []; print(next((d.get('uuid', '') for d in r if d.get('name') == 'narrativ'), ''))" || true)
+          cp wrangler.toml "$RUNNER_TEMP/wrangler.base.toml"
+          if [ -n "$id" ]; then
+            printf '\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "narrativ"\ndatabase_id = "%s"\n' "$id" >> wrangler.toml
+          else
+            echo "D1 database id not found: /ask deployed without its database tools" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if ! npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt"; then
+            [ -n "$id" ] || exit 1
+            echo "Deploy with the D1 binding failed (the Cloudflare token may need Account > D1 > Edit): deployed without it, /ask has no database tools" >> "$GITHUB_STEP_SUMMARY"
+            cp "$RUNNER_TEMP/wrangler.base.toml" wrangler.toml
+            npx -y wrangler@4.20.0 deploy > "$RUNNER_TEMP/deploy.txt"
+          fi
           printf '%s' "$GH_TOKEN" | npx -y wrangler@4.20.0 secret put GH_TOKEN
           printf '%s' "$APP_KEY" | npx -y wrangler@4.20.0 secret put APP_KEY
+          if [ -n "$GROQ" ]; then printf '%s' "$GROQ" | npx -y wrangler@4.20.0 secret put GROQ_API_KEY; fi
+          if [ -n "$GEMINI" ]; then printf '%s' "$GEMINI" | npx -y wrangler@4.20.0 secret put GEMINI_API_KEY; fi
           grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.txt" | head -1 > "$RUNNER_TEMP/url.txt"
           [ -s "$RUNNER_TEMP/url.txt" ]
       # Hard gate: the Worker is up, accepts the app key and can read the private repo with the new token.
@@ -80,6 +108,18 @@ jobs:
         run: |
           URL=$(cat "$RUNNER_TEMP/url.txt")
           curl -sS --max-time 30 "$URL/ticker" -H "X-App-Key: $KEY" | python3 -c "import sys,json; print('ticker sources:', [i['k'] for i in json.load(sys.stdin).get('items',[])])"
+      # Visible on purpose: prints only whether /ask answered, the model, the tools it called and the checks (no answer text,
+      # no key). Not a gate.
+      - name: Ask test endpoint (/ask)
+        shell: bash
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.NARRATIV_APP_KEY }}
+        run: |
+          URL=$(cat "$RUNNER_TEMP/url.txt")
+          curl -sS --max-time 90 "$URL/ask" -H "X-App-Key: $KEY" -H "content-type: application/json" \
+            -d '{"q": "what is its 52 week high and low", "stock": "CAPLIPOINT.NS"}' \
+            | python3 -c "import sys, json; r = json.load(sys.stdin); print('ask:', {k: r.get(k) for k in ('ok', 'model', 'rounds', 'secs', 'error')}, [t.get('name') for t in r.get('tool_calls') or []], (r.get('checks') or {}).get('numbers_ok'))"
       - name: Save the log in the private repo
         if: failure()
         shell: bash
