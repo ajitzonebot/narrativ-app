@@ -7,7 +7,7 @@ on:
     inputs:
       model: { description: "Model name, e.g. gemini-3.5-flash-lite, openrouter/<id>:free (50 a day) or groq/<id> (e.g. groq/openai/gpt-oss-120b)", default: "gemini-3.5-flash-lite" }
       limit: { description: "Max documents this run (flash 20/day, flash-lite 500/day; langextract ~8 requests a document)", default: "60" }
-      engine: { description: "reader (our single call) or langextract (trial)", default: "reader" }
+      engine: { description: "reader (our single call), langextract (trial) or ask (Ask speed test, narrativ/askspeed.py)", default: "reader" }
 
 permissions:
   contents: write
@@ -50,7 +50,9 @@ jobs:
         run: |
           case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a number"; exit 1 ;; esac
           case "$MODEL" in *[!a-zA-Z0-9._:/-]*|*..*) echo "bad model name"; exit 1 ;; esac
-          if [ "$ENGINE" = "langextract" ]; then
+          if [ "$ENGINE" = "ask" ]; then
+            python -m narrativ.askspeed "$MODEL" "$LIMIT"
+          elif [ "$ENGINE" = "langextract" ]; then
             pip install "langextract>=1.0"
             python -m narrativ.lxtrial "$LIMIT"
           else
