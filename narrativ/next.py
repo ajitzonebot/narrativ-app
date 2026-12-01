@@ -31,6 +31,8 @@ from pathlib import Path
 from . import config
 from .events import sourced as _sourced
 from . import histdocs as HD
+from . import histlane as HL
+from . import pblane as PF
 from . import pblooks as PL
 from .requeue import PB_GROUPS, POS, driver_gap_only, no_driver_held, pb_answered, pb_readable, pos_group
 
@@ -56,8 +58,27 @@ PB_EMPTY = "price break with nothing to read (no document, filing or event in it
 PB_LOOK_WAIT = "price break with nothing to read: waits for its next look (7, 14 and 30 days after the fall was listed)"
 PB_NO_REASON = "price break with no reason found after its 3 looks; waits for a new document"
 HIST_UNREADABLE = "promise history: every past call listed is a cover letter or page the code could not read"
+PB_FREE = "price break answered by the free models (narrativ/pblane.py); Claude looks only at Buys, disagreements and the last look"
+PB_FREE_WAIT = "price break: the free models' turn (served to Claude after %d days if not answered)" % PF.WAIT_DAYS
 PASSED = "full review already passed; held only by a data correction"
 DRIVER_HUNTS = ("trigger", "near", "no_driver")
+
+
+def hist_rows() -> dict:
+    """The free models' past-call rows (docs/data/history_rows.json; narrativ/histlane.py)."""
+    return _load(HL.ROWS, {}) or {}
+
+
+def pb_free() -> dict | None:
+    """The free models' price-break answers (docs/data/pb_free.json; narrativ/pblane.py); None before the lane first ran."""
+    d = _load(PF.FREE, {}) or {}
+    return (d.get("stocks") or {}) if d.get("date") else None
+
+
+def is_buy(pack: dict | None) -> bool:
+    """A Buy or Buy candidate by the item's pack (its `decision`)."""
+    d = (pack or {}).get("decision") or {}
+    return d.get("d") in PF.BUY or d.get("candidate") in PF.BUY
 
 
 def hist_store() -> dict:
@@ -94,6 +115,8 @@ def first_study_item(sym: str, name: str | None, priority, verdict) -> dict:
 def _group(it: dict, theses: dict | None = None) -> str | None:
     """The item's serve group. A driver hunt on a stock never studied is a first study (quick check first): the 28 Nov 2026
     uncapped build queued the never-studied stocks as 'no forward driver yet' hunts."""
+    if it.get("free_rows") is not None:  # a promise_history item the free models read: Claude confirms (narrativ/histlane.py)
+        return "history_confirm"
     if it.get("pos") in ("price_break", "price_break_other"):  # a never-studied stock's item is an enrich: still this group
         return it["pos"]
     if it.get("pos") == "first_study" or (theses is not None and it.get("task") == "enrich" and it.get("symbol") not in theses):
@@ -142,6 +165,10 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
     taken = {s for s, c in (claims.get("items") or {}).items() if str(c.get("at") or "") >= cut.isoformat(timespec="minutes")}
     out, seen = [], set()
     hstore: dict | None = None
+    hrows: dict | None = None
+    pbf: dict | None = None
+    lane_on = False
+    t_today = date.fromisoformat(today)
     for i, it in enumerate(items):
         s, t, g = it.get("symbol"), it.get("task"), _group(it, theses)
         if not s or (s, t) in seen:
@@ -160,13 +187,27 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
             # 308ffcb4d4 (1 Dec 2026): DSSL's dated-trigger hunt was served on 1 Dec, its search of 30 Nov holding
             skipped[NO_DRIVER] += 1
             continue
+        # the free models read a price break first (narrativ/pblane.py; owner, 1 Dec 2026): their answer stands unless it
+        # needs Claude (a Buy or candidate, the two models disagree, still unknown at the last look)
+        route, pf = "old", None
+        if g in PB_GROUPS:
+            if pbf is None:
+                got = pb_free()
+                pbf, lane_on = (got or {}), got is not None
+            route, pf = PF.feed_route(it, th.get("price_break"), pbf.get(s), is_buy(pack_of(s)), t_today, lane_on)
+            if route == "skip":
+                skipped[PB_FREE] += 1
+                continue
+            if route == "wait":
+                skipped[PB_FREE_WAIT] += 1
+                continue
         # looks at 7, 14 and 30 days for a fall whose pack holds nothing to read (narrativ/pblooks.py, issue log b7923a00e1)
-        look = PL.state(it.get("pb_looks"), th.get("price_break"), date.fromisoformat(today)) if g in PB_GROUPS else None
+        look = PL.state(it.get("pb_looks"), th.get("price_break"), t_today) if g in PB_GROUPS and route != "claude" else None
         if look and PL.held(look, th.get("price_break"), it.get("filings")):
             skipped[PB_NO_REASON] += 1
             continue
         look_due = bool(look and look["due"] and not pb_readable(pack_of(s)))
-        if g in PB_GROUPS and not look_due and pb_answered(th, it, today):  # 308ffcb4d4: answered after the daily run built queue.json
+        if g in PB_GROUPS and route != "claude" and not look_due and pb_answered(th, it, today):  # 308ffcb4d4: answered after the daily run built queue.json
             skipped[PB_DONE] += 1
             continue
         if t == "review" and g == "candidate" and not it.get("requested") and passed_hold(pack_of(s)):
@@ -191,7 +232,7 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
             if ok is False or (ok is None and g == "first_study"):
                 skipped[WAIT_FIRST if g == "first_study" else WAIT_CALL] += 1
                 continue
-        if g in PB_GROUPS and not pb_readable(pk := pack_of(s)):  # b7923a00e1: a still-unknown price_break names what was read
+        if g in PB_GROUPS and route != "claude" and not pb_readable(pk := pack_of(s)):  # b7923a00e1: still-unknown names what was read
             if pk is None or pk.get("light"):
                 skipped[PB_WAIT] += 1
                 continue
@@ -204,11 +245,19 @@ def ladder(queue: dict, backlog: dict, theses: dict, claims: dict, pack_of, task
         served: dict | None = it
         if g in PB_GROUPS and look_due and look:
             served = PL.mark(it, look)  # look n of 3: the run searches the announcements and news itself
+        if route == "claude" and pf:
+            served = PF.claude_item(it, pf)
         if t == "promise_history" and it.get("history_docs"):  # cover letters followed by the packs job (narrativ/histdocs.py)
             hstore = hist_store() if hstore is None else hstore
             served = HD.apply_item(it, hstore)
             if served is None:
                 skipped[HIST_UNREADABLE] += 1
+                continue
+            # the free models read the past calls first; Claude confirms their rows (narrativ/histlane.py; owner, 1 Dec 2026)
+            hrows = hist_rows() if hrows is None else hrows
+            mode, served = HL.confirm_item(served, hrows, today)
+            if mode == "wait":
+                skipped[HL.wait_reason()] += 1
                 continue
         lead = 0 if task == "review" and t in REVIEW_TASKS else 1
         out.append((lead, SLOT.get(g, UNKNOWN_SLOT), i, served))

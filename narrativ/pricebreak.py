@@ -427,8 +427,11 @@ def explain(close: pd.Series, *, moves: Moves, sym: str, large: bool = False, vo
     r = research_for(research, start, today)
     if r:
         why = r["why"].rstrip(".")
-        res.update(cls=f"researched: {r['cause']}", research={k: r.get(k) for k in ("date", "cause", "why", "quote", "source") if r.get(k)},
-                   line=f"Research ({fd(r['date'])}), {r['cause']}: {why}. {head2[:1].upper() + head2[1:]}.")
+        # an answer of the free models (narrativ/pblane.py, owner 1 Dec 2026) says so: not confirmed by Narrativ.ai
+        who = (f"Read by a free AI model ({fd(r['date'])}), not confirmed by Narrativ.ai" if r.get("by") == "free"
+               else f"Research ({fd(r['date'])})")
+        res.update(cls=f"researched: {r['cause']}", research={k: r.get(k) for k in ("date", "cause", "why", "quote", "source", "by") if r.get(k)},
+                   line=f"{who}, {r['cause']}: {why}. {head2[:1].upper() + head2[1:]}.")
         if r.get("source"):
             res["u"] = r["source"]
     return res
@@ -486,7 +489,9 @@ def to_research(results: dict, levels: dict, priority: dict) -> list[tuple[str, 
     (class 'researched: ...'), so it is not queued again."""
     # also a fall whose next look is due (run.py sets `look_due`; narrativ/pblooks.py) and a fall held as "no reason found",
     # which the feed serves only when a document is filed after its last research (issue log b7923a00e1)
-    un = [s for s, r in results.items() if r and (r.get("cls") in ("unexplained", NO_REASON_CLS) or r.get("look_due"))]
+    # and a fall the free models answered that Claude must look at (`claude_check`, run.py; narrativ/pblane.py decide)
+    un = [s for s, r in results.items() if r and (r.get("cls") in ("unexplained", NO_REASON_CLS) or r.get("look_due")
+                                                  or r.get("claude_check"))]
     return sorted(((s, good(levels.get(s) or {})) for s in un), key=lambda x: (not x[1], -(priority.get(x[0]) or 0), x[0]))
 
 

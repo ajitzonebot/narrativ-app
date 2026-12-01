@@ -793,6 +793,9 @@ def main(limit: int | None) -> None:
         # looks at 7, 14 and 30 days for a fall with nothing found (narrativ/pblooks.py; owner, 1 Dec 2026: "give it a breathing
         # time or recheck ... which still tracks but not daily"; issue log b7923a00e1): each schedule carried from the last build
         pb_looks_prev = PL.load_prev(OUT / "price_breaks.json")
+        # the free models' answers (narrativ/pblane.py, the reader job; owner, 1 Dec 2026): Claude's research wins when newer
+        from narrativ import pblane as PF
+        pb_free = (PF._load(PF.FREE, {}) or {}).get("stocks") or {}
         for s in syms:
             if s not in px:
                 continue
@@ -800,8 +803,10 @@ def main(limit: int | None) -> None:
                 large = s.endswith(".NS") and ((nsed.get("idx") or {}).get(s[:-3]) or [None])[0] in ("Nifty 50", "Nifty 100")
                 pbr[s] = PBK.explain(px[s]["Close"], moves=pb_moves, sym=s, large=large, volume=px[s].get("Volume"),
                                      ctx=lambda s=s: pb_ctx(s), actions=pb_acts.get(s), candidates=pb_cand.get(s), demergers=pb_dem.get(s),
-                                     research=(theses.get(s) or {}).get("price_break"), today=today)
-                PL.track(s, pbr[s], pb_looks_prev.get(s), (theses.get(s) or {}).get("price_break"), today, pb_looks)
+                                     research=(pb_res := PF.latest((theses.get(s) or {}).get("price_break"), pb_free.get(s))), today=today)
+                PL.track(s, pbr[s], pb_looks_prev.get(s), pb_res, today, pb_looks)
+                if pbr[s] and (pbr[s].get("research") or {}).get("by") == "free" and pb_res.get("claude"):
+                    pbr[s]["claude_check"] = True  # a Buy or candidate, the models disagree, or still unknown at the last look
                 PBK.apply(ev[s]["L"], pbr[s])
             except Exception as e:  # noqa: BLE001
                 print(f"[pricebreak] {s}: {type(e).__name__}: {e}")

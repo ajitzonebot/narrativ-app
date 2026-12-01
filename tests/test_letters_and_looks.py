@@ -72,10 +72,24 @@ def test_feed_serves_an_empty_pack_fall_only_when_a_look_is_due():
          it("DUE.NS", "recheck", "price_break", pb_looks=looks),
          it("OLD.NS", "recheck", "price_break")]
     th = {"WAIT.NS": {}, "DUE.NS": {"price_break": {"date": "2026-12-08", "cause": "still unknown"}}, "OLD.NS": {}}
-    out, sk = ladder(q, th, {s: EMPTY_PACK for s in ("WAIT.NS", "DUE.NS", "OLD.NS")})
+    packs = {s: EMPTY_PACK for s in ("WAIT.NS", "DUE.NS", "OLD.NS")}
+    # before the free lane first ran (no docs/data/pb_free.json): as before
+    out, sk = ladder(q, th, packs)
+    assert [x["symbol"] for x in out] == ["DUE.NS"] and sk == {NX.PB_LOOK_WAIT: 1, NX.PB_EMPTY: 1}
+    # with the lane on, the look due on 15 Dec is the free models' turn first (narrativ/pblane.py, owner 1 Dec 2026)
+    keep = NX.pb_free
+    NX.pb_free = lambda: {}
+    try:
+        out, sk = ladder(q, th, packs)
+        assert out == [] and sk == {NX.PB_FREE_WAIT: 1, NX.PB_LOOK_WAIT: 1, NX.PB_EMPTY: 1}
+        # not answered by the free models within pblane.WAIT_DAYS: Claude looks, as before
+        later = datetime(2026, 12, 17, 9, 0, tzinfo=NX.IST)
+        out, sk = NX.ladder({"date": QDATE, "items": q}, {}, th, {}, packs.get, "catalyst", "2026-12-17", later)
+    finally:
+        NX.pb_free = keep
     assert [x["symbol"] for x in out] == ["DUE.NS"]
     assert out[0]["pb_look"] == {"n": 2, "of": 3, "due": "2026-12-15", "first": "2026-12-01"} and "Look 2 of 3" in out[0]["reason"]
-    assert sk == {NX.PB_LOOK_WAIT: 1, NX.PB_EMPTY: 1}
+    assert sk == {NX.PB_FREE_WAIT: 1, NX.PB_EMPTY: 1}
 
 
 def test_feed_holds_a_fall_with_no_reason_found_until_a_document_is_filed():

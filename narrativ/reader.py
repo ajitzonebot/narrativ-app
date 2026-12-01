@@ -87,7 +87,8 @@ OUT = Path("data/reader_test")
 MAX_DOC_CHARS = 400_000  # a long transcript is ~100K characters; anything far larger is not a call
 SAVE_EVERY = 20 * 60  # seconds between saves to main during a run (READER_SAVE=1, set by reader.yml)
 NETLOG = netlog.path_of("reader")  # requests per source, one line per run (narrativ/netlog.py)
-OWN = (STORE, STATS, FORWARD, USAGE, NETLOG)  # files only the reader writes: a save puts these back on the latest main, never merges them
+HIST_ROWS, PB_FREE = Path("docs/data/history_rows.json"), Path("docs/data/pb_free.json")  # = histlane.ROWS, pblane.FREE
+OWN = (STORE, STATS, FORWARD, USAGE, NETLOG, HIST_ROWS, PB_FREE)  # files only the reader writes: a save puts these back on the latest main, never merges them
 _last_save = [time.time()]
 
 KINDS = ["guidance", "order", "capacity", "capex", "margin", "product", "demand", "risk", "other"]
@@ -130,9 +131,11 @@ def models(key: str) -> list[str]:
                   if "generateContent" in (m.get("supportedGenerationMethods") or []))
 
 
-def read(key: str, model: str, text: str) -> tuple[list[dict], dict]:
-    body = {"contents": [{"role": "user", "parts": [{"text": PROMPT + "\n\nDOCUMENT:\n" + text[:MAX_DOC_CHARS]}]}],
-            "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA, "temperature": 0}}
+def read(key: str, model: str, text: str, prompt: str | None = None, schema: dict | None = None) -> tuple[list[dict], dict]:
+    """One document through one model: (items, meta). `prompt` / `schema`: another job's own (narrativ/histlane.py grades
+    promises with GRADE_PROMPT); the reader's PROMPT and SCHEMA by default."""
+    body = {"contents": [{"role": "user", "parts": [{"text": (prompt or PROMPT) + "\n\nDOCUMENT:\n" + text[:MAX_DOC_CHARS]}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema or SCHEMA, "temperature": 0}}
     err = ""
     for attempt in range(3):
         try:
@@ -455,7 +458,13 @@ def _stage_run(name: str, lane: list[str], todo: list[dict], key: str, store: di
         time.sleep(pace)
 
 
-def _read_lane(lane: list[str], key: str, text: str, est: int, stop_at: float, quota: Quota, bad400: Counter, log: dict, name: str):
+def _read1(key: str, model: str, text: str, prompt: str | None, schema: dict | None) -> tuple[list[dict], dict]:
+    """reader.read with the reader's own prompt unless another is given (tests replace `read` with a 3-argument stub)."""
+    return read(key, model, text) if prompt is None else read(key, model, text, prompt, schema)
+
+
+def _read_lane(lane: list[str], key: str, text: str, est: int, stop_at: float, quota: Quota, bad400: Counter, log: dict, name: str,
+               prompt: str | None = None, schema: dict | None = None):
     """One document through the lane's models (audit 26 Nov 2026). Returns (rows, meta, model, called): the answer of the
     model that read it (or of the last model that said 400), model None when none answered; called False when no model of
     the lane could take a call at all. A 429 is retried once after a minute (two in a row end the model;
@@ -468,13 +477,13 @@ def _read_lane(lane: list[str], key: str, text: str, est: int, stop_at: float, q
             continue
         called = True
         t0 = time.time()
-        raw, meta = read(key, model, text)
+        raw, meta = _read1(key, model, text, prompt, schema)
         if meta.get("error") == "HTTP 429":
             if quota.refused(model):  # first refusal: wait a minute, one more try
                 time.sleep(60)
                 if quota.take(model, est, stop_at, lane_cap(model)):
                     t0 = time.time()
-                    raw, meta = read(key, model, text)
+                    raw, meta = _read1(key, model, text, prompt, schema)
                     if meta.get("error") == "HTTP 429":
                         quota.refused(model)  # second in a row: the model is out for today
             if meta.get("error") == "HTTP 429":
@@ -837,12 +846,29 @@ def daily() -> None:
     from narrativ import lxlane
     lx = threading.Thread(target=_stage, args=(lxlane.run, "lx", log, lanes["lx"], docs, key, store, lock, stop_at, ns_box, log, quota))
     lx.start()
-    for t in (th[1], lx, orl):
+    # lane H (past calls for promise history, narrativ/histlane.py) and lane P (why the price is down, narrativ/pblane.py),
+    # owner 1 Dec 2026: the free models read first, Claude confirms. Also after lane A, on its models' spare allowance.
+    from narrativ import histlane, pblane
+    hl_items = histlane.items()
+
+    def hist_lane():
+        histlane.run(lanes["lite"], key, store, lock, stop_at, ns_box, log, quota, checks, hl_items)
+        histlane.grade(lanes["lite"], key, store, lock, stop_at, ns_box, log, quota, docs)
+    hl = threading.Thread(target=_stage, args=(hist_lane, "hist", log))
+    pbl = threading.Thread(target=_stage, args=(pblane.run, "pb", log, key, lock, stop_at, ns_box, log, quota),
+                           kwargs={"lanes": {"gemma": lanes["check"], "lite": lanes["lite"]}})
+    hl.start()
+    pbl.start()
+    for t in (th[1], lx, orl, hl, pbl):
         t.join()
     lanes_done.set()
     ck.join()
     label_agreement(store)
     STORE.write_text(json.dumps(store, ensure_ascii=False, indent=0))
+    try:
+        histlane.publish(store, hl_items)
+    except Exception as e:  # noqa: BLE001  the rows file failing must not lose the run's reads (they are in the store)
+        print(f"[reader] history rows not written: {type(e).__name__}: {e}")
     fw = forward(store)
     n_packs = patch_packs(store)
     read_all = lambda m: sum(1 for e in store.values() if "rows" in (e.get(m) or {}))  # noqa: E731
