@@ -125,3 +125,14 @@ def test_script_reports_and_exits_zero(capsys):
     assert CC.main(["--fin", "5"]) == 0
     out = capsys.readouterr()
     assert "violation(s)" in out.err
+
+
+def test_ask_sheet_built_from_pages_meets_its_schema(vs):
+    """docs/data/ask_sheet.json (narrativ/asksheet.py) as the daily run writes it, from a few of today's stock pages."""
+    from narrativ import asksheet as A
+    picks = _load("picks.json")
+    fins = sorted((CC.DATA / "fin").glob("*.json"))[:40]
+    sheet = A.build({f.stem: json.loads(f.read_text()) for f in fins}, picks["picks"], str(picks.get("date") or ""))
+    assert sheet["rows"] and _errors(vs, "ask_sheet.schema.json", sheet) == []
+    bad = {**sheet, "rows": {"caplipoint": [1.0]}}  # a key that is no stock code
+    assert _errors(vs, "ask_sheet.schema.json", bad)

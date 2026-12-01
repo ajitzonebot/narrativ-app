@@ -83,7 +83,7 @@ def test_history_done_without_older_calls_and_items_without_a_listing():
     th = {"promise_history": {"calls": [{"date": "2026-08-11", "url": "https://x/1"}], "done": True, "note": "listed 2025"}}
     assert PH.item("A.NS", "A", th, ROWS, TODAY) is None
     no_list = PH.item("B.NS", "B", {}, None, TODAY)
-    assert no_list["history_docs"] == [] and "exchange archive or on the company site" in no_list["reason"]
+    assert no_list["history_docs"] == [] and "waits until the daily run lists its older earnings calls" in no_list["reason"]
 
 
 def test_history_order_verified_buys_then_candidates_then_readiness():

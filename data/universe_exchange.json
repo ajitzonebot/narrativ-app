@@ -1,5 +1,5 @@
 {
-"asof": "2026-11-30",
+"asof": "2026-12-01",
 "rule": "non-SME, market cap >= 200 cr, NSE preferred, one row per ISIN",
 "stocks": {
 "20MICRONS.NS": [
@@ -1230,6 +1230,10 @@ null
 "INE257A01026",
 "500103"
 ],
+"BI.NS": [
+"INE986A01012",
+"526853"
+],
 "BIGBLOC.NS": [
 "INE412U01025",
 "540061"
@@ -1533,6 +1537,10 @@ null
 "CCCL.NS": [
 "INE429I01024",
 "532902"
+],
+"CCHHL.NS": [
+"INE652F01027",
+"526550"
 ],
 "CCL.NS": [
 "INE421D01022",
@@ -4598,6 +4606,10 @@ null
 "INE237A01036",
 "500247"
 ],
+"KOTARISUG.NS": [
+"INE419A01022",
+null
+],
 "KOTHARIPET.NS": [
 "INE720A01015",
 null
@@ -7082,10 +7094,6 @@ null
 "INE415G01027",
 "542649"
 ],
-"RVTH.NS": [
-"INE0DAB01012",
-"544246"
-],
 "S&SPOWER.NS": [
 "INE902B01017",
 "517273"
@@ -7754,10 +7762,6 @@ null
 "INE0PX301025",
 "544890"
 ],
-"SMARTLINK.NS": [
-"INE178C01020",
-"532419"
-],
 "SMARTWORKS.NS": [
 "INE0NAZ01010",
 "544447"
@@ -7765,6 +7769,10 @@ null
 "SMCGLOBAL.NS": [
 "INE103C01036",
 "543263"
+],
+"SMLMAH-RE.NS": [
+"INE294B20019",
+null
 ],
 "SMLMAH.NS": [
 "INE294B01019",

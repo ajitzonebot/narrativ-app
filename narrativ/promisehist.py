@@ -83,7 +83,7 @@ def reason(prog: dict, docs: list, today: date) -> str:
     n = prog["calls_read"]
     done = f"{n} past call{'s' if n != 1 else ''} read" + (f", back to {_month(_d(prog['oldest']))}" if prog.get("oldest") else "")
     nxt = (f"read the next {len(docs)} older earnings call{'s' if len(docs) != 1 else ''} listed" if docs else
-           f"find the next up to {CALLS_PER_ITEM} older earnings calls in the exchange archive or on the company site")
+           "waits until the daily run lists its older earnings calls (the research runs cannot search the exchange archives)")
     return (f"promise history: {done}; {nxt} (going back to {_month(reach(today))}), record each dated forward statement as a "
             "promise said on that call, and grade those now due against what was filed later (delivered / beat / partly / "
             "missed / delayed, with the quote)")

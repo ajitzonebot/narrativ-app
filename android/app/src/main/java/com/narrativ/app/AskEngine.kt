@@ -14,7 +14,8 @@ import kotlinx.serialization.decodeFromString
  *     [AskMemory] supplies "it" (the stock in focus), "the first one" (the last list) and the filters already on.
  *  3. A vague or ambiguous question gets one question back with choices to tap; after two in a row the best guess is answered
  *     and the guess said.
- *  4. [AskEngine.respond] answers from the app's data only: picks.json and the stock's own page ([StockText]).
+ *  4. [AskEngine.respond] answers from the app's data only: picks.json, the stock's own page ([StockText]) and the numbers
+ *     sheet ([AskSheet], AskMetrics.kt: figure filters, sorts and a stock's figures).
  * No Android dependency: unit-tested with the question set [AskCases] (AskEngineTest).
  */
 object Typo {

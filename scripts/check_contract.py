@@ -50,6 +50,13 @@ CONTRACT = {
     "extra_prices.json": "extra_prices.schema.json",
     "industry_reasons.json": "industry_reasons.schema.json",
     "industry_packs.json": "industry_packs.schema.json",
+    "ask_sheet.json": "ask_sheet.schema.json",
+}
+
+# Files the app reads that may be absent: checked when present (the app handles a missing one) -> why.
+OPTIONAL = {
+    "ask_sheet.json": "new on 1 Dec 2026 (narrativ/asksheet.py): written by the daily run from then on; until its first run Ask "
+                      "says the figures have not loaded",
 }
 
 # Violations in the published data that are known and reported (not hidden): (file, JSON path, failed keyword) -> why.
@@ -101,7 +108,8 @@ def violations(fin_sample: int | None = None, data: Path | None = None) -> list[
     for pattern, schema in CONTRACT.items():
         fs = files(pattern, fin_sample if "*" in pattern else None)
         if not fs:
-            out.append({"file": pattern, "path": "$", "keyword": "missing", "message": "file not found", "known": None})
+            if pattern not in OPTIONAL:
+                out.append({"file": pattern, "path": "$", "keyword": "missing", "message": "file not found", "known": None})
             continue
         for f in fs:
             rel = f.relative_to(DATA).as_posix()

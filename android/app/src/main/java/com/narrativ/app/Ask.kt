@@ -6,7 +6,8 @@ import kotlinx.serialization.decodeFromString
 
 /**
  * Ask Narrativ.ai (owner, 1 Dec 2026): a question about the app's own data. It reads only what the app already holds
- * (picks.json: decisions, verdicts, scores, entry zones, analysts, dates to watch) and never states a fact the data does not.
+ * (picks.json: decisions, verdicts, scores, entry zones, analysts, dates to watch; the numbers sheet data/ask_sheet.json for
+ * figures, AskMetrics.kt) and never states a fact the data does not.
  *
  *  - A question on a list screen becomes the app's own filters ([AskSpec]): the stocks come from [apply], never from the
  *    model, and the filters used are shown under the answer. The words are read by [parse]; Gemini Nano, where the phone has
