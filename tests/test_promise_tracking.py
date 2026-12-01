@@ -5,6 +5,8 @@ import json
 from collections import Counter
 from datetime import date, datetime
 
+import pytest
+
 from narrativ import funnel as FN
 from narrativ import ledger as LG
 from narrativ import monitor as MO
@@ -15,6 +17,14 @@ from narrativ import requeue as RQ
 from narrativ import verify as V
 
 TODAY = date(2026, 11, 30)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_free_rows(monkeypatch):
+    """These tests build their own queue: the free models' past-call rows (docs/data/history_rows.json) are not read. On 1 Dec
+    2026 at 21:48 IST the reader first published that file with a date, the feed then held these items for the free reader
+    (histlane.confirm_item "wait") and two tests failed in CI on live data, not on a code change."""
+    monkeypatch.setattr(NX, "hist_rows", lambda: {})
 
 
 def drv(text="New plant operational from July 2026", due="2026-07-31", **k):
