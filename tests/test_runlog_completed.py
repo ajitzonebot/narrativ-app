@@ -68,3 +68,21 @@ def test_detail_carries_the_quick_check_finding():
                            "story": "Growth is real but the valuation is rich."}})
     assert d["triage"] == {"o": "no_story", "f": "priced", "t": "Growth is real but the valuation is rich.", "date": "2026-11-30", "basis": None}
     assert "triage" not in (detail({"triage": {"outcome": "maybe"}, "scan": {}}) or {})
+
+
+def test_a_label_with_a_list_of_stocks_becomes_one_row_per_stock(tmp_path):
+    # feedback #406 (1 Dec 2026, "details were merged"): "price_break (...):NAM-INDIA SHRIRAMFIN ..." showed as one stock
+    # named after the label with every symbol run together
+    f = tmp_path / "runs.jsonl"
+    f.write_text(json.dumps({"task": "review", "start": "2026-11-25T09:05+05:30", "end": "2026-11-25T09:30+05:30", "done": [
+        "price_break (still unknown unless noted):NAM-INDIA SHRIRAMFIN BAJAJ-AUTO SIMMOND.BO (full list in git log)",
+        "promise_history:ACE,J&KBANK", "review_flag items: all flags already reviewed on 2026-11-20", "EPL:pass"]}))
+    out = runlog.completed(7, now=datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc), path=f, out_path=tmp_path / "done.json")
+    assert out["runs"][0]["items"] == [
+        {"s": "NAM-INDIA.NS", "r": "price_break (still unknown unless noted)"},
+        {"s": "SHRIRAMFIN.NS", "r": "price_break (still unknown unless noted)"},
+        {"s": "BAJAJ-AUTO.NS", "r": "price_break (still unknown unless noted)"},
+        {"s": "SIMMOND.BO", "r": "price_break (still unknown unless noted)"},
+        {"s": "ACE.NS", "r": "promise_history"}, {"s": "J&KBANK.NS", "r": "promise_history"},
+        # "review_flag items: ..." names no stock: left out
+        {"s": "EPL.NS", "r": "pass"}]

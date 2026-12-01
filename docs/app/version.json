@@ -1,11 +1,33 @@
 {
- "versionCode": 116,
- "versionName": "2.33.11",
+ "versionCode": 117,
+ "versionName": "2.34.0",
  "date": "2026-12-01",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.33.11-b116/narrativ-v2.33.11-b116.apk",
- "sizeMb": 14.9,
- "sha256": "aa6f8cf206ff99738a6b3357cc49788eaf29a5721d663c5fab0d6a8866a46c1d",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.34.0-b117/narrativ-v2.34.0-b117.apk",
+ "sizeMb": 15.0,
+ "sha256": "06700d39b59a558469637a7cb12a06a5d3c28d2cd0c3a04fdbbf1f2cd964f6e0",
  "changelog": [
+  {
+   "version": "2.34.0",
+   "date": "2026-12-01",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Ask finds stocks by their figures: \"ROCE above 20\", \"P/E under 15 and ROE above 18\", \"debt to equity below 0.5\", \"profitable buys under \u20b92,000 cr\", \"promoters buying\""
+    },
+    {
+     "type": "new",
+     "text": "Ask sorts by any figure and by distance from the 52-week high or low: \"highest ROE\", \"lowest P/E buys\", \"stocks near their 52-week low\", \"within 10% of the 52-week high\""
+    },
+    {
+     "type": "new",
+     "text": "Ask answers a stock's figures: P/E (with the industry's), ROE, ROCE, margins, growth, debt, cash flow, promoter and institutional holding, 52-week high and low, returns; and compares two stocks on them"
+    },
+    {
+     "type": "improved",
+     "text": "Ask says how many stocks have a figure it filtered on, and what a figure means (\"what is ROCE\") with the formula the stock pages use"
+    }
+   ]
+  },
   {
    "version": "2.33.11",
    "date": "2026-12-01",

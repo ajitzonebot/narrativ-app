@@ -131,6 +131,10 @@ def summary(runs: list[dict] | None = None) -> dict:
 
 
 DONE = Path("docs/data/research_done.json")
+# an exchange code as the runs write it: "CAPLIPOINT", "J&KBANK", "BAJAJ-AUTO", "SIMMOND.BO" (upper case, digits, & and -)
+_CODE = re.compile(r"^(?=[^.]*[A-Z])[A-Z0-9][A-Z0-9&-]*(?:\.(?:NS|BO))?$")  # at least one letter: not a date
+# several codes joined by "/", "," or "and" ("A.NS/B.NS:..."), read per stock below
+_CODES = re.compile(r"^[A-Z0-9][A-Z0-9&.-]*(?:\s*(?:/|,|\s(?:and|&|\+)\s)\s*[A-Z0-9][A-Z0-9&.-]*)+$")
 # a sentence or clause end: ". " before a capital, bracket or quote (not "Rs. 1" or "e.g. the"), "; ", or the text's end
 _SENT_END = re.compile(r"[.!?](?=\s+[A-Z(\"“‘'₹]|\s*$)|;(?=\s)")
 HARD_CAP = 600  # a single sentence longer than this is cut at a word, with "…"
@@ -239,6 +243,21 @@ def completed(days: int = 7, now: datetime | None = None, path: Path | None = No
             k, _, v = str(d).partition(":")
             if k == "industries":
                 items.append({"industries": v})
+            elif k and not _CODE.match(k.strip()) and not _CODES.match(k.strip()):
+                # "price_break (still unknown unless noted):NAM-INDIA SHRIRAMFIN ..." (a label, then many stocks) becomes one
+                # row per stock with the label as its result: the label was shown as one stock with every symbol run
+                # together (feedback #406, 1 Dec 2026, "details were merged"). A label naming no stock ("review_flag items: all
+                # flags already reviewed") finished no item and is left out: the app's text line reads "Industry notes updated"
+                label = plain_result(" ".join(k.split()))  # its first word as written: prune_queue reads "promise_history"
+                syms = [x for x in re.split(r"[\s,/]+", re.sub(r"\([^)]*\)", " ", v)) if _CODE.match(x)]
+                for one in syms:
+                    sym = one if "." in one else f"{one}.NS"
+                    it = {"s": sym, "r": label}
+                    if theses is not None:
+                        it["dated"] = sum(1 for x in (theses.get(sym) or {}).get("drivers") or [] if x.get("due_verified"))
+                        if (dt := detail(theses.get(sym))):
+                            it["detail"] = dt
+                    items.append(it)
             elif k:
                 # "A.NS/B.NS:..." (one note for two stocks) becomes one row per stock: the app opens each row's stock page,
                 # and "BONDADA.NS/CAPLIPOINT.NS" opened an empty page (feedback #136, 26 Nov 2026)
