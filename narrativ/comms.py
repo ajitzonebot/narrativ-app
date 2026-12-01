@@ -149,7 +149,11 @@ def refresh(today: date, max_minutes: float = 8) -> dict:
             if not kd or key in seen:
                 continue
             seen.add(key)
-            st["rows"].setdefault(f"{x.get('symbol')}.NS", []).append([d, kd, _short(txt or cat), url])
+            have = st["rows"].setdefault(f"{x.get('symbol')}.NS", [])
+            # a row dated outside the re-read range is already stored when an earlier read kept it (1 Dec 2026)
+            if d and not (lo <= d <= hi) and any(r[0] == d and r[3] == url and (url or r[2] == _short(txt or cat)) for r in have):
+                continue
+            have.append([d, kd, _short(txt or cat), url])
         st["months"][k] = today.isoformat()
         if k == f"{today.year}-{today.month:02d}":
             st["last"] = today.isoformat()

@@ -263,7 +263,13 @@ def refresh(today: date, max_minutes: float = 15) -> dict:
                 continue
             if old and not _KEEP_OLD.search(s) and not DEV.search(s):
                 continue
-            st["rows"].setdefault(sym, []).append([d, cat[:80], txt[:600] if _ORDER.search(s) else txt[:240], url, g, rule])
+            row = [d, cat[:80], txt[:600] if _ORDER.search(s) else txt[:240], url, g, rule]
+            have = st["rows"].setdefault(sym, [])
+            # a row dated outside the re-read range (the exchange's list answered with an earlier day, e.g. across a month
+            # start) is already stored when an earlier read kept it: never store the same filing twice (1 Dec 2026)
+            if not (a.isoformat() <= d <= b.isoformat()) and any(r[0] == d and (r[3] or r[2]) == (url or row[2]) for r in have):
+                continue
+            have.append(row)
         st["months"][k] = today.isoformat()
         if k == f"{today.year}-{today.month:02d}":
             st["last"] = today.isoformat()
