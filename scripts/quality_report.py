@@ -186,6 +186,24 @@ def workflows() -> dict:
                 {"n": 1}, out.splitlines())
 
 
+def research_yield() -> dict:
+    """Research run slots over the last 7 days (narrativ/runyield.py; owner, 2 Dec 2026): yellow when a scheduled slot keeps
+    finding nothing to do, so a badly placed slot shows without waiting for a manual comparison. Never red."""
+    try:
+        from narrativ import runyield as RY
+        rep = RY.report()
+    except Exception as e:  # noqa: BLE001
+        return area("Research runs", "grey", f"not checked ({type(e).__name__})")
+    n, items, idle = RY._sum(rep["last7"])
+    if not n:
+        return area("Research runs", "grey", "no research run in the last 7 days in this checkout")
+    line = f"last 7 days: {n} runs, {items} items done, {idle} runs did nothing"
+    if rep["alarms"]:
+        return area("Research runs", "amber", line + "; a scheduled slot keeps finding nothing: " + "; ".join(rep["alarms"]),
+                    {"idle": idle}, RY.lines(rep))
+    return area("Research runs", "green", line, {"idle": idle}, RY.lines(rep))
+
+
 def changes(since: str | None) -> list[str]:
     rng = [f"{since}..HEAD"] if since else ["-5"]
     code, out = sh(["git", "log", "--format=%h %s", "--no-merges", *rng])
@@ -270,7 +288,7 @@ def main(argv=None) -> int:
     ap.add_argument("--issue", action="store_true", help="update the GitHub issue (needs GITHUB_TOKEN and ISSUE_REPO)")
     a = ap.parse_args(argv)
     prev = prev_of(current_issue_body()) if a.issue else {}
-    areas = [tests(), slips(), types(), app_code(), contract(), accuracy(), security(), workflows()]
+    areas = [tests(), slips(), types(), app_code(), contract(), accuracy(), security(), workflows(), research_yield()]
     head = sh(["git", "rev-parse", "--short", "HEAD"])[1].strip()[:12]
     md = markdown(areas, head, prev, changes(prev.get("head")))
     state = {"head": head, "overall": overall(areas), "areas": [{k: x[k] for k in ("name", "colour", "num")} for x in areas]}

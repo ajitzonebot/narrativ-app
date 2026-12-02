@@ -107,3 +107,54 @@ def test_blocks_caused_by_the_feed_do_not_count():
         {"symbol": "AEROENTER.NS", "why": "promise_history with empty history_docs and no pack; BSE archive probe refused"},
         {"symbol": "KPIL.NS", "why": "cover letters (open issue)"}]})]
     assert set(BL.recent(lines, T)) == {"KPIL.NS"}
+
+
+def _sync_env(tmp_path, monkeypatch, lines, state=None):
+    monkeypatch.setattr(BL, "RUNS", tmp_path / "runs.jsonl")
+    monkeypatch.setattr(BL, "STATE", tmp_path / "blocked.json")
+    BL.RUNS.write_text("\n".join(lines))
+    if state is not None:
+        BL.STATE.write_text(json.dumps(state))
+
+
+OLD = [{"date": "2026-11-23", "why": "cover letters", "task": "review"}, {"date": "2026-11-24", "why": "cover letters", "task": "review"}]
+ISSUE = {"number": 404, "title": "blocked: KPIL.NS", "state": "open", "created_at": "2026-11-24T09:00:00Z", "body": "x"}
+
+
+def test_a_stopped_stock_is_tried_again_after_7_days(tmp_path, monkeypatch):
+    """owner, 2 Dec 2026: "should we check them after 7 days" / "build both"."""
+    _sync_env(tmp_path, monkeypatch, [], {"date": "2026-11-24", "stuck": {"KPIL.NS": OLD}})
+    h = Http([ISSUE])
+    st = BL.sync_issues({}, date(2026, 11, 30), "o/r", "tok", h)  # 6 days: still stopped
+    assert "KPIL.NS" in st["stuck"] and not any(c[0] == "post" and "comments" in c[1] for c in h.calls)
+    h = Http([ISSUE])
+    st = BL.sync_issues({}, date(2026, 12, 1), "o/r", "tok", h)  # 7 days after the last block
+    assert "KPIL.NS" not in st["stuck"] and st["retry"]["KPIL.NS"]["n"] == 1 and st["cleared"]["KPIL.NS"] == "2026-12-01"
+    assert "7 days since the last block" in h.calls[0][2]["body"] and h.calls[1][2]["state"] == "closed"
+    assert "KPIL.NS" not in BL.live({}, date(2026, 12, 1))  # the feed serves it again
+
+
+def test_a_failed_retry_stops_it_again_after_one_block_and_reopens_its_issue(tmp_path, monkeypatch):
+    state = {"date": "2026-12-01", "stuck": {}, "cleared": {"KPIL.NS": "2026-12-01"}, "retry": {"KPIL.NS": {"n": 1, "at": "2026-12-01"}}}
+    _sync_env(tmp_path, monkeypatch, [line("2026-12-02", "KPIL.NS")], state)
+    closed = {**ISSUE, "state": "closed", "closed_at": "2026-12-01T10:00:00Z"}
+    h = Http([closed])
+    st = BL.sync_issues({}, date(2026, 12, 2), "o/r", "tok", h)
+    assert "KPIL.NS" in st["stuck"]  # one block after the retry is enough
+    assert "Tried again on 2026-12-01" in h.calls[0][2]["body"] and h.calls[1][2]["state"] == "open"
+    assert BL.retry_due("2026-12-02", 1, date(2026, 12, 15)) is None  # the next wait is 14 days
+    assert BL.retry_due("2026-12-02", 1, date(2026, 12, 16)).startswith("14 days")
+    assert BL.retry_due("2026-12-02", 5, date(2026, 12, 29)) is None and BL.retry_due("2026-12-02", 5, date(2026, 12, 30))  # then 28
+
+
+def test_a_new_filing_tries_a_stopped_stock_again_before_the_wait(tmp_path, monkeypatch):
+    from narrativ import packs as PK
+    monkeypatch.setattr(PK, "cached_text", lambda u: None)
+    _sync_env(tmp_path, monkeypatch, [], {"date": "2026-11-24", "stuck": {"KPIL.NS": OLD}})
+    filings = [{"date": "2026-11-27", "text": "Transcript of the Q2 FY27 earnings call", "category": "Con. Call Updates",
+                "url": "https://nsearchives.nseindia.in/corporate/KPIL_Transcript_Q2.pdf"}]
+    h = Http([ISSUE])
+    st = BL.sync_issues({}, date(2026, 11, 28), "o/r", "tok", h, filings_of={"KPIL.NS": filings})
+    assert "KPIL.NS" not in st["stuck"] and "a new filing on 2026-11-27" in st["retry"]["KPIL.NS"]["why"]
+    # no filing after the last block: no retry before the wait
+    assert BL.retry_due("2026-11-24", 0, date(2026, 11, 28), [{**filings[0], "date": "2026-11-20"}]) is None

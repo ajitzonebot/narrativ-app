@@ -359,7 +359,12 @@ def main(refill: bool = False, now=None) -> dict:
     try:  # stocks research runs could not finish: stop serving, one GitHub issue each (narrativ/blocked.py)
         from . import blocked as BL
         b0 = BL.STATE.read_text() if BL.STATE.exists() else ""
-        st = BL.sync_issues(theses, now.date())
+        fl: dict = {}  # each stock's filings as the queue and backlog list them: a new one retries a stopped stock
+        bp = OUT / "backlog.json"
+        for it in (q.get("items") or []) + ((json.loads(bp.read_text()).get("items") or []) if bp.exists() else []):
+            if it.get("filings") and it.get("symbol") not in fl:
+                fl[it["symbol"]] = it["filings"]
+        st = BL.sync_issues(theses, now.date(), filings_of=fl)
         changed = changed or BL.STATE.read_text() != b0
         if st.get("stuck"):
             print(f"[requeue] blocked: {', '.join(st['stuck'])}")
