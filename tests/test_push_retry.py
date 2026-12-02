@@ -85,3 +85,33 @@ def test_no_upload_when_the_push_fails(tmp_path):
     _commit(a, {"docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
     r = subprocess.run(["bash", str(fast)], cwd=a, env=env, capture_output=True, text=True, check=False)
     assert r.returncode == 1 and not (tmp_path / "appsync.log").exists()
+
+
+def _stub_python(tmp_path, env):
+    """A python3 on PATH that logs the module it was asked to run instead of running it."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    log = tmp_path / "calls.log"
+    (bin_ / "python3").write_text(f'#!/bin/sh\necho "$2" >> "{log}"\necho "[stub] $2"\n')
+    (bin_ / "python3").chmod(0o755)
+    return {**env, "PATH": f"{bin_}:{env['PATH']}", "CLOUDFLARE_API_TOKEN": "x"}, log
+
+
+def test_the_dated_archive_runs_when_the_app_copy_is_off(tmp_path):
+    # issue 395 (1 Dec 2026): with APP_REF=data publish.sh sets APP_R2=0, and the archive sat inside the APP_R2 test, so
+    # archive/data-2026-11-30 and -12-01 were never written
+    env, remote, a, b, fast = _setup(tmp_path)
+    env, log = _stub_python(tmp_path, env)
+    _commit(a, {"docs/data/picks.json": '{"v": 1}\n'}, "daily", env)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env={**env, "APP_R2": "0", "ARCHIVE_R2": "1"}, capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert log.read_text().split() == ["narrativ.archive"]  # no app copy, the archive
+
+
+def test_app_copy_and_archive_both_run_by_default(tmp_path):
+    env, remote, a, b, fast = _setup(tmp_path)
+    env, log = _stub_python(tmp_path, env)
+    _commit(a, {"docs/data/picks.json": '{"v": 2}\n'}, "daily", env)
+    r = subprocess.run(["bash", str(fast)], cwd=a, env={**env, "ARCHIVE_R2": "1"}, capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert log.read_text().split() == ["narrativ.appsync", "narrativ.archive"]

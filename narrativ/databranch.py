@@ -195,10 +195,11 @@ def _summary(line: str) -> None:
 
 def after_push(commit: str, archive: bool = False) -> None:
     """R2 app copy and (daily) the dated archive, from the data commit; never fatal (same as push_retry.sh app_r2)."""
-    if not os.environ.get("CLOUDFLARE_API_TOKEN") or os.environ.get("APP_R2", "1") == "0":
+    if not os.environ.get("CLOUDFLARE_API_TOKEN"):
         return
     jobs = []
-    if os.environ.get("APP_REF", "main") == BRANCH:
+    # APP_R2=0 turns off the app copy only, never the dated archive (scripts/push_retry.sh app_r2, issue 395 of 1 Dec 2026)
+    if os.environ.get("APP_REF", "main") == BRANCH and os.environ.get("APP_R2", "1") != "0":
         jobs.append(("App files to R2", ["python3", "-m", "narrativ.appsync", "--rev", commit, "--ref", BRANCH], "[appsync]", 900))
     if archive:
         jobs.append(("Archive to R2", ["python3", "-m", "narrativ.archive", "--rev", commit], "[archive]", 600))

@@ -46,15 +46,20 @@ resolve_mine() {
 # Needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID in the step's env (otherwise skipped); never fails the step. A skipped or
 # failed upload is safe: the Worker reads every file changed since R2's manifest commit from GitHub (narrativ/appsync.py).
 app_r2() {
-  [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ "${APP_R2:-1}" != "0" ] || return 0
+  [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || return 0
   local out rc
-  out=$(timeout 900 python3 -m narrativ.appsync 2>&1); rc=$?
-  printf '%s\n' "$out"
-  # the step's own output goes to the private log only (quiet shell); the run summary shows the R2 result (counts, no data)
-  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    echo "App files to R2 (exit $rc): $(grep '^\[appsync\]' <<< "$out" | grep -v '^\[appsync\] put ' | tail -3 | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+  # APP_R2=0: the app copy comes from elsewhere (stage 2: from the data commit after `databranch follow`). The dated archive
+  # below does not depend on it: until 1 Dec 2026 it sat inside this test, so with APP_REF=data no archive was written
+  # (publish audit, issue 395: archive/data-2026-11-30 and -12-01 missing).
+  if [ "${APP_R2:-1}" != "0" ]; then
+    out=$(timeout 900 python3 -m narrativ.appsync 2>&1); rc=$?
+    printf '%s\n' "$out"
+    # the step's own output goes to the private log only (quiet shell); the run summary shows the R2 result (counts, no data)
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      echo "App files to R2 (exit $rc): $(grep '^\[appsync\]' <<< "$out" | grep -v '^\[appsync\] put ' | tail -3 | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    [ "$rc" -eq 0 ] || echo "::warning::app files to R2 did not finish (the Worker reads changed files from GitHub)"
   fi
-  [ "$rc" -eq 0 ] || echo "::warning::app files to R2 did not finish (the Worker reads changed files from GitHub)"
   # daily job only (ARCHIVE_R2=1 in its commit step): one dated archive of the published docs/data, kept 30 days in R2
   if [ "${ARCHIVE_R2:-0}" = "1" ]; then
     out=$(timeout 600 python3 -m narrativ.archive 2>&1); rc=$?
