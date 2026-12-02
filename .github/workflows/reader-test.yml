@@ -8,7 +8,7 @@ on:
     inputs:
       model: { description: "Model name, e.g. gemini-3.5-flash-lite, openrouter/<id>:free (50 a day) or groq/<id> (e.g. groq/openai/gpt-oss-120b)", default: "gemini-3.5-flash-lite" }
       limit: { description: "Max documents this run (flash 20/day, flash-lite 500/day; langextract ~8 requests a document)", default: "60" }
-      engine: { description: "reader (our single call), langextract (trial) ask, ask-full or ask-worker (Ask speed test: short or full stock sheet, or the Worker /ask with tools; narrativ/askspeed.py), outlook (good / bad and material on tests/golden/outlook_set.json; limit = items, 0 = all; narrativ/outlookai.py)", default: "reader" }
+      engine: { description: "reader (our single call), langextract (trial) ask, ask-full or ask-worker (Ask speed test: short or full stock sheet, or the Worker /ask with tools; narrativ/askspeed.py), outlook (good / bad and material on tests/golden/outlook_set.json; limit = items, 0 = all; narrativ/outlookai.py), story (story threads on tests/golden/story_set.json; narrativ/storythreads.py)", default: "reader" }
       start: { description: "ask-worker only: index of the first question (0-16 stock questions, 17-23 list questions; 22 = top 5 verified buys, a database question)", default: "0" }
 
 permissions:
@@ -75,6 +75,8 @@ jobs:
             python -m narrativ.askspeed "$MODEL" "$LIMIT" --worker --start "$START"
           elif [ "$ENGINE" = "outlook" ]; then
             python -m narrativ.outlookai --test "$MODEL" "$LIMIT"
+          elif [ "$ENGINE" = "story" ]; then
+            python -m narrativ.storythreads --test "$MODEL"
           elif [ "$ENGINE" = "langextract" ]; then
             pip install "langextract>=1.0"
             python -m narrativ.lxtrial "$LIMIT"
