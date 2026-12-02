@@ -1,4 +1,0 @@
-{"type": "system", "subtype": "init"}
-{"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}
-{"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": 1796125200, "rateLimitType": "five_hour", "overageStatus": "allowed", "overageResetsAt": 1798761600, "isUsingOverage": false, "unifiedWindows": {"five_hour": {"utilization": 0.05, "resetsAt": 1796125200, "status": "allowed"}, "seven_day": {"utilization": 0.09, "resetsAt": 1796202000, "status": "allowed"}}}, "written_at": "2026-12-01T08:33:08.861Z"}
-{"type": "result", "subtype": "success", "is_error": false, "num_turns": 1}

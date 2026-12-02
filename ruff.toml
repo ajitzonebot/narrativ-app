@@ -1,7 +1,0 @@
-# Lint what breaks at run time or hides bugs: pyflakes, bugbear, pylint errors and a few pylint warnings. Style is not enforced.
-line-length = 140
-extend-exclude = ["android", "docs", "data", "worker", "scripts", ".claude"]  # scripts/: one-off probes; .claude/: agent worktrees
-
-[lint]
-select = ["F", "B", "PLE", "PLW2901", "PLW1510", "PLR1704", "PLW0127"]
-ignore = ["B023", "B905"]

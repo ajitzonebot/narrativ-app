@@ -1,37 +1,45 @@
-# Narrativ
+# Narrativ educational dataset
 
-An Android app and data pipeline for Indian stocks (NSE and BSE main board). The pipeline reads exchange prices, XBRL
-filings, shareholding and announcements every trading day, scores every stock, and checks every number against its
-source. The app shows the result.
+Data on Indian listed companies (NSE and BSE main board), collected from the exchanges' public pages and the companies'
+own filings, for **education and personal, non-commercial study only**. Not for commercial use. Not investment advice.
 
-## Install the app
+## What's here
 
-Download the latest APK from [Releases](https://github.com/ajitzonebot/narrativ-app/releases/latest). The app checks
-`version.json` here and offers updates by itself.
+| Path | What | Source |
+|---|---|---|
+| `data/financials/` | Quarterly results per company (revenue, costs, profit, balance sheet), one file per stock | Company XBRL filings on NSE |
+| `data/shareholding.json` | Shareholding pattern (promoter, institutions, public) | NSE |
+| `data/classification.json` | Industry classification (macro sector, sector, industry, basic industry) | BSE |
+| `data/bse_codes.json`, `data/bse_results.json` | BSE scrip codes and BSE results filings | BSE |
+| `data/universe_exchange.json` | Listed stocks with ISIN and BSE code | NSE and BSE |
+| `data/index_membership.json` | First date each stock was seen in its current index | NSE |
+| `docs/data/holidays.json` | NSE trading holidays (equity segment) | NSE |
 
-## What's in this repo
+The files are refreshed by the jobs in this repo's Actions. Figures are copied as filed, with no warranty: check the
+original filing before relying on any number.
 
-| Folder | What |
-|---|---|
-| `narrativ/`, `run.py`, `scripts/` | The pipeline (Python): prices, filings, shareholding, announcements, scores, checks |
-| `tests/` | Tests (`pytest`); HTTP is replayed from `tests/cassettes/` |
-| `worker/` | Cloudflare Worker that serves the data to the app |
-| `android/` | The Android app (Kotlin, Jetpack Compose) |
-| `docs/` | The web version of the app |
-| `data/`, `docs/data/` | Data taken straight from exchanges and filings: financials, fundamentals, shareholding, classification, price charts |
-| `reference-workflows/` | The GitHub Actions workflows that run the pipeline, for reference (they don't run here) |
+## Terms of use
 
-Everything here is copied every evening from a private repo. The Buy rules, research notes, verdicts and picks stay
-private.
+The data belongs to the exchanges and to the companies that filed it. This repo grants no licence to it. Using it here
+does not change the terms of its sources, which you must follow:
 
-## Run the pipeline yourself
+- **NSE** ([Copyright](https://www.nseindia.com/static/nse-copyright),
+  [Terms of Use](https://www.nseindia.com/static/nse-terms-of-use),
+  [Website Policies](https://www.nseindia.com/static/website-policies)): NSE claims copyright in the content of its
+  website and allows viewing, printing and downloading for "personal, non-commercial or educational purpose", unaltered
+  and credited to the source.
+- **BSE** ([Website policy](https://beta.bseindia.com/static/about/website_policy.html)): the site may be used "for
+  lawful and permitted purposes by the Users for non-commercial purposes only".
+- **Company filings:** the companies hold the rights in their own documents.
 
-1. Python 3.11+: `pip install -r requirements.txt`
-2. `python run.py` runs the daily pipeline into `docs/data/`.
-3. `pytest` runs the tests.
+So:
 
-The workflows in `reference-workflows/` show the full schedule and the secrets each step needs (Cloudflare, Gemini).
+- Use this data only for learning, teaching and personal study.
+- Do not sell it, build a paid product on it, or redistribute it commercially. For commercial use, license the data
+  from NSE, BSE or an authorised data vendor.
+- Credit NSE, BSE and the companies when you quote it.
+- The linked pages prevail over this summary.
 
-## Licence
+## Not investment advice
 
-[MIT](LICENSE)
+Nothing here is a recommendation to buy, sell or hold any security.

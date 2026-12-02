@@ -1,7 +1,7 @@
 # Hand-written for the public repo (not generated). Source: the private repo's .github/workflow-src/mirror.yml.
 name: mirror
 
-# Copies the open-source part of the private repo here every evening.
+# Copies the public dataset part of the private repo (NSE / BSE data, README, LICENSE) here every evening.
 # Only the paths in the private repo's .github/mirror/paths.txt are copied; everything else stays private.
 # It also replaces this repo's .github/workflows/ with the private repo's public-workflows/.github/workflows/ (the
 # complete set, written by .github/mirror/public_workflows.py), so workflow changes need no manual step.
