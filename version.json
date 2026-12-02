@@ -1,11 +1,29 @@
 {
- "versionCode": 117,
- "versionName": "2.34.0",
- "date": "2026-12-01",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.34.0-b117/narrativ-v2.34.0-b117.apk",
+ "versionCode": 120,
+ "versionName": "2.35.0",
+ "date": "2026-12-02",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.35.0-b120/narrativ-v2.35.0-b120.apk",
  "sizeMb": 15.0,
- "sha256": "06700d39b59a558469637a7cb12a06a5d3c28d2cd0c3a04fdbbf1f2cd964f6e0",
+ "sha256": "8a932412e6954da26297259e2782c561720900a7337164510af5264ac7e50a87",
  "changelog": [
+  {
+   "version": "2.35.0",
+   "date": "2026-12-02",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Demand radar on Market: which demand themes (data centres, defence, railways and more) companies talk about in their calls and filings this quarter"
+    },
+    {
+     "type": "new",
+     "text": "Theme pages: companies talking about it by quarter, calls, order wins and capacity additions, management's own words with a link to the source, and the stocks that could benefit"
+    },
+    {
+     "type": "new",
+     "text": "IPO calls: How they listed. Our Apply, Wait and Avoid calls with each listed IPO's issue, open and close prices, and the IPOs waiting to list"
+    }
+   ]
+  },
   {
    "version": "2.34.0",
    "date": "2026-12-01",
