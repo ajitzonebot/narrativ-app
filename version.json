@@ -1,11 +1,25 @@
 {
- "versionCode": 120,
- "versionName": "2.35.0",
+ "versionCode": 122,
+ "versionName": "2.35.1",
  "date": "2026-12-02",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.35.0-b120/narrativ-v2.35.0-b120.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.35.1-b122/narrativ-v2.35.1-b122.apk",
  "sizeMb": 15.0,
- "sha256": "8a932412e6954da26297259e2782c561720900a7337164510af5264ac7e50a87",
+ "sha256": "23333865bf102a77a4f17282dd64c0a1711ca41906c29d88e0bb4439e2fe6f8c",
  "changelog": [
+  {
+   "version": "2.35.1",
+   "date": "2026-12-02",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Funnel: the research step shows how many stocks are left to study, and apart from them the stocks still waiting for enough filed results to be scored (feedback #428)"
+    },
+    {
+     "type": "fixed",
+     "text": "Value unlock no longer shows for a debt cut paid with new shares, such as an IPO; the line says how much new money paid for it (feedback #427)"
+    }
+   ]
+  },
   {
    "version": "2.35.0",
    "date": "2026-12-02",
