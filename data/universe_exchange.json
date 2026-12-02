@@ -1,5 +1,5 @@
 {
-"asof": "2026-12-01",
+"asof": "2026-12-02",
 "rule": "non-SME, market cap >= 200 cr, NSE preferred, one row per ISIN",
 "stocks": {
 "20MICRONS.NS": [
@@ -69,10 +69,6 @@ null
 "AARTISURF.NS": [
 "INE09EO01013",
 "543210"
-],
-"AASTHA.NS": [
-"INE2FMX01012",
-"544808"
 ],
 "AAVAS.NS": [
 "INE216P01012",
@@ -381,10 +377,6 @@ null
 "ALEMBICLTD.NS": [
 "INE426A01027",
 "506235"
-],
-"ALFREDHE.NS": [
-"INE782D01027",
-"505216"
 ],
 "ALGOQUANT.NS": [
 "INE598D01035",
@@ -1537,10 +1529,6 @@ null
 "CCCL.NS": [
 "INE429I01024",
 "532902"
-],
-"CCHHL.NS": [
-"INE652F01027",
-"526550"
 ],
 "CCL.NS": [
 "INE421D01022",
@@ -3870,6 +3858,10 @@ null
 "INE121J01017",
 "534816"
 ],
+"INFINIUM.NS": [
+"INE0MRE01011",
+null
+],
 "INFOBEAN.NS": [
 "INE344S01016",
 "543644"
@@ -5910,6 +5902,10 @@ null
 "INE0NNS01018",
 "543768"
 ],
+"NTCIND.NS": [
+"INE920C01017",
+"526723"
+],
 "NTPC.NS": [
 "INE733E01010",
 "532555"
@@ -6958,6 +6954,10 @@ null
 "INE0NQ801033",
 "544136"
 ],
+"RMC.NS": [
+"INE655V01019",
+"540358"
+],
 "RMDRIP.NS": [
 "INE219Y01026",
 "544456"
@@ -7093,6 +7093,10 @@ null
 "RVNL.NS": [
 "INE415G01027",
 "542649"
+],
+"RVTH.NS": [
+"INE0DAB01012",
+"544246"
 ],
 "S&SPOWER.NS": [
 "INE902B01017",
@@ -7577,10 +7581,6 @@ null
 "SHRADDHA.NS": [
 "INE311M01018",
 "531771"
-],
-"SHRADHA.NS": [
-"INE715Y01031",
-null
 ],
 "SHREDIGCEM.NS": [
 "INE232A01011",
