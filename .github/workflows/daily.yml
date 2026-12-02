@@ -110,6 +110,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           GITHUB_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
           DEFER_D1: "1"   # D1 is written after the publish (step "Database sync"), so a build the gate refuses never reaches D1
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}  # demand radar phase 2 (narrativ/globaldemand.py): SEC asks for a declared contact
         run: python run.py
       - name: Commit results
         if: steps.skip.outputs.skip != 'true'
