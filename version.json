@@ -1,11 +1,29 @@
 {
- "versionCode": 122,
- "versionName": "2.35.1",
- "date": "2026-12-02",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.35.1-b122/narrativ-v2.35.1-b122.apk",
+ "versionCode": 125,
+ "versionName": "2.36.0",
+ "date": "2026-12-03",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.36.0-b125/narrativ-v2.36.0-b125.apk",
  "sizeMb": 15.0,
- "sha256": "23333865bf102a77a4f17282dd64c0a1711ca41906c29d88e0bb4439e2fe6f8c",
+ "sha256": "63504afda5bbe4b4ca515c846a40e5b17f672cbfac5f66cec498436e8411334c",
  "changelog": [
+  {
+   "version": "2.36.0",
+   "date": "2026-12-03",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Research queue: opening a finished item shows what the research found (a post-mortem's cause, a kill switch and what happens if it is hit, a promise graded, a warning filing read) and how it changes the story, instead of the stock's whole record (feedback #448)"
+    },
+    {
+     "type": "improved",
+     "text": "A story whose main promise is past its date and not delivered now reads weakening, and a post-mortem that finds something new re-reads the story"
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue: a checked filing named before its verdict reads \"VP resignation: not a real problem\" instead of the run's own words"
+    }
+   ]
+  },
   {
    "version": "2.35.1",
    "date": "2026-12-02",
