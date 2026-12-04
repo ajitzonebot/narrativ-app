@@ -2,8 +2,8 @@
 name: nse-feeds
 # NSE feed recorder (narrativ/nsefeeds.py; ideas.md section 2): reads NSE's RSS feeds on the archive server (announcements,
 # results, shareholding, board meetings, corporate actions; no NSE API request) and keeps their items in data/nse_feeds.
-# Two reads a day (owner, 4 Dec 2026): 17:10 IST inside the daily run (run.py, so its stages use it) and 23:45 IST here,
-# before three of the feeds are emptied at midnight IST. The Cloudflare Worker starts this job at 23:40 IST with at=23:45 and
+# Reads (owner, 4 Dec 2026): 17:10 IST inside the daily run (run.py, so its stages use it) and here from 23:45 IST every 4
+# minutes up to 23:59, before the day feeds are emptied at midnight IST. The Cloudflare Worker starts this job at 23:40 IST with at=23:45 and
 # it waits for that time (worker/worker.js SCHEDULE). The GitHub schedule below is the backup at 23:45 IST: it skips when
 # another nse-feeds run started in the last 60 minutes and succeeded or is still running (the Worker's run did the read).
 on:
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # up to 15 minutes waiting for the read time (input at)
+    timeout-minutes: 35   # up to 15 minutes waiting for the read time (input at), then reads up to 23:59 IST
     steps:
       - name: Quiet logs (public repo)
         shell: bash
@@ -71,9 +71,11 @@ jobs:
             wait=$(( $(TZ=Asia/Kolkata date -d "today $READ_AT" +%s) - $(date +%s) ))
             if [ "$wait" -gt 0 ] && [ "$wait" -le 900 ]; then echo "waiting ${wait}s for $READ_AT IST"; sleep "$wait"; fi
           fi
-          python -m narrativ.nsefeeds record
+          # read now and every 4 minutes up to 23:59 IST (owner, 4 Dec 2026: "monitor untill 11.59"); a run that starts after
+          # 23:59 (a late GitHub backup) reads once
+          python -m narrativ.nsefeeds record --until 23:59 --every 240
       - name: Commit
-        if: steps.skip.outputs.skip != 'true'
+        if: ${{ !cancelled() && steps.skip.outputs.skip != 'true' }}   # a failed read keeps the reads before it
         env:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}   # push_retry.sh: changed docs/data files to R2 after the push
