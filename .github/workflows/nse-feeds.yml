@@ -1,0 +1,120 @@
+# Generated from the private repo by .github/mirror/public_workflows.py: edit it there.
+name: nse-feeds
+# NSE feed recorder (narrativ/nsefeeds.py; ideas.md section 2): reads NSE's RSS feeds on the archive server (announcements,
+# results, shareholding, board meetings, corporate actions; no NSE API request) and keeps their items in data/nse_feeds.
+# Two reads a day (owner, 4 Dec 2026): 17:10 IST inside the daily run (run.py, so its stages use it) and 23:45 IST here,
+# before three of the feeds are emptied at midnight IST. The Cloudflare Worker starts this job at 23:40 IST with at=23:45 and
+# it waits for that time (worker/worker.js SCHEDULE). The GitHub schedule below is the backup at 23:45 IST: it skips when
+# another nse-feeds run started in the last 60 minutes and succeeded or is still running (the Worker's run did the read).
+on:
+  schedule:
+    - cron: "15 18 * * *"
+  workflow_dispatch:
+    inputs:
+      at:
+        description: "IST time (HH:MM) to wait for before reading, when it is up to 15 minutes ahead; empty: read now"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read   # the public job's own token reads this workflow's recent runs
+concurrency:
+  group: nse-feeds
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25   # up to 15 minutes waiting for the read time (input at)
+    steps:
+      - name: Quiet logs (public repo)
+        shell: bash
+        run: |
+          cat > /home/runner/q.sh <<'EOF'
+          bash --noprofile --norc -eo pipefail "$1" >> "$RUNNER_TEMP/narrativ.log" 2>&1 && exit 0
+          echo "Step failed. The full log is saved in the private repo (logs/)."
+          exit 1
+          EOF
+      - name: Skip the backup schedule if the Worker's run did this slot
+        id: skip
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '-60 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/nse-feeds.yml/runs" -f created=">=$since" -f per_page=20 \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.conclusion == \"success\" or .status != \"completed\")] | length" 2>/dev/null || echo 0)
+          echo "nse-feeds runs since $since (done or running): ${n:-0}"
+          if [ "${n:-0}" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v5
+        if: steps.skip.outputs.skip != 'true'
+        with:
+          repository: ajitzonebot/Narrativ
+          token: ${{ secrets.NARRATIV_RW_TOKEN }}
+          persist-credentials: false
+      - name: Data files from the data branch (stage 3+; does nothing before)
+        env:
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+        if: steps.skip.outputs.skip != 'true'
+        run: python3 -m narrativ.databranch checkout --force
+      - uses: actions/setup-python@v6
+        if: steps.skip.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Read the feeds
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          READ_AT: ${{ github.event.inputs.at }}
+        run: |
+          pip install -q -r requirements.txt
+          if [ -n "$READ_AT" ]; then
+            wait=$(( $(TZ=Asia/Kolkata date -d "today $READ_AT" +%s) - $(date +%s) ))
+            if [ "$wait" -gt 0 ] && [ "$wait" -le 900 ]; then echo "waiting ${wait}s for $READ_AT IST"; sleep "$wait"; fi
+          fi
+          python -m narrativ.nsefeeds record
+      - name: Commit
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}   # push_retry.sh: changed docs/data files to R2 after the push
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/publish.sh -m "nse feeds: $(TZ=Asia/Kolkata date +'%Y-%m-%d %H:%M') read" --mine all -- data/nse_feeds data/netlog/nsefeeds.jsonl
+      - name: Save the log in the private repo
+        if: failure()
+        shell: bash
+        env:
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+        run: |
+          set +e
+          [ -d .git ] && [ -f "$RUNNER_TEMP/narrativ.log" ] || exit 0
+          mkdir -p logs
+          cp "$RUNNER_TEMP/narrativ.log" "logs/$GITHUB_WORKFLOW-$(date -u +%Y%m%d-%H%M).log"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add logs && git commit -qm "logs: $GITHUB_WORKFLOW failed" -- logs
+          git stash -u -q
+          auth=()
+          [ -z "$(git config --get-all http.https://github.com/.extraheader)" ] && auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GIT_PUSH_TOKEN" | base64 | tr -d '\n')")
+          ok=0
+          for i in 1 2 3; do git "${auth[@]}" pull -q --rebase origin main && git "${auth[@]}" push -q origin HEAD:main && { ok=1; break; }; sleep 5; done
+          # a branch build (android-test with ref) cannot rebase its own commits onto main: put the log alone on top of main
+          if [ "$ok" = 0 ]; then
+            git rebase --abort 2>/dev/null; f=$(git show --name-only --format= HEAD -- logs | head -1)
+            for i in 1 2 3; do
+              git "${auth[@]}" fetch -q origin main && git checkout -q -f FETCH_HEAD && mkdir -p logs && cp "$RUNNER_TEMP/narrativ.log" "${f:-logs/$GITHUB_WORKFLOW-$(date -u +%Y%m%d-%H%M).log}" &&
+                git add logs && git commit -qm "logs: $GITHUB_WORKFLOW failed" -- logs && git "${auth[@]}" push -q origin HEAD:main && break
+              sleep 5
+            done
+          fi
+          exit 0
+
+env:
+  NARRATIV_REPO: ajitzonebot/Narrativ
+  DATA_STAGE: ${{ vars.DATA_STAGE || '0' }}   # narrativ/databranch.py: 0 main only, 1-2 + data branch, 3+ data branch
+  APP_REF: ${{ vars.APP_REF || 'main' }}      # the branch the app reads (appsync and the Worker follow it)
+
+defaults:
+  run:
+    shell: bash /home/runner/q.sh {0}

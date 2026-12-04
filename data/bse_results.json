@@ -2176,7 +2176,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=511571&qtr=378&Rtype=P&Company=Crescentis-Capital-Ltd"
 },
 "CRYSTALCP.NS": {
-"checked": "2026-11-27",
+"checked": "2026-12-04",
 "code": "545031",
 "fy": {},
 "q": {},
@@ -5350,7 +5350,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517449&Company=Magna-Electro-Castings-Ltd-$&qtr=131.00&RType="
 },
 "MAHACOAL.NS": {
-"checked": "2026-11-27",
+"checked": "2026-12-04",
 "code": "545032",
 "fy": {},
 "q": {},
@@ -7150,6 +7150,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=523289&Company=Rama-Vision-Ltd&qtr=131.00&RType="
+},
+"RANASUG.NS": {
+"checked": "2026-12-04",
+"code": "507490",
+"fy": {
+"2026-03-31": {
+"eps": 1.55,
+"pat": 238.14,
+"rev": 17434.41
+}
+},
+"q": {
+"2026-06-30": {
+"eps": -1.35,
+"pat": -20.65,
+"rev": 464.45
+},
+"2026-09-30": {
+"eps": -0.29,
+"pat": -4.39,
+"rev": 337.4
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=507490&Company=Rana-Sugars-Ltd&qtr=131.00&RType="
 },
 "RATNABHUMI.BO": {
 "checked": "2026-11-16",

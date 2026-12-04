@@ -169,7 +169,8 @@ jobs:
                 --jq "[.workflow_runs[] | select(.created_at > \"$t\")] | length" 2>/dev/null || echo 0)
             if [ "${c:-0}" != "0" ]; then echo "a daily run started after this research: it takes it"; exit 0; fi
           fi
-          gh workflow run daily.yml --ref main -R "$GITHUB_REPOSITORY" && echo "rebuild started"
+          # mode=rebuild: no NSE API request in the rebuild, stored NSE data is used (ideas.md section 2, 4 Dec 2026)
+          gh workflow run daily.yml --ref main -R "$GITHUB_REPOSITORY" -f mode=rebuild && echo "rebuild started"
       - name: Save the log in the private repo
         if: failure()
         shell: bash
