@@ -8,7 +8,7 @@ on:
     inputs:
       model: { description: "Model name, e.g. gemini-3.5-flash-lite, openrouter/<id>:free (50 a day) or groq/<id> (e.g. groq/openai/gpt-oss-120b)", default: "gemini-3.5-flash-lite" }
       limit: { description: "Max documents this run (flash 20/day, flash-lite 500/day; langextract ~8 requests a document)", default: "60" }
-      engine: { description: "reader (our single call), langextract (trial) ask, ask-full or ask-worker (Ask speed test: short or full stock sheet, or the Worker /ask with tools; narrativ/askspeed.py), outlook (good / bad and material on tests/golden/outlook_set.json; limit = items, 0 = all; narrativ/outlookai.py), story (story threads on tests/golden/story_set.json; narrativ/storythreads.py)", default: "reader" }
+      engine: { description: "reader (our single call), langextract (trial) ask, ask-full or ask-worker (Ask speed test: short or full stock sheet, or the Worker /ask with tools; narrativ/askspeed.py), outlook (good / bad and material on tests/golden/outlook_set.json; limit = items, 0 = all; narrativ/outlookai.py; model gemini-*, groq/<id> or cf/<model>), keys (lists the models the Groq and Cloudflare Workers AI keys can call; data/reader_test/keys.json), story (story threads on tests/golden/story_set.json; narrativ/storythreads.py)", default: "reader" }
       start: { description: "ask-worker only: index of the first question (0-16 stock questions, 17-23 list questions; 22 = top 5 verified buys, a database question)", default: "0" }
 
 permissions:
@@ -58,6 +58,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}     # cf/<model> (narrativ/cfai.py), owner 7 Dec 2026
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NARRATIV_APP_KEY: ${{ secrets.NARRATIV_APP_KEY }}   # engine ask-worker only: calls the Worker's POST /ask
           ENGINE: ${{ inputs.engine }}
           MODEL: ${{ inputs.model }}
@@ -66,13 +68,15 @@ jobs:
         run: |
           case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a number"; exit 1 ;; esac
           case "$START" in ''|*[!0-9]*) echo "start must be a number"; exit 1 ;; esac
-          case "$MODEL" in *[!a-zA-Z0-9._:/-]*|*..*) echo "bad model name"; exit 1 ;; esac
+          case "$MODEL" in *[!a-zA-Z0-9._:/@-]*|*..*) echo "bad model name"; exit 1 ;; esac
           if [ "$ENGINE" = "ask" ]; then
             python -m narrativ.askspeed "$MODEL" "$LIMIT"
           elif [ "$ENGINE" = "ask-full" ]; then
             python -m narrativ.askspeed "$MODEL" "$LIMIT" --full
           elif [ "$ENGINE" = "ask-worker" ]; then
             python -m narrativ.askspeed "$MODEL" "$LIMIT" --worker --start "$START"
+          elif [ "$ENGINE" = "keys" ]; then
+            python -m narrativ.cfai --keys
           elif [ "$ENGINE" = "outlook" ]; then
             python -m narrativ.outlookai --test "$MODEL" "$LIMIT"
           elif [ "$ENGINE" = "story" ]; then
