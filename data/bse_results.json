@@ -95,6 +95,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500488&Company=Abbott-India-Ltd&qtr=131.00&RType="
 },
+"ABCAP.BO": {
+"checked": "2026-12-04",
+"code": "500143",
+"fy": {
+"2026-03-31": {
+"eps": 10.79,
+"pat": 3.24,
+"rev": 112.68
+}
+},
+"q": {
+"2026-06-30": {
+"eps": -0.97,
+"pat": -0.29,
+"rev": 0.99
+},
+"2026-09-30": {
+"eps": -7.36,
+"pat": -2.21,
+"rev": 0.12
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=500143&Company=AHB-Capital-Ltd&qtr=131.00&RType="
+},
 "ABMKNO.NS": {
 "checked": "2026-11-16",
 "code": "531161",
@@ -1936,7 +1960,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=538786&Company=Citizen-Solar-Ltd&qtr=131.00&RType="
 },
 "CITURGIA.BO": {
-"checked": "2026-11-23",
+"checked": "2026-12-04",
 "code": "506373",
 "fy": {
 "2026-03-31": {
@@ -1955,9 +1979,14 @@
 "eps": null,
 "pat": -0.08,
 "rev": null
+},
+"2026-09-30": {
+"eps": null,
+"pat": -0.24,
+"rev": null
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=506373&Company=Citurgia-Biochemicals-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=506373&Company=Citurgia-Biochemicals-Ltd&qtr=131.00&RType="
 },
 "CMBL.BO": {
 "checked": "2026-11-16",
@@ -3036,6 +3065,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=522017&Company=Fluidomat-Ltd&qtr=131.00&RType="
+},
+"FOODLINK.NS": {
+"checked": "2026-12-04",
+"code": "545033",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "FORBESCO.BO": {
 "checked": "2026-11-16",
@@ -4377,7 +4413,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=524592&Company=Jaysynth-Orgochem-Ltd&qtr=131.00&RType="
 },
 "JAYTEX.BO": {
-"checked": "2026-11-23",
+"checked": "2026-12-04",
 "code": "512233",
 "fy": {
 "2019-03-31": {
@@ -5156,6 +5192,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=532829&Company=Lehar-Footwears-Ltd&qtr=131.00&RType="
+},
+"LEXGLOBAL.BO": {
+"checked": "2026-12-04",
+"code": "512345",
+"fy": {
+"2026-03-31": {
+"eps": null,
+"pat": -0.25,
+"rev": null
+}
+},
+"q": {
+"2026-06-30": {
+"eps": -0.33,
+"pat": -0.33,
+"rev": 0.25
+},
+"2026-09-30": {
+"eps": 0.13,
+"pat": 0.13,
+"rev": 0.27
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=512345&Company=Lexora-Global-Ltd&qtr=131.00&RType="
 },
 "LIKHAMI.BO": {
 "checked": "2026-11-16",
@@ -6193,7 +6253,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500307&Company=Nirlon-Ltd&qtr=130.00&RType="
 },
 "NITINCAST.BO": {
-"checked": "2026-11-23",
+"checked": "2026-12-04",
 "code": "508875",
 "fy": {
 "2026-03-31": {
@@ -6348,6 +6408,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=544937&Company=National-Stock-Exchange-of-India-Ltd&qtr=131.00&RType="
+},
+"NSL.BO": {
+"checked": "2026-12-04",
+"code": "542628",
+"fy": {
+"2026-03-31": {
+"eps": 16.85,
+"pat": 27.14,
+"rev": 2308.97
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 5.78,
+"pat": 9.28,
+"rev": 598.79
+},
+"2026-09-30": {
+"eps": 6.67,
+"pat": 10.71,
+"rev": 638.41
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=542628&Company=Northern-Spirits-Ltd&qtr=131.00&RType="
 },
 "NTCIND.NS": {
 "checked": "2026-12-01",
@@ -7654,6 +7738,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=505703&Company=Satani-Bearings-Ltd&qtr=131.00&RType="
+},
+"SAVERA.BO": {
+"checked": "2026-12-04",
+"code": "512634",
+"fy": {
+"2026-03-31": {
+"eps": 10.75,
+"pat": 12.82,
+"rev": 102.32
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 3.2,
+"pat": 3.81,
+"rev": 28.79
+},
+"2026-09-30": {
+"eps": 2.85,
+"pat": 3.4,
+"rev": 29.23
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=512634&Company=Savera-Industries-Ltd&qtr=131.00&RType="
 },
 "SAYAJIHOTL.NS": {
 "checked": "2026-11-16",

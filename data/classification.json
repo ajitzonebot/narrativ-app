@@ -255,6 +255,14 @@
 "s": "Construction",
 "src": "BSE"
 },
+"INE00M901026": {
+"b": "Civil Construction",
+"d": "2026-12-07",
+"i": "Construction",
+"m": "Industrials",
+"s": "Construction",
+"src": "BSE"
+},
 "INE00OQ01016": {
 "b": "Pesticides & Agrochemicals",
 "d": "2026-11-16",
@@ -597,6 +605,14 @@
 "i": "Other Utilities",
 "m": "Utilities",
 "s": "Utilities",
+"src": "BSE"
+},
+"INE01BL01012": {
+"b": "Trading & Distributors",
+"d": "2026-12-07",
+"i": "Commercial Services & Supplies",
+"m": "Services",
+"s": "Services",
 "src": "BSE"
 },
 "INE01EA01019": {
@@ -4087,6 +4103,14 @@
 "s": "Consumer Durables",
 "src": "BSE"
 },
+"INE0PJD01021": {
+"b": "Restaurants",
+"d": "2026-12-07",
+"i": "Leisure Services",
+"m": "Consumer Discretionary",
+"s": "Consumer Services",
+"src": "BSE"
+},
 "INE0PK601023": {
 "b": "Commodity Chemicals",
 "d": "2026-11-16",
@@ -4698,6 +4722,14 @@
 "INE103V01028": {
 "b": "Restaurants",
 "d": "2026-11-16",
+"i": "Leisure Services",
+"m": "Consumer Discretionary",
+"s": "Consumer Services",
+"src": "BSE"
+},
+"INE104E01014": {
+"b": "Hotels & Resorts",
+"d": "2026-12-07",
 "i": "Leisure Services",
 "m": "Consumer Discretionary",
 "s": "Consumer Services",
@@ -15285,6 +15317,14 @@
 "i": "Industrial Products",
 "m": "Industrials",
 "s": "Capital Goods",
+"src": "BSE"
+},
+"INE745A01012": {
+"b": "Other Financial Services",
+"d": "2026-12-07",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
 "src": "BSE"
 },
 "INE745B01028": {
