@@ -1,11 +1,25 @@
 {
- "versionCode": 125,
- "versionName": "2.36.0",
- "date": "2026-12-03",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.36.0-b125/narrativ-v2.36.0-b125.apk",
+ "versionCode": 130,
+ "versionName": "2.37.0",
+ "date": "2026-12-08",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.37.0-b130/narrativ-v2.37.0-b130.apk",
  "sizeMb": 15.0,
- "sha256": "63504afda5bbe4b4ca515c846a40e5b17f672cbfac5f66cec498436e8411334c",
+ "sha256": "e3b0742fb10852ad40aa98feab01598841a89256dc4b12ea47880ae309f04649",
  "changelog": [
+  {
+   "version": "2.37.0",
+   "date": "2026-12-08",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Stock page price chart: touch and drag along the line to read each day's date and close"
+    },
+    {
+     "type": "improved",
+     "text": "Open IPOs show on weekends too, and an IPO leaves Home and the Top 10 at 5 PM on its last day (feedback #463)"
+    }
+   ]
+  },
   {
    "version": "2.36.0",
    "date": "2026-12-03",
