@@ -1,5 +1,5 @@
 {
-"asof": "2026-12-09",
+"asof": "2026-12-10",
 "rule": "non-SME, market cap >= 200 cr, NSE preferred, one row per ISIN",
 "stocks": {
 "20MICRONS.NS": [
@@ -2358,10 +2358,6 @@ null
 "INE184H01027",
 "532684"
 ],
-"EKI.NS": [
-"INE0CPR01018",
-"543284"
-],
 "ELANTAS.NS": [
 "INE280B01018",
 "500123"
@@ -2465,6 +2461,10 @@ null
 "EMUDHRA.NS": [
 "INE01QM01018",
 "543533"
+],
+"ENCUBE.NS": [
+"INE302V01026",
+null
 ],
 "ENDURANCE.NS": [
 "INE913H01037",
@@ -4790,10 +4790,6 @@ null
 "INE359U01028",
 "539841"
 ],
-"LANCORHOL.NS": [
-"INE572G01025",
-"509048"
-],
 "LANDMARC.BO": [
 "INE394C01023",
 "532275"
@@ -5949,6 +5945,10 @@ null
 "NSLNISP.NS": [
 "INE0NNS01018",
 "543768"
+],
+"NTCIND.NS": [
+"INE920C01017",
+"526723"
 ],
 "NTPC.NS": [
 "INE733E01010",
@@ -7622,6 +7622,10 @@ null
 "INE311M01018",
 "531771"
 ],
+"SHRADHA.NS": [
+"INE715Y01031",
+null
+],
 "SHREDIGCEM.NS": [
 "INE232A01011",
 "502180"
@@ -8889,10 +8893,6 @@ null
 "UNITEDPOLY.NS": [
 "INE368U01029",
 "544756"
-],
-"UNITEDTEA.NS": [
-"INE458F01011",
-null
 ],
 "UNIVASTU.NS": [
 "INE562X01013",

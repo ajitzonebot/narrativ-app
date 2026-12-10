@@ -6434,7 +6434,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=542628&Company=Northern-Spirits-Ltd&qtr=131.00&RType="
 },
 "NTCIND.NS": {
-"checked": "2026-12-01",
+"checked": "2026-12-09",
 "code": "526723",
 "fy": {
 "2026-03-31": {
@@ -6453,9 +6453,14 @@
 "eps": 3.06,
 "pat": 4.44,
 "rev": 22.85
+},
+"2026-09-30": {
+"eps": null,
+"pat": 2.73,
+"rev": 32.25
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=526723&Company=NTC-Industries-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=526723&Company=NTC-Industries-Ltd&qtr=131.00&RType="
 },
 "NUTRICIRCLE.BO": {
 "checked": "2026-11-16",
