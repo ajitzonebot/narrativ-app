@@ -1,11 +1,65 @@
 {
- "versionCode": 130,
- "versionName": "2.37.0",
- "date": "2026-12-08",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v2.37.0-b130/narrativ-v2.37.0-b130.apk",
- "sizeMb": 15.0,
- "sha256": "e3b0742fb10852ad40aa98feab01598841a89256dc4b12ea47880ae309f04649",
+ "versionCode": 131,
+ "versionName": "3.0.0",
+ "date": "2026-12-10",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.0-b131/narrativ-v3.0.0-b131.apk",
+ "sizeMb": 15.3,
+ "sha256": "4aba5bb46a43bb39edf9a273763912a346c00739b832616bcbe6389f236e7843",
  "changelog": [
+  {
+   "version": "3.0.0",
+   "date": "2026-12-10",
+   "changes": [
+    {
+     "type": "new",
+     "text": "A new look: one calm theme in dark and light, a new font, and a new app icon"
+    },
+    {
+     "type": "new",
+     "text": "Five tabs: Home, Stocks, Market, Portfolio and More"
+    },
+    {
+     "type": "new",
+     "text": "Home shows the Top 10 today, the market mood and how our calls are doing against the Nifty"
+    },
+    {
+     "type": "new",
+     "text": "Stock page in four tabs: Summary, Checks, Story and Filings; the chart marks the buy zone, exit level and target"
+    },
+    {
+     "type": "new",
+     "text": "Tap a number to see what it means, its formula and its filing"
+    },
+    {
+     "type": "new",
+     "text": "Why Buy, Why Hold and Why Sell in plain words, and each of the 7 checks on its own page"
+    },
+    {
+     "type": "new",
+     "text": "Portfolio: import your holdings in 3 steps and see whether to stay or exit on each one"
+    },
+    {
+     "type": "new",
+     "text": "Alerts, an IPO list with Apply, Wait and Avoid, and a Find stocks screen"
+    },
+    {
+     "type": "new",
+     "text": "Ask explains terms like ROE and P/E in plain words with the formula"
+    },
+    {
+     "type": "new",
+     "text": "Terms of use and Privacy policy in More: Narrativ is in testing and its calls are not advice"
+    },
+    {
+     "type": "improved",
+     "text": "Screens grow out of what you tapped and shrink back when you close them; list animations play once"
+    },
+    {
+     "type": "improved",
+     "text": "Every date shows its year"
+    }
+   ]
+  },
   {
    "version": "2.37.0",
    "date": "2026-12-08",
