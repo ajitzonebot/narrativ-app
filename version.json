@@ -1,11 +1,53 @@
 {
- "versionCode": 133,
- "versionName": "3.0.2",
+ "versionCode": 134,
+ "versionName": "3.0.3",
  "date": "2026-12-10",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.2-b133/narrativ-v3.0.2-b133.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.3-b134/narrativ-v3.0.3-b134.apk",
  "sizeMb": 15.4,
- "sha256": "a7139c99368680c320d26be4558f5bb42173347ab70018e516b7aa440f68169b",
+ "sha256": "519241d3fc79a68c90b02e5953560c623512259f11cd0fdc9c40d4f49aa1d6c6",
  "changelog": [
+  {
+   "version": "3.0.3",
+   "date": "2026-12-10",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Home tabs swipe again; IPO lists swipe between All, Mainboard and SME; Back on Market, Stocks, Portfolio or More goes to Home instead of closing the app"
+    },
+    {
+     "type": "improved",
+     "text": "Home: IPOs to apply sit above Verified Buys; Our calls removed; Stocks opens on All"
+    },
+    {
+     "type": "improved",
+     "text": "Ask button matches the theme, with a slow breathing glow; stocks without a logo show a clear initials circle"
+    },
+    {
+     "type": "improved",
+     "text": "One Top button instead of separate up and down arrows"
+    },
+    {
+     "type": "new",
+     "text": "Charts: drag across the chart to read any day's price; IPO detail shows the GMP chart from our own daily readings"
+    },
+    {
+     "type": "improved",
+     "text": "Tapping a figure opens its card right above it with a pointer"
+    },
+    {
+     "type": "improved",
+     "text": "Checks: the independent review verdict sits beside its label in colour; neutral checks show ="
+    },
+    {
+     "type": "new",
+     "text": "Story: an icon for the business, and a timeline of promises, dated triggers and kill switches; tap any event for detail and the filing"
+    },
+    {
+     "type": "new",
+     "text": "Settings: Check for updates"
+    }
+   ]
+  },
   {
    "version": "3.0.2",
    "date": "2026-12-10",
