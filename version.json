@@ -1,11 +1,61 @@
 {
- "versionCode": 131,
- "versionName": "3.0.0",
+ "versionCode": 132,
+ "versionName": "3.0.1",
  "date": "2026-12-10",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.0-b131/narrativ-v3.0.0-b131.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.1-b132/narrativ-v3.0.1-b132.apk",
  "sizeMb": 15.3,
- "sha256": "4aba5bb46a43bb39edf9a273763912a346c00739b832616bcbe6389f236e7843",
+ "sha256": "1b1d8534b89cb4a96d845dbfa61b4df4c552028a8931f58bf34b2a10bc2942f9",
  "changelog": [
+  {
+   "version": "3.0.1",
+   "date": "2026-12-10",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Ask is back as the round button above the bottom bar, and its typing box is no longer hidden under the navigation bar"
+    },
+    {
+     "type": "fixed",
+     "text": "Track record lists every Buy against the Nifty again"
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue: the header scrolls with the list"
+    },
+    {
+     "type": "improved",
+     "text": "Up and down arrows on every page that scrolls"
+    },
+    {
+     "type": "improved",
+     "text": "Each tab remembers its pages and where you scrolled"
+    },
+    {
+     "type": "improved",
+     "text": "Pages open out of what you tapped and close back into it"
+    },
+    {
+     "type": "improved",
+     "text": "Numbers and the market mood look tappable, with a chevron"
+    },
+    {
+     "type": "improved",
+     "text": "Swipe between tabs on Home and Stocks"
+    },
+    {
+     "type": "improved",
+     "text": "Stock chart: a soft fill, and touch and hold to read each day's date and price"
+    },
+    {
+     "type": "improved",
+     "text": "Company logos on stock rows"
+    },
+    {
+     "type": "fixed",
+     "text": "Send feedback and What's new appear only once, in More"
+    }
+   ]
+  },
   {
    "version": "3.0.0",
    "date": "2026-12-10",
