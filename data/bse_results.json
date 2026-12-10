@@ -8527,6 +8527,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=512014&Company=Sobhagya-Mercantile-Ltd&qtr=131.00&RType="
 },
+"SPAL.BO": {
+"checked": "2026-12-09",
+"code": "540048",
+"fy": {
+"2026-03-31": {
+"eps": 35.0,
+"pat": 87.84,
+"rev": 1113.44
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 10.56,
+"pat": 26.54,
+"rev": 275.12
+},
+"2026-09-30": {
+"eps": 9.91,
+"pat": 24.93,
+"rev": 292.14
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=540048&Company=S.P.-Apparels-Ltd&qtr=131.00&RType="
+},
 "SPELS.NS": {
 "checked": "2026-11-16",
 "code": "517166",
