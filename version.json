@@ -1,11 +1,41 @@
 {
- "versionCode": 138,
- "versionName": "3.0.6",
+ "versionCode": 139,
+ "versionName": "3.0.7",
  "date": "2026-12-11",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.6-b138/narrativ-v3.0.6-b138.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.7-b139/narrativ-v3.0.7-b139.apk",
  "sizeMb": 15.4,
- "sha256": "7801441c9c9c5d459b560d42f023661bd07c9ccb05109e5519e7558106584f06",
+ "sha256": "3f751df60b59c5048027d365fb3794f26b5fe27aad8f094ea6addd518279fec4",
  "changelog": [
+  {
+   "version": "3.0.7",
+   "date": "2026-12-11",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Swiping between tabs no longer stops halfway: a page left between two settles on the nearer one"
+    },
+    {
+     "type": "improved",
+     "text": "No lines between rows anywhere, and no grey cards around lists"
+    },
+    {
+     "type": "improved",
+     "text": "Industry page: rows like Stocks with logos, even spacing, room under the filters"
+    },
+    {
+     "type": "improved",
+     "text": "Leading industries and Rising themes as plain rows; themes say how many companies mention them now and last quarter"
+    },
+    {
+     "type": "improved",
+     "text": "Market mood without a card; a cleaner dock with properly rounded ends"
+    },
+    {
+     "type": "improved",
+     "text": "Headings, stock names, prices and figures in bold, as in the design"
+    }
+   ]
+  },
   {
    "version": "3.0.6",
    "date": "2026-12-11",
