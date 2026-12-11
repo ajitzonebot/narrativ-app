@@ -3845,6 +3845,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500500&Company=Hindustan-Motors-Ltd&qtr=131.00&RType="
 },
+"HINDWAREAP.BO": {
+"checked": "2026-12-10",
+"code": "542905",
+"fy": {
+"2026-03-31": {
+"eps": -8.46,
+"pat": -70.58,
+"rev": 317.02
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 0.08,
+"pat": 0.66,
+"rev": 82.62
+},
+"2026-09-30": {
+"eps": -0.01,
+"pat": 0.03,
+"rev": 85.63
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=542905&Company=Hindware-Home-Innovation-Ltd&qtr=131.00&RType="
+},
 "HOCL.BO": {
 "checked": "2026-11-16",
 "code": "500449",
