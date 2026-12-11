@@ -1,11 +1,41 @@
 {
- "versionCode": 136,
- "versionName": "3.0.4",
+ "versionCode": 137,
+ "versionName": "3.0.5",
  "date": "2026-12-11",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.4-b136/narrativ-v3.0.4-b136.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.5-b137/narrativ-v3.0.5-b137.apk",
  "sizeMb": 15.4,
- "sha256": "4826dd9bc5f6624f15cf83f85e3144ae061020013bc06bfc0f3cf0ff647884d7",
+ "sha256": "eb41a88d904a5440f512dc2877fea6c47e4ff2aa352c9411c3ab63cb47dc5833",
  "changelog": [
+  {
+   "version": "3.0.5",
+   "date": "2026-12-11",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "New dock: four tabs in a floating bar, with Ask beside it; More is now the \u22ef at the top of Home"
+    },
+    {
+     "type": "improved",
+     "text": "Page titles end in a dot: Narrativ., Stocks., Market., Portfolio."
+    },
+    {
+     "type": "improved",
+     "text": "Ask button: a ring with a turning arc, a soft glow and a twinkling sparkle"
+    },
+    {
+     "type": "new",
+     "text": "IPOs: our Apply calls' gain at the listing-day open beside the counters; tap it for every listing, issue price to opening price"
+    },
+    {
+     "type": "fixed",
+     "text": "Swiping between tabs and between IPOs no longer flashes"
+    },
+    {
+     "type": "fixed",
+     "text": "Initials in the stock circles sit in the centre"
+    }
+   ]
+  },
   {
    "version": "3.0.4",
    "date": "2026-12-11",
