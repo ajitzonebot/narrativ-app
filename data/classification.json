@@ -3511,6 +3511,14 @@
 "s": "Capital Goods",
 "src": "BSE"
 },
+"INE0JHH01011": {
+"b": "Sugar",
+"d": "2026-12-11",
+"i": "Agricultural Food & other Products",
+"m": "Fast Moving Consumer Goods",
+"s": "Fast Moving Consumer Goods",
+"src": "BSE"
+},
 "INE0JO301016": {
 "b": "Hospital",
 "d": "2026-11-16",
