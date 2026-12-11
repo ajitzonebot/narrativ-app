@@ -1,11 +1,29 @@
 {
- "versionCode": 137,
- "versionName": "3.0.5",
+ "versionCode": 138,
+ "versionName": "3.0.6",
  "date": "2026-12-11",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.5-b137/narrativ-v3.0.5-b137.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.6-b138/narrativ-v3.0.6-b138.apk",
  "sizeMb": 15.4,
- "sha256": "eb41a88d904a5440f512dc2877fea6c47e4ff2aa352c9411c3ab63cb47dc5833",
+ "sha256": "7801441c9c9c5d459b560d42f023661bd07c9ccb05109e5519e7558106584f06",
  "changelog": [
+  {
+   "version": "3.0.6",
+   "date": "2026-12-11",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Swiping between tabs and between IPOs: the real page now follows your finger, with nothing swapped at the end"
+    },
+    {
+     "type": "improved",
+     "text": "Larger, bold page titles, as in the design"
+    },
+    {
+     "type": "improved",
+     "text": "IPO lists without lines between rows, like the Home list"
+    }
+   ]
+  },
   {
    "version": "3.0.5",
    "date": "2026-12-11",
