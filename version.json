@@ -1,11 +1,29 @@
 {
- "versionCode": 139,
- "versionName": "3.0.7",
+ "versionCode": 140,
+ "versionName": "3.0.8",
  "date": "2026-12-11",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.7-b139/narrativ-v3.0.7-b139.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.8-b140/narrativ-v3.0.8-b140.apk",
  "sizeMb": 15.4,
- "sha256": "3f751df60b59c5048027d365fb3794f26b5fe27aad8f094ea6addd518279fec4",
+ "sha256": "de7ace19fb043b2d9ac4886083f0988f8bd066895cde82fb677dfe424554b779",
  "changelog": [
+  {
+   "version": "3.0.8",
+   "date": "2026-12-11",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Story tab: the business in one line with its industry icon, reasons to rise against what could go wrong, and a Timeline of promises, growth triggers, checks and kill switches"
+    },
+    {
+     "type": "fixed",
+     "text": "Swiping between tabs no longer resets a page's own tabs or scroll half-way through"
+    },
+    {
+     "type": "improved",
+     "text": "Story text without semicolons"
+    }
+   ]
+  },
   {
    "version": "3.0.7",
    "date": "2026-12-11",
