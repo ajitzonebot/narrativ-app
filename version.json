@@ -1,11 +1,33 @@
 {
- "versionCode": 134,
- "versionName": "3.0.3",
- "date": "2026-12-10",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.3-b134/narrativ-v3.0.3-b134.apk",
+ "versionCode": 136,
+ "versionName": "3.0.4",
+ "date": "2026-12-11",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.4-b136/narrativ-v3.0.4-b136.apk",
  "sizeMb": 15.4,
- "sha256": "519241d3fc79a68c90b02e5953560c623512259f11cd0fdc9c40d4f49aa1d6c6",
+ "sha256": "4826dd9bc5f6624f15cf83f85e3144ae061020013bc06bfc0f3cf0ff647884d7",
  "changelog": [
+  {
+   "version": "3.0.4",
+   "date": "2026-12-11",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Home stock rows line up with the page title, as on Stocks"
+    },
+    {
+     "type": "improved",
+     "text": "Price chart: target, buy zone and exit level as tags beside the chart; the buy zone shows as a clear band; labels never sit on the lines"
+    },
+    {
+     "type": "improved",
+     "text": "Stocks without a logo: a white circle with bold black letters in both looks"
+    },
+    {
+     "type": "improved",
+     "text": "Ask button about 30% smaller"
+    }
+   ]
+  },
   {
    "version": "3.0.3",
    "date": "2026-12-10",
