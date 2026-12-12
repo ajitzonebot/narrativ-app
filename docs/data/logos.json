@@ -266,6 +266,11 @@
 "date": "2026-12-09",
 "px": 192
 },
+"ANGELONE.NS": {
+"src": "https://www.angelone.in/favicon.ico?4c954757134ac408",
+"date": "2026-12-11",
+"px": 96
+},
 "ANNU.NS": {
 "src": "https://annuprojects.com/wp-content/uploads/2024/03/logo.png",
 "date": "2026-12-09",
@@ -1060,6 +1065,11 @@
 "src": "https://www.capitaltrade.in/icon/apple-touch-icon-48-precomposed.png",
 "date": "2026-12-10",
 "px": 48
+},
+"CUB.NS": {
+"src": "https://cityunionbank.bank.in/assets/frontend/images/favicon.jpg",
+"date": "2026-12-11",
+"px": 69
 },
 "CYBERTECH.NS": {
 "src": "https://cybertech.com/wp-content/uploads/2023/10/cropped-CT-Logo-1-e1696332311115-180x180.png",
@@ -2911,6 +2921,11 @@
 "date": "2026-12-10",
 "px": 180
 },
+"MBAPL.NS": {
+"src": "https://www.mbapl.com/img/ostwal_favicon.png",
+"date": "2026-12-11",
+"px": 201
+},
 "MBEL.NS": {
 "src": "https://cdn.prod.website-files.com/67e0fae26b20be04c7d42ffd/6892d417920b3bb932bd1ddb_webclip.png",
 "date": "2026-12-10",
@@ -3265,6 +3280,11 @@
 "src": "https://www.ngel.in/public/ntpc-gel/images/favicon.png",
 "date": "2026-12-10",
 "px": 75
+},
+"NUVAMA.NS": {
+"src": "https://www.nuvama.com/wp-content/uploads/2022/11/favicon.png",
+"date": "2026-12-11",
+"px": 64
 },
 "NUVOCO.NS": {
 "src": "https://www.nuvoco.com/apple-touch-icon.png",
@@ -5500,6 +5520,7 @@
 "HAWKINCOOK.NS": "2026-12-10",
 "HBLENGINE.NS": "2026-12-10",
 "HDBFS.NS": "2026-12-10",
+"HDFCBANK.NS": "2026-12-11",
 "HDFIRE.NS": "2026-12-10",
 "HEIDELBERG.NS": "2026-12-10",
 "HEXT.NS": "2026-12-10",
