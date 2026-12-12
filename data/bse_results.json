@@ -3067,7 +3067,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=522017&Company=Fluidomat-Ltd&qtr=131.00&RType="
 },
 "FOODLINK.NS": {
-"checked": "2026-12-04",
+"checked": "2026-12-11",
 "code": "545033",
 "fy": {},
 "q": {},
@@ -4437,7 +4437,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=524592&Company=Jaysynth-Orgochem-Ltd&qtr=131.00&RType="
 },
 "JAYTEX.BO": {
-"checked": "2026-12-04",
+"checked": "2026-12-11",
 "code": "512233",
 "fy": {
 "2019-03-31": {
@@ -5434,7 +5434,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517449&Company=Magna-Electro-Castings-Ltd-$&qtr=131.00&RType="
 },
 "MAHACOAL.NS": {
-"checked": "2026-12-04",
+"checked": "2026-12-11",
 "code": "545032",
 "fy": {},
 "q": {},
@@ -6277,7 +6277,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500307&Company=Nirlon-Ltd&qtr=130.00&RType="
 },
 "NITINCAST.BO": {
-"checked": "2026-12-04",
+"checked": "2026-12-11",
 "code": "508875",
 "fy": {
 "2026-03-31": {
@@ -6296,9 +6296,14 @@
 "eps": 5.2,
 "pat": 2.68,
 "rev": 27.47
+},
+"2026-09-30": {
+"eps": 10.97,
+"pat": 5.64,
+"rev": 27.24
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=508875&Company=Nitin-Castings-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=508875&Company=Nitin-Castings-Ltd&qtr=131.00&RType="
 },
 "NITTAGELA.NS": {
 "checked": "2026-12-07",
