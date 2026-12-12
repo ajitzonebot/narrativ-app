@@ -1,11 +1,45 @@
 {
- "versionCode": 140,
- "versionName": "3.0.8",
- "date": "2026-12-11",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.8-b140/narrativ-v3.0.8-b140.apk",
+ "versionCode": 141,
+ "versionName": "3.0.9",
+ "date": "2026-12-12",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.9-b141/narrativ-v3.0.9-b141.apk",
  "sizeMb": 15.4,
- "sha256": "de7ace19fb043b2d9ac4886083f0988f8bd066895cde82fb677dfe424554b779",
+ "sha256": "cf487a2a4938e90a53a0b18255a3c146485b1cb474fc4d0fe08c613151e4b27e",
  "changelog": [
+  {
+   "version": "3.0.9",
+   "date": "2026-12-12",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Track record measures every Buy against the Nifty 500 first, a closer match for the mid and small companies we pick, with the Nifty 50 shown beside it"
+    },
+    {
+     "type": "improved",
+     "text": "Buys now need at least \u20b950 lakh of trading a day, so every pick can be bought and sold near its price"
+    },
+    {
+     "type": "fixed",
+     "text": "Privacy policy: Ask answers on your phone; a question is sent only when you report an answer as feedback"
+    },
+    {
+     "type": "fixed",
+     "text": "Search, Filter and Industry show the same call as the stock page, including Strong Buy and Strong Sell"
+    },
+    {
+     "type": "new",
+     "text": "Settings shows today's calls: how many stocks hold each call, out of every stock checked"
+    },
+    {
+     "type": "new",
+     "text": "Call history: tap the clock beside a stock's call to see every past call with its date and reason, recorded daily and never edited"
+    },
+    {
+     "type": "fixed",
+     "text": "Ask answers \"what can you do\", \"help\", \"who are you\", what each call means, conviction, the Nifty 500 and how calls are measured, with questions to tap next"
+    }
+   ]
+  },
   {
    "version": "3.0.8",
    "date": "2026-12-11",
