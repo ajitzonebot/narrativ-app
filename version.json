@@ -1,11 +1,21 @@
 {
- "versionCode": 143,
- "versionName": "3.0.11",
+ "versionCode": 144,
+ "versionName": "3.0.12",
  "date": "2026-12-12",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.11-b143/narrativ-v3.0.11-b143.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.12-b144/narrativ-v3.0.12-b144.apk",
  "sizeMb": 14.9,
- "sha256": "7be463f1fc0b3dc963edba5d490ae85f09f0b19aafae56a5f43f6984a86f7571",
+ "sha256": "0a40186d2540d2f497dd9553106f11dc1682c88fdcb0e38dfce424ccde23e131",
  "changelog": [
+  {
+   "version": "3.0.12",
+   "date": "2026-12-12",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Stock chart: target, buy zone and exit show on every stock that has them, not only Buys"
+    }
+   ]
+  },
   {
    "version": "3.0.11",
    "date": "2026-12-12",
