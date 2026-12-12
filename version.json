@@ -1,11 +1,53 @@
 {
- "versionCode": 141,
- "versionName": "3.0.9",
+ "versionCode": 142,
+ "versionName": "3.0.10",
  "date": "2026-12-12",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.9-b141/narrativ-v3.0.9-b141.apk",
- "sizeMb": 15.4,
- "sha256": "cf487a2a4938e90a53a0b18255a3c146485b1cb474fc4d0fe08c613151e4b27e",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.10-b142/narrativ-v3.0.10-b142.apk",
+ "sizeMb": 14.9,
+ "sha256": "608520fcf76670c92c1e1f911425b583d5e58ad6e60efc28d7e7c307715a97de",
  "changelog": [
+  {
+   "version": "3.0.10",
+   "date": "2026-12-12",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Story tab redesigned: the story line, How it is going, Reasons to rise and What could go wrong in their own boxes, and a timeline with coloured symbols on a line"
+    },
+    {
+     "type": "improved",
+     "text": "Stock page tabs are now Summary, Story, Checks, Filings"
+    },
+    {
+     "type": "improved",
+     "text": "Summary: Management Future Guidance is a small timeline card that opens the full timeline; Every figure is a button"
+    },
+    {
+     "type": "improved",
+     "text": "IPO page: subscription and GMP checks together, each check beside the number it tests, and the GMP chart green above the 20% mark"
+    },
+    {
+     "type": "improved",
+     "text": "More: light or dark switch beside the title; rows reordered; the track record card measures against the Nifty 500"
+    },
+    {
+     "type": "improved",
+     "text": "One font across the app, only size and weight change"
+    },
+    {
+     "type": "fixed",
+     "text": "Chart labels for Target, Buy zone and Exit no longer have lines showing through them"
+    },
+    {
+     "type": "fixed",
+     "text": "Home: the Mood pill sits level with the Top 10 number"
+    },
+    {
+     "type": "fixed",
+     "text": "Research done list shows plain words for filings read without a verdict"
+    }
+   ]
+  },
   {
    "version": "3.0.9",
    "date": "2026-12-12",
