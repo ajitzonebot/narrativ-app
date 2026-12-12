@@ -1,11 +1,41 @@
 {
- "versionCode": 142,
- "versionName": "3.0.10",
+ "versionCode": 143,
+ "versionName": "3.0.11",
  "date": "2026-12-12",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.10-b142/narrativ-v3.0.10-b142.apk",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.11-b143/narrativ-v3.0.11-b143.apk",
  "sizeMb": 14.9,
- "sha256": "608520fcf76670c92c1e1f911425b583d5e58ad6e60efc28d7e7c307715a97de",
+ "sha256": "7be463f1fc0b3dc963edba5d490ae85f09f0b19aafae56a5f43f6984a86f7571",
  "changelog": [
+  {
+   "version": "3.0.11",
+   "date": "2026-12-12",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "IPO page: subscription lines are plain rows, green or red when they have a check, no bars"
+    },
+    {
+     "type": "fixed",
+     "text": "Timeline: every symbol sits in the centre of its circle"
+    },
+    {
+     "type": "fixed",
+     "text": "Timeline: the sheet stays full height when you switch filters"
+    },
+    {
+     "type": "fixed",
+     "text": "Timeline: dates in the text read as dates (31 Dec 2026, not 2026-12-31)"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: two counts, Waiting and Done, and the list below the pills is all that moves when you swipe"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: Done lists every finished item, grouped by date, newest first"
+    }
+   ]
+  },
   {
    "version": "3.0.10",
    "date": "2026-12-12",
