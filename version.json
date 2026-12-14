@@ -1,11 +1,33 @@
 {
- "versionCode": 144,
- "versionName": "3.0.12",
- "date": "2026-12-12",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.12-b144/narrativ-v3.0.12-b144.apk",
+ "versionCode": 145,
+ "versionName": "3.0.13",
+ "date": "2026-12-14",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.13-b145/narrativ-v3.0.13-b145.apk",
  "sizeMb": 14.9,
- "sha256": "0a40186d2540d2f497dd9553106f11dc1682c88fdcb0e38dfce424ccde23e131",
+ "sha256": "50b5f5d424a27a4cb0de157372c724d19607b53f678224bb6aa6831d6e6f782c",
  "changelog": [
+  {
+   "version": "3.0.13",
+   "date": "2026-12-14",
+   "changes": [
+    {
+     "type": "improved",
+     "text": "Conviction now says what it means: how much evidence stands behind a Buy, not how likely it is to beat the market"
+    },
+    {
+     "type": "improved",
+     "text": "Quality: the cash check reads \"Operating profit turns into cash\""
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: each row says in plain words what will be done; an opened card shows what will be checked, what else to fill, what it waits for, its place in line and a button to the stock"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue Done: quotes sit in a box with their source, the story's state shows as a tag, and a button opens the stock"
+    }
+   ]
+  },
   {
    "version": "3.0.12",
    "date": "2026-12-12",
