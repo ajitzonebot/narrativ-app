@@ -8743,6 +8743,14 @@
 "s": "Consumer Durables",
 "src": "BSE"
 },
+"INE2CH301028": {
+"b": "Aluminium, Copper & Zinc Products",
+"d": "2026-12-14",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "BSE"
+},
 "INE2FMX01012": {
 "b": "Other Textile Products",
 "d": "2026-11-16",
@@ -16093,6 +16101,14 @@
 "i": "Entertainment",
 "m": "Consumer Discretionary",
 "s": "Media, Entertainment & Publication",
+"src": "BSE"
+},
+"INE794W01014": {
+"b": "Other Textile Products",
+"d": "2026-12-14",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
 "src": "BSE"
 },
 "INE795B01031": {

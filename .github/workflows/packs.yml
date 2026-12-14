@@ -169,6 +169,7 @@ jobs:
           path: |
             data/source_cache/doctext
             data/source_cache/annual_reports.json
+            data/source_cache/altcopy.json
           key: packs-doctext-${{ github.run_id }}
           restore-keys: packs-doctext-
       - name: Build packs

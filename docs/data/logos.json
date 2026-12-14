@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-11",
+"updated": "2026-12-14",
 "logos": {
 "3BBLACKBIO.NS": {
 "src": "https://3bblackbio.com/cimages/favcon.png",
@@ -204,6 +204,11 @@
 "AKUMS.NS": {
 "src": "https://www.akums.in/wp-content/uploads/2024/10/cropped-cropped-favicon-1-180x180.png",
 "date": "2026-12-10",
+"px": 180
+},
+"ALICON.NS": {
+"src": "https://www.alicongroup.co.in/wp-content/uploads/2018/09/cropped-logo-2-180x180.jpg",
+"date": "2026-12-14",
 "px": 180
 },
 "ALIVUS.NS": {
@@ -1081,6 +1086,11 @@
 "date": "2026-12-10",
 "px": 180
 },
+"CYIENT.NS": {
+"src": "https://www.cyient.com/favicon.ico",
+"date": "2026-12-14",
+"px": 512
+},
 "DABUR.NS": {
 "src": "https://www.dabur.com/static/images/apple-touch-icon.png",
 "date": "2026-12-10",
@@ -1780,6 +1790,11 @@
 "src": "https://www.gufic.com/images/logo.png",
 "date": "2026-12-10",
 "px": 160
+},
+"GUJVICTORY.NS": {
+"src": "https://www.gvfpl.com/wp-content/uploads/2023/04/logo-GVF-final-b.png",
+"date": "2026-12-14",
+"px": 381
 },
 "GULFOILLUB.NS": {
 "src": "https://assets.gulfoilltd.com/gulfindia/files/favicon_4.png?VersionId=b7jyDdNucddYUcN.JUSW..9PBcS..eN3",
@@ -3055,6 +3070,11 @@
 "src": "https://www.modisonltd.com/favicon.ico",
 "date": "2026-12-10",
 "px": 256
+},
+"MODTHREAD.NS": {
+"src": "https://modernwoollens.com/assets/images/favicon/apple-icon-180x180.png",
+"date": "2026-12-14",
+"px": 180
 },
 "MOLBIO.NS": {
 "src": "https://www.molbiodiagnostics.com/wp-content/uploads/2026/07/cropped-Favicon-180x180.png",
@@ -4605,6 +4625,11 @@
 "src": "https://syrmasgs.com/wp-content/uploads/2023/11/fav.png",
 "date": "2026-12-10",
 "px": 64
+},
+"SYSTMTXC.NS": {
+"src": "https://www.systematixgroup.in/wp-content/uploads/2026/07/cropped-Site-Icon-3-180x180.jpg",
+"date": "2026-12-14",
+"px": 180
 },
 "TAALTECH.NS": {
 "src": "https://www.taaltech.com/wp-content/uploads/2025/08/cropped-cropped-favicon_taal-32x32-1-180x180.png",

@@ -600,7 +600,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=526173&Company=Andrew-Yule-%26-Company-Ltd&qtr=131.00&RType="
 },
 "APIS.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "506166",
 "fy": {
 "2026-03-31": {
@@ -619,6 +619,11 @@
 "eps": 0.26,
 "pat": 3.61,
 "rev": 65.96
+},
+"2026-09-30": {
+"eps": 0.63,
+"pat": 8.74,
+"rev": 113.9
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=506166&Company=Apis-India-Ltd&qtr=131.00&RType="
@@ -888,7 +893,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=512600&Company=Astal-Laboratories-Ltd&qtr=131.00&RType="
 },
 "ASTAR.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "531847",
 "fy": {
 "2026-03-31": {
@@ -907,9 +912,14 @@
 "eps": 6.99,
 "pat": 11.2,
 "rev": 546.11
+},
+"2026-09-30": {
+"eps": 16.16,
+"pat": 25.86,
+"rev": 1034.26
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=531847&Company=Asian-Star-Company-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=531847&Company=Asian-Star-Company-Ltd&qtr=131.00&RType="
 },
 "ATVOENT.BO": {
 "checked": "2026-11-16",
@@ -1375,7 +1385,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=533095&qtr=378&Rtype=P&Company=Bengal-%26-Assam-Company-Ltd"
 },
 "BGDL.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "521238",
 "fy": {
 "2026-03-31": {
@@ -1803,7 +1813,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=543831&Company=Bright-Outdoor-Media-Ltd&qtr=131.00&RType="
 },
 "BRPL.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "538546",
 "fy": {
 "2026-03-31": {
@@ -2529,7 +2539,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=523874&Company=East-India-Drums-and-Barrels-Manufacturing-Ltd&qtr=131.00&RType="
 },
 "EBIX.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "531035",
 "fy": {
 "2026-03-31": {
@@ -2702,7 +2712,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=503681&qtr=378&Rtype=P&Company=EL-CID-Investments-Ltd"
 },
 "ELITECON.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "539533",
 "fy": {
 "2026-03-31": {
@@ -3286,7 +3296,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=526073&Company=Galaxy-Bearings-Ltd&qtr=131.00&RType="
 },
 "GAMCO.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "540097",
 "fy": {
 "2026-03-31": {
@@ -3305,9 +3315,14 @@
 "eps": 6.05,
 "pat": 32.7,
 "rev": 110.79
+},
+"2026-09-30": {
+"eps": 1.12,
+"pat": 6.05,
+"rev": 137.57
 }
 },
-"url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=540097&qtr=374&Rtype=P&Company=Gamco-Ltd"
+"url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=540097&qtr=378&Rtype=P&Company=Gamco-Ltd"
 },
 "GEE.BO": {
 "checked": "2026-11-16",
@@ -3611,6 +3626,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539479&Company=GTV-Engineering-Ltd&qtr=131.00&RType="
+},
+"GUJVICTORY.NS": {
+"checked": "2026-12-14",
+"code": "545052",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "HALDYNGL.NS": {
 "checked": "2026-11-16",
@@ -5184,7 +5206,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=505302&Company=Lakshmi-Engineering-And-Warehousing-Ltd&qtr=131.00&RType="
 },
 "LAKSHMIMIL.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "502958",
 "fy": {
 "2026-03-31": {
@@ -5203,9 +5225,14 @@
 "eps": 44.72,
 "pat": 3.11,
 "rev": 59.72
+},
+"2026-09-30": {
+"eps": 116.45,
+"pat": 8.1,
+"rev": 77.96
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=502958&Company=Lakshmi-Mills-Company-Ltd-$&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=502958&Company=Lakshmi-Mills-Company-Ltd-$&qtr=131.00&RType="
 },
 "LANDMARC.BO": {
 "checked": "2026-11-16",
@@ -5503,7 +5530,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500267&Company=Majestic-Auto-Ltd&qtr=131.00&RType="
 },
 "MARBLE.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "531281",
 "fy": {
 "2026-03-31": {
@@ -5534,7 +5561,7 @@
 "url": "--"
 },
 "MAXGROW.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "521167",
 "fy": {
 "2026-03-31": {
@@ -5553,9 +5580,14 @@
 "eps": null,
 "pat": 0.0,
 "rev": null
+},
+"2026-09-30": {
+"eps": null,
+"pat": 0.0,
+"rev": 1.7
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=521167&Company=Maxgrow-India-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=521167&Company=Maxgrow-India-Ltd&qtr=131.00&RType="
 },
 "MAXIMUS.BO": {
 "checked": "2026-11-16",
@@ -5630,7 +5662,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=534091&Company=Multi-Commodity-Exchange-of-India-Ltd&qtr=131.00&RType="
 },
 "MEEIND.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "544831",
 "fy": {},
 "q": {
@@ -5638,9 +5670,14 @@
 "eps": 6.34,
 "pat": 7.13,
 "rev": 32.25
+},
+"2026-09-30": {
+"eps": 1.11,
+"pat": 2.5,
+"rev": 30.66
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=544831&Company=Meenakshi-India-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=544831&Company=Meenakshi-India-Ltd&qtr=131.00&RType="
 },
 "MEGAMONT.BO": {
 "checked": "2026-11-16",
@@ -5938,7 +5975,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=512267&qtr=378&Rtype=P&Company=Media-Matrix-Worldwide-Ltd"
 },
 "MOBAVENUE.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "539682",
 "fy": {
 "2026-03-31": {
@@ -5957,9 +5994,14 @@
 "eps": 0.31,
 "pat": 2.41,
 "rev": 10.22
+},
+"2026-09-30": {
+"eps": 0.42,
+"pat": 3.23,
+"rev": 15.21
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=539682&Company=Mobavenue-AI-Tech-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=539682&Company=Mobavenue-AI-Tech-Ltd&qtr=131.00&RType="
 },
 "MODINSU.BO": {
 "checked": "2026-11-16",
@@ -6329,7 +6371,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=530129&Company=Nile-Ltd&qtr=131.00&RType="
 },
 "NIRLON.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "500307",
 "fy": {
 "2026-03-31": {
@@ -6348,9 +6390,14 @@
 "eps": 7.7,
 "pat": 69.38,
 "rev": 168.31
+},
+"2026-09-30": {
+"eps": 7.98,
+"pat": 71.89,
+"rev": 169.08
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=500307&Company=Nirlon-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=500307&Company=Nirlon-Ltd&qtr=131.00&RType="
 },
 "NITINCAST.BO": {
 "checked": "2026-12-11",
@@ -6382,7 +6429,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=508875&Company=Nitin-Castings-Ltd&qtr=131.00&RType="
 },
 "NITTAGELA.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "506532",
 "fy": {
 "2026-03-31": {
@@ -6401,9 +6448,14 @@
 "eps": 27.75,
 "pat": 25.19,
 "rev": 140.87
+},
+"2026-09-30": {
+"eps": 68.69,
+"pat": 37.17,
+"rev": 168.82
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=506532&Company=Nitta-Gelatin-India-Ltd-$&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=506532&Company=Nitta-Gelatin-India-Ltd-$&qtr=131.00&RType="
 },
 "NIYOGIN.BO": {
 "checked": "2026-11-16",
@@ -7250,7 +7302,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531412&Company=Radix-Industries-(India)-Ltd&qtr=131.00&RType="
 },
 "RAGHUSYN.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "514316",
 "fy": {
 "2026-03-31": {
@@ -7269,9 +7321,14 @@
 "eps": -1.09,
 "pat": -4.22,
 "rev": 36.07
+},
+"2026-09-30": {
+"eps": 0.05,
+"pat": 0.2,
+"rev": 131.57
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=514316&Company=Raghuvir-Synthetics-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=514316&Company=Raghuvir-Synthetics-Ltd&qtr=131.00&RType="
 },
 "RAJPALAYAM.NS": {
 "checked": "2026-11-16",
@@ -8946,7 +9003,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539300&Company=Sunrakshakk-Industries-India-Ltd&qtr=131.00&RType="
 },
 "SUNSHIEL.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "530845",
 "fy": {
 "2026-03-31": {
@@ -8965,9 +9022,14 @@
 "eps": 15.34,
 "pat": 13.49,
 "rev": 127.47
+},
+"2026-09-30": {
+"eps": 6.41,
+"pat": 5.64,
+"rev": 161.29
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=530845&Company=Sunshield-Chemicals-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=530845&Company=Sunshield-Chemicals-Ltd&qtr=131.00&RType="
 },
 "SUPER.BO": {
 "checked": "2026-11-16",
@@ -8994,7 +9056,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=512527&Company=Super-Sales-India-Ltd-$&qtr=131.00&RType="
 },
 "SURAJ.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "518075",
 "fy": {
 "2026-03-31": {
@@ -9013,9 +9075,14 @@
 "eps": 5.9,
 "pat": 6.73,
 "rev": 87.7
+},
+"2026-09-30": {
+"eps": 2.96,
+"pat": 3.38,
+"rev": 62.59
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=518075&Company=Suraj-Products-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=518075&Company=Suraj-Products-Ltd&qtr=131.00&RType="
 },
 "SURJIND.BO": {
 "checked": "2026-11-16",
@@ -9390,7 +9457,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500414&Company=Timex-Group-India-Ltd&qtr=131.00&RType="
 },
 "TITANBIO.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "524717",
 "fy": {
 "2026-03-31": {
@@ -9409,9 +9476,14 @@
 "eps": 2.29,
 "pat": 9.46,
 "rev": 59.17
+},
+"2026-09-30": {
+"eps": 2.74,
+"pat": 11.33,
+"rev": 76.46
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=524717&Company=Titan-Biotech-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=524717&Company=Titan-Biotech-Ltd&qtr=131.00&RType="
 },
 "TMCINDIA.NS": {
 "checked": "2026-12-11",
@@ -9421,7 +9493,7 @@
 "url": "--"
 },
 "TOTEM.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "544186",
 "fy": {
 "2026-03-31": {
@@ -9596,7 +9668,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=506808&Company=Tuticorin-Alkali-Chemicals-And-Fertilizers-Ltd&qtr=131.00&RType="
 },
 "UCIL.BO": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "541358",
 "fy": {
 "2026-03-31": {
@@ -9615,9 +9687,14 @@
 "eps": 3.92,
 "pat": 17.35,
 "rev": 180.22
+},
+"2026-09-30": {
+"eps": 3.41,
+"pat": 15.08,
+"rev": 233.66
 }
 },
-"url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=541358&qtr=374&Rtype=P&Company=Unifinz-Capital-India-Ltd"
+"url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=541358&qtr=378&Rtype=P&Company=Unifinz-Capital-India-Ltd"
 },
 "UDAYJEW.NS": {
 "checked": "2026-11-16",
@@ -10076,7 +10153,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=530521&Company=Brahm-Virat-Industries-Corporation-Ltd&qtr=131.00&RType="
 },
 "VISHAL.NS": {
-"checked": "2026-12-07",
+"checked": "2026-12-14",
 "code": "538598",
 "fy": {
 "2026-03-31": {
@@ -10095,9 +10172,14 @@
 "eps": 0.28,
 "pat": 7.05,
 "rev": 379.09
+},
+"2026-09-30": {
+"eps": 0.43,
+"pat": 10.63,
+"rev": 366.33
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=538598&Company=Vishal-Fabrics-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=538598&Company=Vishal-Fabrics-Ltd&qtr=131.00&RType="
 },
 "VOITHPAPR.NS": {
 "checked": "2026-11-16",
