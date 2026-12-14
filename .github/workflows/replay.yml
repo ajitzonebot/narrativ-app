@@ -73,7 +73,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: replay $(TZ=Asia/Kolkata date +%F)" -- docs/data/replay.json data/replay
+          bash scripts/publish.sh -m "data: replay $(TZ=Asia/Kolkata date +%F)" -- docs/data/replay.json docs/data/forward_tests.json docs/data/perf_report.json data/replay
       - name: Save the log in the private repo
         if: failure()
         shell: bash
