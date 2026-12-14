@@ -1735,6 +1735,14 @@
 "s": "Consumer Durables",
 "src": "BSE"
 },
+"INE05GT01023": {
+"b": "Medical Equipment & Supplies",
+"d": "2026-12-14",
+"i": "Healthcare Equipment & Supplies",
+"m": "Healthcare",
+"s": "Healthcare",
+"src": "BSE"
+},
 "INE05HV01027": {
 "b": "Consulting Services",
 "d": "2026-11-16",
@@ -2173,6 +2181,14 @@
 "i": "Beverages",
 "m": "Fast Moving Consumer Goods",
 "s": "Fast Moving Consumer Goods",
+"src": "BSE"
+},
+"INE077301021": {
+"b": "Tour, Travel Related Services",
+"d": "2026-12-14",
+"i": "Leisure Services",
+"m": "Consumer Discretionary",
+"s": "Consumer Services",
 "src": "BSE"
 },
 "INE077F01035": {
@@ -6631,6 +6647,14 @@
 "s": "Metals & Mining",
 "src": "BSE"
 },
+"INE1CDT01026": {
+"b": "Personal Care",
+"d": "2026-12-14",
+"i": "Personal Products",
+"m": "Fast Moving Consumer Goods",
+"s": "Fast Moving Consumer Goods",
+"src": "BSE"
+},
 "INE1CLE01013": {
 "b": "Iron & Steel",
 "d": "2026-11-16",
@@ -6647,6 +6671,14 @@
 "s": "Utilities",
 "src": "BSE"
 },
+"INE1DHT01017": {
+"b": "Tyres & Rubber Products",
+"d": "2026-12-14",
+"i": "Auto Components",
+"m": "Consumer Discretionary",
+"s": "Automobile and Auto Components",
+"src": "BSE"
+},
 "INE1DLO01028": {
 "b": "Iron & Steel Products",
 "d": "2026-11-16",
@@ -6659,6 +6691,14 @@
 "b": "Iron & Steel Products",
 "d": "2026-11-16",
 "i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "BSE"
+},
+"INE1EKW01013": {
+"b": "Heavy Electrical Equipment",
+"d": "2026-12-14",
+"i": "Electrical Equipment",
 "m": "Industrials",
 "s": "Capital Goods",
 "src": "BSE"
@@ -6797,6 +6837,14 @@
 "i": "Consumer Durables",
 "m": "Consumer Discretionary",
 "s": "Consumer Durables",
+"src": "BSE"
+},
+"INE1WHW01011": {
+"b": "Diversified Commercial Services",
+"d": "2026-12-14",
+"i": "Commercial Services & Supplies",
+"m": "Services",
+"s": "Services",
 "src": "BSE"
 },
 "INE1YPB01014": {
@@ -7082,6 +7130,14 @@
 "INE212I01016": {
 "b": "Garments & Apparels",
 "d": "2026-11-16",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
+"src": "BSE"
+},
+"INE212I01024": {
+"b": "Garments & Apparels",
+"d": "2026-12-14",
 "i": "Textiles & Apparels",
 "m": "Consumer Discretionary",
 "s": "Textiles",
@@ -8727,6 +8783,14 @@
 "s": "Consumer Services",
 "src": "BSE"
 },
+"INE2S5801018": {
+"b": "Aluminium, Copper & Zinc Products",
+"d": "2026-12-14",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "BSE"
+},
 "INE2W6901017": {
 "b": "Breweries & Distilleries",
 "d": "2026-11-16",
@@ -8813,6 +8877,14 @@
 "i": "Finance",
 "m": "Financial Services",
 "s": "Financial Services",
+"src": "BSE"
+},
+"INE302V01026": {
+"b": "Pharmaceuticals",
+"d": "2026-12-14",
+"i": "Pharmaceuticals & Biotechnology",
+"m": "Healthcare",
+"s": "Healthcare",
 "src": "BSE"
 },
 "INE303A01010": {
@@ -8978,6 +9050,14 @@
 "INE312M01024": {
 "b": "Film Production, Distribution & Exhibition",
 "d": "2026-11-16",
+"i": "Entertainment",
+"m": "Consumer Discretionary",
+"s": "Media, Entertainment & Publication",
+"src": "BSE"
+},
+"INE312M01032": {
+"b": "Film Production, Distribution & Exhibition",
+"d": "2026-12-14",
 "i": "Entertainment",
 "m": "Consumer Discretionary",
 "s": "Media, Entertainment & Publication",
@@ -15007,6 +15087,14 @@
 "s": "Construction Materials",
 "src": "BSE"
 },
+"INE718M01022": {
+"b": "Industrial Products",
+"d": "2026-12-14",
+"i": "Industrial Manufacturing",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "BSE"
+},
 "INE719F01016": {
 "b": "Trading & Distributors",
 "d": "2026-11-16",
@@ -16085,6 +16173,14 @@
 "i": "Realty",
 "m": "Consumer Discretionary",
 "s": "Realty",
+"src": "BSE"
+},
+"INE800K01014": {
+"b": "Software Products",
+"d": "2026-12-14",
+"i": "IT - Software",
+"m": "Information Technology",
+"s": "Information Technology",
 "src": "BSE"
 },
 "INE802B01027": {

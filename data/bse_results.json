@@ -2874,6 +2874,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531676&Company=Emrock-Corporation-Ltd&qtr=131.00&RType="
 },
+"ENCUBE.NS": {
+"checked": "2026-12-11",
+"code": "545047",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "ENKEIWHEL.NS": {
 "checked": "2026-11-16",
 "code": "533477",
@@ -4220,6 +4227,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=505358&Company=Integra-Engineering-India-Ltd&qtr=131.00&RType="
 },
+"INTEGRIS.NS": {
+"checked": "2026-12-11",
+"code": "545050",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "INTERARCH.BO": {
 "checked": "2026-11-27",
 "code": "544232",
@@ -5145,6 +5159,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=504258&Company=Lakshmi-Electrical-Control-Systems-Ltd&qtr=131.00&RType="
 },
+"LAKSHMIEW.BO": {
+"checked": "2026-12-11",
+"code": "505302",
+"fy": {
+"2026-03-31": {
+"eps": 25.03,
+"pat": 1.67,
+"rev": 14.34
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 9.03,
+"pat": 0.6,
+"rev": 4.03
+},
+"2026-09-30": {
+"eps": 10.78,
+"pat": 0.72,
+"rev": 4.33
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=505302&Company=Lakshmi-Engineering-And-Warehousing-Ltd&qtr=131.00&RType="
+},
 "LAKSHMIMIL.NS": {
 "checked": "2026-12-07",
 "code": "502958",
@@ -5487,6 +5525,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531281&Company=Marble-City-India-Ltd&qtr=130.00&RType="
+},
+"MATANGI.NS": {
+"checked": "2026-12-11",
+"code": "545038",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "MAXGROW.BO": {
 "checked": "2026-12-07",
@@ -5964,6 +6009,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517336&Company=Modern-Malleables-Ltd&qtr=131.00&RType="
 },
+"MONOMARK.NS": {
+"checked": "2026-12-11",
+"code": "545045",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "MRUTR.BO": {
 "checked": "2026-11-16",
 "code": "512065",
@@ -6155,6 +6207,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=508670&Company=Neelamalai-Agro-Industries-Ltd&qtr=131.00&RType="
+},
+"NEWMKTAVE.BO": {
+"checked": "2026-12-11",
+"code": "508867",
+"fy": {
+"2026-03-31": {
+"eps": -0.64,
+"pat": -0.32,
+"rev": 0.19
+}
+},
+"q": {
+"2026-06-30": {
+"eps": -0.52,
+"pat": -0.26,
+"rev": null
+},
+"2026-09-30": {
+"eps": -0.27,
+"pat": -0.27,
+"rev": null
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=508867&Company=New-Markets-Avenue-Ltd&qtr=131.00&RType="
 },
 "NICCOPAR.NS": {
 "checked": "2026-11-16",
@@ -9018,6 +9094,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=543373&Company=Shri-Venkatesh-Refineries-Ltd&qtr=131.00&RType="
 },
+"SWARA.NS": {
+"checked": "2026-12-11",
+"code": "545046",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "SWASTIKA.BO": {
 "checked": "2026-11-16",
 "code": "530585",
@@ -9330,6 +9413,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=524717&Company=Titan-Biotech-Ltd&qtr=130.00&RType="
 },
+"TMCINDIA.NS": {
+"checked": "2026-12-11",
+"code": "545049",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "TOTEM.BO": {
 "checked": "2026-12-07",
 "code": "544186",
@@ -9401,6 +9491,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=506687&Company=Transpek-Industry-Ltd&qtr=131.00&RType="
+},
+"TRAVELPLUS.NS": {
+"checked": "2026-12-11",
+"code": "545051",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "TRISHAKT.BO": {
 "checked": "2026-11-16",
@@ -10025,6 +10122,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=522122&Company=Voith-Paper-Fabrics-India-Ltd&qtr=131.00&RType="
+},
+"WEAGRO.BO": {
+"checked": "2026-12-11",
+"code": "531628",
+"fy": {
+"2026-03-31": {
+"eps": -1.43,
+"pat": -1.0,
+"rev": 82.08
+}
+},
+"q": {
+"2026-06-30": {
+"eps": -0.39,
+"pat": -0.27,
+"rev": null
+},
+"2026-09-30": {
+"eps": -0.07,
+"pat": -0.35,
+"rev": null
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=531628&Company=Weagro-Ltd&qtr=131.00&RType="
 },
 "WELSPLSOL.NS": {
 "checked": "2026-11-16",
