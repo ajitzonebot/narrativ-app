@@ -55,11 +55,15 @@ jobs:
         run: |
           set +e
           [ -d .git ] && [ -f "$RUNNER_TEMP/narrativ.log" ] || exit 0
-          mkdir -p logs && cp "$RUNNER_TEMP/narrativ.log" "logs/db-check-$(date -u +%Y%m%d-%H%M).log"
+          f="logs/db-check-$(date -u +%Y%m%d-%H%M).log"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add logs && git commit -qm "logs: db-check report" -- logs
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+          # the checkout is shallow, so a rebase has no merge base: put the report alone on top of the latest main
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth 1 origin main && git checkout -q -f FETCH_HEAD && mkdir -p logs && cp "$RUNNER_TEMP/narrativ.log" "$f" &&
+              git add "$f" && git commit -qm "logs: db-check report" -- "$f" && git push -q origin HEAD:main && break
+            sleep 5
+          done
           exit 0
       - name: Save the log in the private repo
         if: failure()
