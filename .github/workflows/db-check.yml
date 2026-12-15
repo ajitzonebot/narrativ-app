@@ -38,6 +38,10 @@ jobs:
           echo "snapshot dates $(Q "SELECT date, COUNT(*) AS n FROM snapshot GROUP BY date ORDER BY date DESC LIMIT 3")"
           echo "run_log $(Q "SELECT date, counts, usage FROM run_log ORDER BY date DESC LIMIT 1")"
           echo "sample $(Q "SELECT c.symbol, s.verdict, s.price, s.mcap_cr FROM snapshot s JOIN company c USING(isin) WHERE c.symbol IN ('RELIANCE.NS','TCS.NS','BONDADA.NS') ORDER BY s.date DESC LIMIT 3")"
+          # waitlist (worker/site.js): counts and times only, never emails (these logs are public)
+          echo "waitlist $(Q "SELECT COUNT(*) AS n, MAX(created_at) AS latest FROM waitlist")"
+          echo "waitlist by day $(Q "SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM waitlist GROUP BY day ORDER BY day DESC LIMIT 7")"
+          echo "waitlist answers $(Q "SELECT persona, price, COUNT(*) AS n FROM waitlist GROUP BY persona, price")"
           echo "r2 $(curl -s "${H[@]}" "$API/r2/buckets/narrativ-data/objects" | jq -c '[.result[]? | {key, mb: (.size/1e6)}]')"
       - name: Save the log in the private repo
         if: failure()

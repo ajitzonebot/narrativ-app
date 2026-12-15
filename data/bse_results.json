@@ -9360,6 +9360,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=506854&Company=TANFAC-Industries-Ltd-$&qtr=131.00&RType="
 },
+"TANFACIND.NS": {
+"checked": "2026-12-15",
+"code": "506854",
+"fy": {
+"2026-03-31": {
+"eps": 35.16,
+"pat": 70.14,
+"rev": 711.07
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 8.43,
+"pat": 16.85,
+"rev": 187.18
+},
+"2026-09-30": {
+"eps": 8.93,
+"pat": 19.03,
+"rev": 230.48
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=506854&Company=TANFAC-Industries-Ltd&qtr=131.00&RType="
+},
 "TECHNVISN.NS": {
 "checked": "2026-11-16",
 "code": "501421",
