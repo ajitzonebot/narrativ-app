@@ -4,7 +4,7 @@ name: db-check
 # Read-only: row counts per D1 table, latest run_log usage, R2 object list. Changes nothing.
 on: workflow_dispatch
 
-# No repo token needed: only the Cloudflare / Worker secrets are used.
+# The report (counts only, no emails) is saved in the private repo's logs/: the public run's output is hidden.
 permissions: {}
 
 jobs:
@@ -20,6 +20,11 @@ jobs:
           echo "Step failed. The full log is saved in the private repo (logs/)."
           exit 1
           EOF
+      - uses: actions/checkout@v5
+        with:
+          repository: ajitzonebot/Narrativ
+          token: ${{ secrets.NARRATIV_RW_TOKEN }}
+          persist-credentials: false
       - name: D1 counts and R2 objects
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -43,6 +48,19 @@ jobs:
           echo "waitlist by day $(Q "SELECT substr(created_at,1,10) AS day, COUNT(*) AS n FROM waitlist GROUP BY day ORDER BY day DESC LIMIT 7")"
           echo "waitlist answers $(Q "SELECT persona, price, COUNT(*) AS n FROM waitlist GROUP BY persona, price")"
           echo "r2 $(curl -s "${H[@]}" "$API/r2/buckets/narrativ-data/objects" | jq -c '[.result[]? | {key, mb: (.size/1e6)}]')"
+      - name: Save the report in the private repo
+        if: always()
+        env:
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+        run: |
+          set +e
+          [ -d .git ] && [ -f "$RUNNER_TEMP/narrativ.log" ] || exit 0
+          mkdir -p logs && cp "$RUNNER_TEMP/narrativ.log" "logs/db-check-$(date -u +%Y%m%d-%H%M).log"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add logs && git commit -qm "logs: db-check report" -- logs
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+          exit 0
       - name: Save the log in the private repo
         if: failure()
         shell: bash
