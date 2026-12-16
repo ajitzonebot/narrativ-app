@@ -1266,6 +1266,11 @@
 "date": "2026-12-10",
 "px": 300
 },
+"DVL.NS": {
+"src": "https://aspetindia.com/favicon.ico",
+"date": "2026-12-16",
+"px": 32
+},
 "DYNPRO.NS": {
 "src": "https://www.dynemic.com/images/favicon.png",
 "date": "2026-12-10",
@@ -3731,6 +3736,11 @@
 "date": "2026-12-10",
 "px": 120
 },
+"RADIANTCMS.NS": {
+"src": "https://www.radiantcashservices.com/wp-content/uploads/2022/02/cropped-Radiant_logo-HQ-scaled-1-180x180.jpg",
+"date": "2026-12-16",
+"px": 180
+},
 "RADICO.NS": {
 "src": "https://radicokhaitan.com/wp-content/themes/radico-khaitan/images/favicon//apple-icon-180x180.png",
 "date": "2026-12-10",
@@ -5413,6 +5423,7 @@
 "BAJAJFINSV.NS": "2026-12-09",
 "BAJAJHCARE.NS": "2026-12-09",
 "BAJAJHLDNG.NS": "2026-12-10",
+"BAJEL.NS": "2026-12-16",
 "BAJFINANCE.NS": "2026-12-10",
 "BALAMINES.NS": "2026-12-09",
 "BALGOPAL.BO": "2026-12-09",
