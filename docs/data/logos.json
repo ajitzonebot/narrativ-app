@@ -1486,6 +1486,11 @@
 "date": "2026-12-10",
 "px": 180
 },
+"FIBE.NS": {
+"src": "https://www.fibe.in/favicon/apple-touch-icon.png?v=20260512",
+"date": "2026-12-16",
+"px": 180
+},
 "FINCABLES.NS": {
 "src": "https://www.finolex.com/favicon.ico",
 "date": "2026-12-10",
@@ -2670,6 +2675,11 @@
 "src": "https://www.lakshmimills.com/wp-content/uploads/2021/08/lakshmimills-logo-favicon.png",
 "date": "2026-12-10",
 "px": 64
+},
+"LALBABA.NS": {
+"src": "https://lalbabagroup.com/wp-content/uploads/2026/06/cropped-fav-180x180.png",
+"date": "2026-12-16",
+"px": 180
 },
 "LALITHAA.NS": {
 "src": "https://www.lalithaajewellery.com/favicon_io/apple-touch-icon.png",
@@ -5674,6 +5684,7 @@
 "KISSHT.NS": "2026-12-10",
 "KNRCON.NS": "2026-12-10",
 "KOPRAN.NS": "2026-12-10",
+"KOTAKBANK.NS": "2026-12-16",
 "KSL.NS": "2026-12-10",
 "KSSMART.BO": "2026-12-10",
 "KTKBANK.NS": "2026-12-10",
