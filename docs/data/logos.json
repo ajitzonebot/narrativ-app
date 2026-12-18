@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-17",
+"updated": "2026-12-18",
 "logos": {
 "3BBLACKBIO.NS": {
 "src": "https://3bblackbio.com/cimages/favcon.png",
@@ -465,6 +465,11 @@
 "src": "https://aetrafo.com/assets/images/android-chrome-96x96.png",
 "date": "2026-12-09",
 "px": 96
+},
+"ATOMBERG.NS": {
+"src": "https://atomberg.com/cdn/shop/files/64X64_4c4fc927-8ccd-4142-8805-25079f261e3f.png?crop=center&height=32&v=1786951135&width=32",
+"date": "2026-12-18",
+"px": 32
 },
 "AUBANK.NS": {
 "src": "https://www.au.bank.in/favicon.ico",
@@ -2321,6 +2326,11 @@
 "date": "2026-12-10",
 "px": 32
 },
+"JKSHAH.NS": {
+"src": "https://jkshahcommerceeducation.com/favicon.png",
+"date": "2026-12-18",
+"px": 300
+},
 "JKTYRE.NS": {
 "src": "https://www.jktyre.com/favicon.ico",
 "date": "2026-12-10",
@@ -3689,6 +3699,11 @@
 "PRIORITY.NS": {
 "src": "https://priorityjewels.in/wp-content/uploads/2023/09/cropped-PJ-favicon-180x180.png",
 "date": "2026-12-10",
+"px": 180
+},
+"PRISMOYO.NS": {
+"src": "https://www.prismlife.com/img/apple-touch-icon.webp",
+"date": "2026-12-18",
 "px": 180
 },
 "PROSTARM.NS": {
