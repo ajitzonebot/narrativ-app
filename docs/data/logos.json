@@ -1011,6 +1011,11 @@
 "date": "2026-12-10",
 "px": 2400
 },
+"CONFIPET.NS": {
+"src": "https://www.confidencegroup.co/assets_new/images/apple-touch-icon.png",
+"date": "2026-12-18",
+"px": 180
+},
 "CORDELIA.NS": {
 "src": "https://www.cordeliacruises.com/favicon.ico",
 "date": "2026-12-10",
@@ -1430,6 +1435,11 @@
 "src": "https://www.eternal.com/apple-touch-icon.png",
 "date": "2026-12-10",
 "px": 180
+},
+"ETHOSLTD.NS": {
+"src": "https://cdn-media.ethoswatches.com/media/favicon/stores/1/favicon-32x32.png",
+"date": "2026-12-18",
+"px": 32
 },
 "EUROBOND.NS": {
 "src": "https://www.eurobondacp.com/favicon.ico",
@@ -3170,6 +3180,11 @@
 "src": "https://mangalamworldwide.com/wp-content/uploads/2025/04/Untitled-design-1.png",
 "date": "2026-12-10",
 "px": 128
+},
+"NATCOPHARM.NS": {
+"src": "https://www.natcopharma.co.in/favicon.ico",
+"date": "2026-12-18",
+"px": 48
 },
 "NATFIT.BO": {
 "src": "http://www.nationalfitting.com/wp-content/uploads/2016/11/favicon.jpg",
