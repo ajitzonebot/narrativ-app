@@ -198,7 +198,7 @@ jobs:
           if [ "${n:-0}" != "0" ]; then echo "a daily run started meanwhile: not pushing; its completion starts this job again"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: research packs $(TZ=Asia/Kolkata date '+%F %H:%M') IST" --mine docs/data/packs -- docs/data/packs docs/data/history_docs.json data/netlog/packs.jsonl
+          bash scripts/publish.sh -m "data: research packs $(TZ=Asia/Kolkata date '+%F %H:%M') IST" --mine docs/data/packs -- docs/data/packs docs/data/history_docs.json data/netlog/packs.jsonl data/netlog/refused_packs.json
       - name: Save the log in the private repo
         if: failure()
         shell: bash

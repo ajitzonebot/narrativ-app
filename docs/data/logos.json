@@ -791,6 +791,11 @@
 "date": "2026-12-10",
 "px": 50
 },
+"BRAHMVIRAT.NS": {
+"src": "https://www.viratindustries.com/assets/images/favicon.png",
+"date": "2026-12-18",
+"px": 96
+},
 "BRIGHTOUTD.NS": {
 "src": "https://brightoutdoor.com/image/favi.png",
 "date": "2026-12-11",
@@ -2796,6 +2801,11 @@
 "date": "2026-12-10",
 "px": 180
 },
+"LLOYDSME.NS": {
+"src": "https://lloyds.in/wp-content/uploads/2025/03/cropped-lloyds-metals-logo-4-180x180.png",
+"date": "2026-12-18",
+"px": 180
+},
 "LMW.NS": {
 "src": "https://www.lmwglobal.com/favicon.ico",
 "date": "2026-12-10",
@@ -4676,6 +4686,11 @@
 "date": "2026-12-10",
 "px": 48
 },
+"SWSOLAR.NS": {
+"src": "https://www.sterlingandwilsonre.com/images/favicon.ico",
+"date": "2026-12-18",
+"px": 32
+},
 "SYMBIOTEC.NS": {
 "src": "https://www.symbiotec.com/images/fevicon.webp",
 "date": "2026-12-10",
@@ -6005,6 +6020,7 @@
 "VTMLTD.NS": "2026-12-10",
 "WABAG.NS": "2026-12-10",
 "WAKEFIT.NS": "2026-12-10",
+"WALCHANNAG.NS": "2026-12-18",
 "WANBURY.NS": "2026-12-10",
 "WHEELS.NS": "2026-12-10",
 "YOGI.NS": "2026-12-10",
