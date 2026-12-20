@@ -1,11 +1,33 @@
 {
- "versionCode": 145,
- "versionName": "3.0.13",
- "date": "2026-12-14",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.13-b145/narrativ-v3.0.13-b145.apk",
+ "versionCode": 151,
+ "versionName": "3.0.14",
+ "date": "2026-12-20",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.14-b151/narrativ-v3.0.14-b151.apk",
  "sizeMb": 14.9,
- "sha256": "50b5f5d424a27a4cb0de157372c724d19607b53f678224bb6aa6831d6e6f782c",
+ "sha256": "ca80827ce52fdf74adb0f058d31617e16e2180676d00a18332393067482717e2",
  "changelog": [
+  {
+   "version": "3.0.14",
+   "date": "2026-12-20",
+   "changes": [
+    {
+     "type": "new",
+     "text": "Research queue: a search button finds a stock by code, name or the words on its row, with a count on each pill"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: swiping between Waiting and Done works on the list below the pills, not on the top of the screen"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue Done: every result reads in plain words, including why a stock fell below its exit level, what a look back at a past call or a missed rise found, and whether a story holds"
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue: a story that does not hold no longer shows as a growth story found; Back closes the search first"
+    }
+   ]
+  },
   {
    "version": "3.0.13",
    "date": "2026-12-14",
