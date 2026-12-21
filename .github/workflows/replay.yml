@@ -74,6 +74,26 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/publish.sh -m "data: replay $(TZ=Asia/Kolkata date +%F)" -- docs/data/replay.json docs/data/forward_tests.json docs/data/perf_report.json data/replay
+      # Monthly call breakdown by entry inputs (narrativ/callbreakdown.py; D-0371): reads calls.json `entry`, the replay
+      # scores just written and the stored closes (no download); research only. After the replay's own commit and
+      # continue-on-error, so a failure here never holds the replay back or turns the job red (its log shows the error).
+      - name: Call breakdown by entry inputs
+        if: inputs.quick != 'true'
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python -m narrativ.callbreakdown --date "$(TZ=Asia/Kolkata date +%F)"
+      - name: Commit the call breakdown
+        if: inputs.quick != 'true'
+        continue-on-error: true
+        env:
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/publish.sh -m "research: call breakdown $(TZ=Asia/Kolkata date +%F)" -- data/call_breakdown.json "docs/research/call_breakdown_$(TZ=Asia/Kolkata date +%Y-%m).md"
       - name: Save the log in the private repo
         if: failure()
         shell: bash

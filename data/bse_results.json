@@ -921,6 +921,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531847&Company=Asian-Star-Company-Ltd&qtr=131.00&RType="
 },
+"ATOMBERG.NS": {
+"checked": "2026-12-18",
+"code": "545070",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "ATVOENT.BO": {
 "checked": "2026-11-16",
 "code": "532090",
@@ -944,6 +951,30 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=532090&Company=Atvo-Enterprises-Ltd&qtr=131.00&RType="
+},
+"AUDROC.BO": {
+"checked": "2026-12-18",
+"code": "530889",
+"fy": {
+"2026-03-31": {
+"eps": 0.36,
+"pat": 0.18,
+"rev": 2.5
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 0.07,
+"pat": 0.04,
+"rev": 0.99
+},
+"2026-09-30": {
+"eps": 0.16,
+"pat": 0.1,
+"rev": 3.28
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=530889&Company=Audroc-Ltd&qtr=131.00&RType="
 },
 "AVEER.BO": {
 "checked": "2026-11-16",
@@ -3035,6 +3066,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=511628&Company=Fedders-Holding-Ltd&qtr=131.00&RType="
 },
+"FIBE.NS": {
+"checked": "2026-12-18",
+"code": "545067",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "FILTRON.BO": {
 "checked": "2026-11-16",
 "code": "531191",
@@ -3946,6 +3984,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=526717&Company=HCP-Plastene-Bulkpack-Ltd&qtr=131.00&RType="
 },
+"HRMNYCP.BO": {
+"checked": "2026-12-18",
+"code": "530055",
+"fy": {
+"2026-03-31": {
+"eps": 1.0,
+"pat": 0.3,
+"rev": null
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 1.01,
+"pat": 1.23,
+"rev": 4.41
+},
+"2026-09-30": {
+"eps": 0.93,
+"pat": 1.13,
+"rev": 34.91
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=530055&Company=Harmony-Capital-Service-Ltd&qtr=131.00&RType="
+},
 "HYPERSOFT.BO": {
 "checked": "2026-11-16",
 "code": "539724",
@@ -4032,6 +4094,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=535667&Company=India-Finsec-Ltd&qtr=131.00&RType="
+},
+"INCRDFIN.NS": {
+"checked": "2026-12-18",
+"code": "545063",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "INDAG.BO": {
 "checked": "2026-11-16",
@@ -4653,6 +4722,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=537254&Company=JTL-Defence-Ltd&qtr=131.00&RType="
 },
+"JUJHARLOGI.BO": {
+"checked": "2026-12-18",
+"code": "534796",
+"fy": {
+"2026-03-31": {
+"eps": 1.07,
+"pat": 0.99,
+"rev": 4.02
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 0.02,
+"pat": 0.02,
+"rev": 2.08
+},
+"2026-09-30": {
+"eps": 0.08,
+"pat": 0.07,
+"rev": 2.32
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=534796&Company=Jujhar-Logistics-Ltd&qtr=131.00&RType="
+},
 "KALIND.BO": {
 "checked": "2026-11-16",
 "code": "526935",
@@ -5234,6 +5327,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=502958&Company=Lakshmi-Mills-Company-Ltd-$&qtr=131.00&RType="
 },
+"LALBABA.NS": {
+"checked": "2026-12-18",
+"code": "545066",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "LANDMARC.BO": {
 "checked": "2026-11-16",
 "code": "532275",
@@ -5703,6 +5803,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=523888&Company=Megamont-Ltd&qtr=131.00&RType="
 },
+"MEHTAHITEC.NS": {
+"checked": "2026-12-18",
+"code": "545055",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "MENNPIS.NS": {
 "checked": "2026-11-16",
 "code": "531727",
@@ -5798,6 +5905,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=538668&Company=Meghna-Infracon-Infrastructure-Ltd&qtr=131.00&RType="
+},
+"MILEGEARS.NS": {
+"checked": "2026-12-18",
+"code": "545056",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "MISHTANN.BO": {
 "checked": "2026-11-16",
@@ -7204,6 +7318,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=519299&Company=Prime-Industries-Ltd&qtr=131.00&RType="
+},
+"PRISMOYO.NS": {
+"checked": "2026-12-18",
+"code": "545069",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "PURPLEFIN.BO": {
 "checked": "2026-11-16",
@@ -10031,6 +10152,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=512229&Company=Veritas-(India)-Ltd&qtr=131.00&RType="
+},
+"VERITASFIN.NS": {
+"checked": "2026-12-18",
+"code": "545062",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "VGIL.BO": {
 "checked": "2026-11-16",

@@ -241,6 +241,11 @@
 "date": "2026-12-09",
 "px": 180
 },
+"ALSL.BO": {
+"src": "https://www.alacritysec.com/wp-content/uploads/2026/05/cropped-alacrity-favi-1-180x180.png",
+"date": "2026-12-18",
+"px": 180
+},
 "ALUFLUOR.NS": {
 "src": "https://www.alufluoride.com/wp-content/uploads/2025/10/cropped-favicon-180x180.png",
 "date": "2026-12-09",
@@ -475,6 +480,11 @@
 "src": "https://www.au.bank.in/favicon.ico",
 "date": "2026-12-09",
 "px": 1000
+},
+"AUDROC.BO": {
+"src": "https://www.audroc.com/wp-content/uploads/2025/12/Alka-India-favicon-icon.png",
+"date": "2026-12-18",
+"px": 40
 },
 "AUGMONT.NS": {
 "src": "https://augmont.com/assets/logos/apple-touch-icon.png",
@@ -1480,6 +1490,11 @@
 "src": "https://investors.expleo.com/wp-content/uploads/2021/10/favicon-1.png",
 "date": "2026-12-10",
 "px": 256
+},
+"EXPOEAPL.BO": {
+"src": "https://expogas.com/wp-content/uploads/2024/08/cropped-icon-180x180.png",
+"date": "2026-12-18",
+"px": 180
 },
 "FABTECH.NS": {
 "src": "https://fabtechnologies.com/icon.png?icon.27gjvrpurnjzf.png?dpl=dpl_FiNqsdVuyhdCK3dFkuZB4D3Pafqg",
@@ -5593,6 +5608,7 @@
 "EXIDEIND.NS": "2026-12-10",
 "FCSSOFT.NS": "2026-12-10",
 "FEDDERSHOL.NS": "2026-12-10",
+"FEDERALBNK.NS": "2026-12-18",
 "FEDFINA.NS": "2026-12-10",
 "FIEMIND.NS": "2026-12-10",
 "FILTRON.BO": "2026-12-10",
@@ -5660,6 +5676,7 @@
 "HITECHCORP.NS": "2026-12-10",
 "HOCL.BO": "2026-12-10",
 "HONDAPOWER.NS": "2026-12-10",
+"HRMNYCP.BO": "2026-12-18",
 "HSCL.NS": "2026-12-10",
 "HYPERSOFT.BO": "2026-12-10",
 "IBULLSLTD.NS": "2026-12-10",
@@ -5711,6 +5728,7 @@
 "JSFB.NS": "2026-12-10",
 "JUBLCPL.NS": "2026-12-10",
 "JUBLFOOD.NS": "2026-12-10",
+"JUJHARLOGI.BO": "2026-12-18",
 "KAMAHOLD.NS": "2026-12-10",
 "KAMDHENU.NS": "2026-12-10",
 "KANSAINER.NS": "2026-12-10",
@@ -5766,6 +5784,7 @@
 "MCLEODRUSS.NS": "2026-12-10",
 "MCX.NS": "2026-12-10",
 "MEDANTA.NS": "2026-12-10",
+"MEDIASSIST.NS": "2026-12-18",
 "MEDPLUS.NS": "2026-12-10",
 "MEEIND.BO": "2026-12-10",
 "MEESHO.NS": "2026-12-10",
@@ -5867,6 +5886,7 @@
 "QUICKHEAL.NS": "2026-12-15",
 "RAGHUSYN.BO": "2026-12-10",
 "RAILTEL.NS": "2026-12-10",
+"RAJESHEXPO.NS": "2026-12-18",
 "RAJRILTD.NS": "2026-12-10",
 "RAMAPHO.NS": "2026-12-10",
 "RAMBHAJO.NS": "2026-12-10",
