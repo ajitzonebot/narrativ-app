@@ -1416,7 +1416,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=533095&qtr=378&Rtype=P&Company=Bengal-%26-Assam-Company-Ltd"
 },
 "BGDL.BO": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "521238",
 "fy": {
 "2026-03-31": {
@@ -1844,7 +1844,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=543831&Company=Bright-Outdoor-Media-Ltd&qtr=131.00&RType="
 },
 "BRPL.BO": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "538546",
 "fy": {
 "2026-03-31": {
@@ -1863,9 +1863,14 @@
 "eps": 2.02,
 "pat": 2.67,
 "rev": 45.89
+},
+"2026-09-30": {
+"eps": 1.99,
+"pat": 2.62,
+"rev": 49.69
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=538546&Company=Bansal-Roofing-Products-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=538546&Company=Bansal-Roofing-Products-Ltd&qtr=131.00&RType="
 },
 "BTTL.NS": {
 "checked": "2026-11-16",
@@ -2570,7 +2575,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=523874&Company=East-India-Drums-and-Barrels-Manufacturing-Ltd&qtr=131.00&RType="
 },
 "EBIX.NS": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "531035",
 "fy": {
 "2026-03-31": {
@@ -2743,7 +2748,7 @@
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=503681&qtr=378&Rtype=P&Company=EL-CID-Investments-Ltd"
 },
 "ELITECON.NS": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "539533",
 "fy": {
 "2026-03-31": {
@@ -3666,7 +3671,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539479&Company=GTV-Engineering-Ltd&qtr=131.00&RType="
 },
 "GUJVICTORY.NS": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "545052",
 "fy": {},
 "q": {},
@@ -5630,7 +5635,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500267&Company=Majestic-Auto-Ltd&qtr=131.00&RType="
 },
 "MARBLE.BO": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "531281",
 "fy": {
 "2026-03-31": {
@@ -9638,7 +9643,7 @@
 "url": "--"
 },
 "TOTEM.BO": {
-"checked": "2026-12-14",
+"checked": "2026-12-21",
 "code": "544186",
 "fy": {
 "2026-03-31": {
@@ -9657,9 +9662,14 @@
 "eps": 1.75,
 "pat": 9.03,
 "rev": 67.55
+},
+"2026-09-30": {
+"eps": 1.54,
+"pat": 7.92,
+"rev": 72.22
 }
 },
-"url": "https://www.bseindia.com/corporates/results.aspx?Code=544186&Company=Forbes-Precision-Tools-and-Machine-Parts-Ltd&qtr=130.00&RType="
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=544186&Company=Forbes-Precision-Tools-and-Machine-Parts-Ltd&qtr=131.00&RType="
 },
 "TRANSCHEM.BO": {
 "checked": "2026-11-16",
