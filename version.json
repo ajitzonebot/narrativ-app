@@ -1,11 +1,29 @@
 {
- "versionCode": 151,
- "versionName": "3.0.14",
- "date": "2026-12-20",
- "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.14-b151/narrativ-v3.0.14-b151.apk",
+ "versionCode": 155,
+ "versionName": "3.0.15",
+ "date": "2026-12-21",
+ "apkUrl": "https://github.com/ajitzonebot/narrativ-app/releases/download/v3.0.15-b155/narrativ-v3.0.15-b155.apk",
  "sizeMb": 14.9,
- "sha256": "ca80827ce52fdf74adb0f058d31617e16e2180676d00a18332393067482717e2",
+ "sha256": "687a8c3ad6351a319279ceb743f03abc46d8218ffd8da4333364685d5347003a",
  "changelog": [
+  {
+   "version": "3.0.15",
+   "date": "2026-12-21",
+   "changes": [
+    {
+     "type": "fixed",
+     "text": "Research queue: swiping between Waiting and Done moves only the list; the title, counts and pills stay still"
+    },
+    {
+     "type": "improved",
+     "text": "Research queue: every finished item reads in plain words (no codes or underscores), e.g. \"Past-due promises graded\", \"Could not finish\""
+    },
+    {
+     "type": "fixed",
+     "text": "Research queue: the keyboard stays open when switching between Waiting and Done while searching"
+    }
+   ]
+  },
   {
    "version": "3.0.14",
    "date": "2026-12-20",
