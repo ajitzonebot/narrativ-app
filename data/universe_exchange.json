@@ -3514,9 +3514,13 @@ null
 "INE106T01025",
 "543411"
 ],
-"HITECHCORP.NS": [
+"HITECHCORP.BO": [
 "INE120D01012",
 "526217"
+],
+"HITECHCORP.NS": [
+null,
+null
 ],
 "HITECHGEAR.NS": [
 "INE127B01011",
@@ -13862,8 +13866,13 @@ null
 1595.0,
 78.55
 ],
-"HITECHCORP.NS": [
+"HITECHCORP.BO": [
 "Hitech Corporation Limited",
+713.6,
+null
+],
+"HITECHCORP.NS": [
+"HITECH CORPORATION LTD",
 721.7,
 420.2
 ],

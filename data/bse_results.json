@@ -3941,6 +3941,30 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=542905&Company=Hindware-Home-Innovation-Ltd&qtr=131.00&RType="
 },
+"HITECHCORP.BO": {
+"checked": "2026-12-21",
+"code": "526217",
+"fy": {
+"2026-03-31": {
+"eps": 4.67,
+"pat": 8.02,
+"rev": 584.25
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 3.6,
+"pat": 6.18,
+"rev": 210.84
+},
+"2026-09-30": {
+"eps": 2.39,
+"pat": 4.1,
+"rev": 195.81
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=526217&Company=Hitech-Corporation-Ltd&qtr=131.00&RType="
+},
 "HOCL.BO": {
 "checked": "2026-11-16",
 "code": "500449",

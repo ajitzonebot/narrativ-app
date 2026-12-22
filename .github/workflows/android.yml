@@ -3,6 +3,8 @@ name: android-build
 
 # Push (any branch): build and unit-test only (debug, no key needed, nothing published).
 # Release: Run workflow with "release" on main, only with the owner's approval (owner, 28 Nov 2026: "from now on dont release without my approval"; replaces 25 Nov: no separate confirmation).
+# Both jobs test against the saved data copy in android/app/src/test/fixtures (D-0379), so a build depends only on code;
+# android-live.yml runs the same tests on the live docs/data daily and logs failures as issues.
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +47,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.11.1"
-      - name: Build and test (debug, nothing published)
+      - name: Build and test against the saved data copy (debug, nothing published)
         working-directory: android
         run: gradle testDebugUnitTest assembleDebug --stacktrace
       # Static analysis (likely bugs only): detekt (android/config/detekt.yml) and Android Lint. Older findings are parked in
@@ -136,7 +138,7 @@ jobs:
             echo "NARRATIV_KS_PASS=$P" >> $GITHUB_ENV
           fi
           echo "NARRATIV_KEYSTORE=$RUNNER_TEMP/narrativ.jks" >> $GITHUB_ENV
-      - name: Check the app reads today's data (decode test)
+      - name: Unit tests against the saved data copy (decode and wording tests; android/app/src/test/fixtures)
         working-directory: android
         run: gradle testReleaseUnitTest --stacktrace
       - name: Build signed APK
