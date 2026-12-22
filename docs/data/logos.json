@@ -51,6 +51,11 @@
 "date": "2026-12-09",
 "px": 180
 },
+"ABCAP.BO": {
+"src": "https://www.ahbcapital.in/apple-icon.png",
+"date": "2026-12-22",
+"px": 180
+},
 "ABCAPITAL.NS": {
 "src": "https://www.adityabirlacapital.com/dist/ABCCorp/assets/images/favicon.ico",
 "date": "2026-12-09",
@@ -1795,6 +1800,11 @@
 "src": "https://www.gravitaindia.com/favicon.ico",
 "date": "2026-12-10",
 "px": 64
+},
+"GREAVESCOT.NS": {
+"src": "https://greavescotton.com/wp-content/uploads/2023/05/cropped-site-favicon-180x180.png",
+"date": "2026-12-22",
+"px": 180
 },
 "GREENLAM.NS": {
 "src": "https://www.greenlamindustries.com/wp-content/uploads/2026/02/cropped-logo-180x180.jpg",
@@ -4761,6 +4771,11 @@
 "date": "2026-12-10",
 "px": 67
 },
+"TANFACIND.NS": {
+"src": "https://tanfac.com/_next/static/media/favicon.3826a5b9.png",
+"date": "2026-12-22",
+"px": 67
+},
 "TANLA.NS": {
 "src": "https://cdn.prod.website-files.com/65a4d6e71551dd4dd97a2ac6/65c3a05ced063f6f4d7303e3_Vector.jpg",
 "date": "2026-12-10",
@@ -5498,6 +5513,7 @@
 "BAJAJFINSV.NS": "2026-12-09",
 "BAJAJHCARE.NS": "2026-12-09",
 "BAJAJHLDNG.NS": "2026-12-10",
+"BAJAJNIV.NS": "2026-12-22",
 "BAJEL.NS": "2026-12-16",
 "BAJFINANCE.NS": "2026-12-10",
 "BALAMINES.NS": "2026-12-09",
@@ -5799,6 +5815,7 @@
 "MERCURYEV.NS": "2026-12-10",
 "MGL.NS": "2026-12-10",
 "MIDHANI.NS": "2026-12-10",
+"MITSU.NS": "2026-12-22",
 "MKEXIM.NS": "2026-12-10",
 "MLKFOOD.NS": "2026-12-10",
 "MMP.NS": "2026-12-10",
