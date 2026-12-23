@@ -68,12 +68,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/publish.sh -m "data: filings backfill $(date -u +%FT%H%M)" -- data/financials data/netlog/filings.jsonl
       - name: Save the log in the private repo
-        if: failure()
+        if: failure() || cancelled()   # cancelled: also a job stopped at its time limit
         shell: bash
         env:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
         run: |
           set +e
+          # tests: a newer push cancels the older run, which is no failure and leaves no log
+          [ "$GITHUB_WORKFLOW" = tests ] && [ "${{ job.status }}" = cancelled ] && exit 0
           [ -d .git ] && [ -f "$RUNNER_TEMP/narrativ.log" ] || exit 0
           mkdir -p logs
           cp "$RUNNER_TEMP/narrativ.log" "logs/$GITHUB_WORKFLOW-$(date -u +%Y%m%d-%H%M).log"

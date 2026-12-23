@@ -44,6 +44,8 @@ jobs:
           echo "Step failed. The full log is saved in the private repo (logs/)."
           exit 1
           EOF
+      - name: Stop time   # 6 minutes before the limit above: run.py then ends itself with its stacks printed (health.watchdog), and the log is saved
+        run: echo "RUN_DEADLINE=$(( $(date +%s) + 84 * 60 ))" >> "$GITHUB_ENV"
       - name: Wait for a running research publish to finish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,7 +97,8 @@ jobs:
           python -m pytest -q -p no:cacheprovider
       # This workflow owns the sources cache (prefix sources-daily-). Every other job restores it read-only.
       # The second restore key finds the caches saved before the per-workflow prefixes (first run after the change only).
-      - uses: actions/cache@v5
+      - id: srccache
+        uses: actions/cache@v5
         if: steps.skip.outputs.skip != 'true'
         with:
           path: data/source_cache
@@ -109,6 +112,25 @@ jobs:
           path: data/news_cache
           key: news-${{ github.run_id }}
           restore-keys: news-
+      # The documents new research cites, read before the funnel and saved at once: the cache step above saves only when the
+      # whole job succeeds, so on 23 Dec 2026 each failed run read the same documents again until they filled the 90 minutes.
+      # Out of time or failed: the funnel reads the rest itself, and what was read is saved.
+      - name: Read new source documents
+        id: sources
+        if: steps.skip.outputs.skip != 'true'
+        timeout-minutes: 40
+        continue-on-error: true
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python -m narrativ.verify --read-sources
+      - name: Keep the documents read
+        # cache-hit is empty when nothing was restored: a copy without the price store must not become the newest one
+        if: always() && steps.sources.outcome != 'skipped' && steps.srccache.outputs.cache-hit != ''
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: data/source_cache
+          key: sources-daily-${{ github.run_id }}-${{ github.run_attempt }}-docs
       - name: Run funnel
         if: steps.skip.outputs.skip != 'true'
         env:
@@ -150,12 +172,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/publish.sh -m "data: D1 manifest $(date -u +%F)" -- data/d1_manifest.json
       - name: Save the log in the private repo
-        if: failure()
+        if: failure() || cancelled()   # cancelled: also a job stopped at its time limit
         shell: bash
         env:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
         run: |
           set +e
+          # tests: a newer push cancels the older run, which is no failure and leaves no log
+          [ "$GITHUB_WORKFLOW" = tests ] && [ "${{ job.status }}" = cancelled ] && exit 0
           [ -d .git ] && [ -f "$RUNNER_TEMP/narrativ.log" ] || exit 0
           mkdir -p logs
           cp "$RUNNER_TEMP/narrativ.log" "logs/$GITHUB_WORKFLOW-$(date -u +%Y%m%d-%H%M).log"
