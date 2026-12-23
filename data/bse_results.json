@@ -1734,6 +1734,30 @@
 },
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=509470&qtr=378&Rtype=P&Company=Bombay-Oxygen-Investments-Ltd"
 },
+"BOSCHLTD.BO": {
+"checked": "2026-12-22",
+"code": "500530",
+"fy": {
+"2026-03-31": {
+"eps": 939.28,
+"pat": 2770.3,
+"rev": 20034.7
+}
+},
+"q": {
+"2026-06-30": {
+"eps": 237.95,
+"pat": 701.8,
+"rev": 5841.9
+},
+"2026-09-30": {
+"eps": 228.72,
+"pat": 674.6,
+"rev": 6164.1
+}
+},
+"url": "https://www.bseindia.com/corporates/results.aspx?Code=500530&Company=Bosch-Ltd&qtr=131.00&RType="
+},
 "BPAGRI.BO": {
 "checked": "2026-11-16",
 "code": "514440",

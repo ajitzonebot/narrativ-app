@@ -48,13 +48,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for i in $(seq 1 40); do
+          for i in $(seq 1 130); do
             n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/republish.yml/runs" -f status=in_progress --jq .total_count 2>/dev/null || echo 0)
             [ "${n:-0}" = "0" ] && exit 0
             echo "republish running; waiting ($i)"
             sleep 30
           done
-          echo "republish still running after 20 minutes; going on"
+          echo "republish still running after 65 minutes; going on"
       - uses: actions/checkout@v5
         with:
           repository: ajitzonebot/Narrativ

@@ -25,7 +25,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60   # headroom for a backlog of changed stocks (the step is CPU-bound); daily.yml waits up to 65 minutes for this job
     steps:
       - name: Quiet logs (public repo)
         shell: bash
