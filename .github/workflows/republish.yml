@@ -79,8 +79,13 @@ jobs:
       - if: steps.d.outputs.busy != 'true'
         run: pip install -r requirements.txt -r requirements-dev.txt
       # The public copies have no push trigger: tests gate publishing here and in daily.yml (~15 s).
+      # The app contract of the files as last published is only reported here (CONTRACT_REPORT_ONLY): it is tested on the files
+      # this job writes, before they are published (below). Until 23 Dec 2026 it was tested here, so one bad published file (six
+      # promises without `kind`) stopped every later publish; narrativ.republish also writes such an entry again (off_contract).
       - name: Tests (ruff, pytest)
         if: steps.n.outputs.new == 'true'
+        env:
+          CONTRACT_REPORT_ONLY: "1"
         run: |
           ruff check .
           python -m pytest -q -p no:cacheprovider
@@ -114,6 +119,9 @@ jobs:
           PYTHONUNBUFFERED: "1"
           GITHUB_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}   # reads the private repo's open "scan" request issues
         run: python -m narrativ.requeue --refill
+      - name: App contract of the files to publish
+        if: steps.n.outputs.new == 'true'
+        run: python -m pytest -q -p no:cacheprovider tests/test_json_contract.py tests/test_golden_eval.py   # both read the variable above
       - name: Commit
         if: steps.n.outputs.new == 'true' || steps.rq.outputs.changed == 'true'
         env:
