@@ -1,14 +1,12 @@
 # Generated from the private repo by .github/mirror/public_workflows.py: edit it there.
 name: ipo
-# Open-IPO check without Claude (narrativ/ipo.py): 08:30 and 15:30 IST Mon-Fri, started by the Cloudflare Worker crons
-# (exact time); the GitHub schedule below is a late backup. The 15:30 run makes the final-day call.
-# The backup skips when another ipo run started in the last 150 minutes and succeeded or is still running (the Worker's
-# run did this slot), so it only runs when the Worker's dispatch failed. 150 minutes covers GitHub's usual cron delay and
-# stays well inside the 7 hours between the two slots.
+# Open-IPO check without Claude (narrativ/ipo.py): 08:30, 15:30 and 16:20 IST, Mon-Fri, started by the Cloudflare Worker (exact
+# time). The app alerts at 09:15, 15:45 and 16:30; the 16:20 run makes the last-day call. The GitHub schedule below is a late
+# backup. It skips when another ipo run started in the last 40 minutes and succeeded or is still running.
 on:
   schedule:
     - cron: "15 3 * * 1-5"
-    - cron: "15 10 * * 1-5"
+    - cron: "10 11 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -35,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          since=$(date -u -d '-150 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          since=$(date -u -d '-40 minutes' +%Y-%m-%dT%H:%M:%SZ)
           n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ipo.yml/runs" -f created=">=$since" -f per_page=20 \
             --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.conclusion == \"success\" or .status != \"completed\")] | length" 2>/dev/null || echo 0)
           echo "ipo runs since $since (done or running): ${n:-0}"
