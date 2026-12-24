@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-23",
+"updated": "2026-12-24",
 "logos": {
 "3BBLACKBIO.NS": {
 "src": "https://3bblackbio.com/cimages/favcon.png",
@@ -340,6 +340,11 @@
 "src": "https://www.apollosindoori.com/wp-content/uploads/2023/09/fav-icon-2.png",
 "date": "2026-12-09",
 "px": 42
+},
+"APPLCONTNR.NS": {
+"src": "https://www.applcontainers.com/assets/images/favicon/apple-touch-icon.webp",
+"date": "2026-12-24",
+"px": 180
 },
 "ARDEE.NS": {
 "src": "https://ardeeindustries.com/wp-content/uploads/2025/12/favicon.png",
@@ -1916,6 +1921,11 @@
 "date": "2026-12-10",
 "px": 65
 },
+"HEGAM.NS": {
+"src": "https://www.hegadvancedmaterials.com/images/HEGAM-icon.png",
+"date": "2026-12-24",
+"px": 128
+},
 "HEGRAPHITE.NS": {
 "src": "https://heg-limited.com/wp-content/uploads/2018/02/Tab-Icon.jpg",
 "date": "2026-12-10",
@@ -2005,6 +2015,11 @@
 "src": "https://www.hiparks.com/favicon.ico?favicon.1958al_qnp9zg.ico",
 "date": "2026-12-10",
 "px": 63
+},
+"HOTELPOLO.NS": {
+"src": "https://assets.simplotel.com/simplotel/image/upload/x_0,y_0,w_500,h_500,c_crop/w_32,h_32,c_scale/polo-hotels-and-resorts/WhatsApp_Image_2026-05-14_at_12.12.43_PM-removebg-preview",
+"date": "2026-12-24",
+"px": 32
 },
 "HPBL.BO": {
 "src": "https://hpbl.in/wp-content/uploads/2022/02/mark-01.png",
@@ -2684,6 +2699,11 @@
 "KRISHNADEF.NS": {
 "src": "https://krishnaallied.com/wp-content/uploads/2023/05/cropped-Youtube-logo-01-06-e1685359724230-180x180.jpg",
 "date": "2026-12-10",
+"px": 180
+},
+"KRISHNAGVK.NS": {
+"src": "https://www.krishnagvk.com/investors/favicon-180.png",
+"date": "2026-12-24",
 "px": 180
 },
 "KRITINUT.NS": {
@@ -3385,6 +3405,11 @@
 "src": "https://www.nrail.com/favicon.jpg",
 "date": "2026-12-10",
 "px": 47
+},
+"NRL.NS": {
+"src": "https://www.nupurrecyclers.com/img/favicon.png",
+"date": "2026-12-24",
+"px": 32
 },
 "NSIL.NS": {
 "src": "https://www.nalwasons.com/images/fevicon.png",
@@ -5566,6 +5591,7 @@
 "CAPILLARY.NS": "2026-12-10",
 "CAPITALSFB.NS": "2026-12-10",
 "CAPLIPOINT.NS": "2026-12-10",
+"CARLINDIA.NS": "2026-12-24",
 "CARRARO.NS": "2026-12-10",
 "CARTRADE.NS": "2026-12-10",
 "CCME.BO": "2026-12-10",
@@ -6046,6 +6072,7 @@
 "TVSHLTD.NS": "2026-12-10",
 "UDAYJEW.NS": "2026-12-10",
 "UFLEX.NS": "2026-12-10",
+"UJINPHARMA.NS": "2026-12-24",
 "ULTRACEMCO.NS": "2026-12-10",
 "ULTRAMAR.NS": "2026-12-10",
 "UNIABEXAL.BO": "2026-12-10",

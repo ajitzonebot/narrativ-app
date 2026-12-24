@@ -231,6 +231,14 @@
 "s": "Fast Moving Consumer Goods",
 "src": "BSE"
 },
+"INE00LM01029": {
+"b": "Consumer Electronics",
+"d": "2026-12-24",
+"i": "Consumer Durables",
+"m": "Consumer Discretionary",
+"s": "Consumer Durables",
+"src": "NSE"
+},
 "INE00LO01017": {
 "b": "Auto Components & Equipments",
 "d": "2026-11-16",
@@ -262,6 +270,14 @@
 "m": "Industrials",
 "s": "Construction",
 "src": "BSE"
+},
+"INE00MX01016": {
+"b": "Microfinance Institutions",
+"d": "2026-12-24",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
+"src": "NSE"
 },
 "INE00OQ01016": {
 "b": "Pesticides & Agrochemicals",
@@ -326,6 +342,14 @@
 "m": "Information Technology",
 "s": "Information Technology",
 "src": "BSE"
+},
+"INE00U801010": {
+"b": "Furniture Home Furnishing",
+"d": "2026-12-24",
+"i": "Consumer Durables",
+"m": "Consumer Discretionary",
+"s": "Consumer Durables",
+"src": "NSE"
 },
 "INE00VM01036": {
 "b": "Other Food Products",
@@ -663,6 +687,14 @@
 "s": "Textiles",
 "src": "NSE"
 },
+"INE01II01013": {
+"b": "Gems Jewellery And Watches",
+"d": "2026-12-24",
+"i": "Consumer Durables",
+"m": "Consumer Discretionary",
+"s": "Consumer Durables",
+"src": "NSE"
+},
 "INE01IU01018": {
 "b": "Gems, Jewellery And Watches",
 "d": "2026-11-16",
@@ -670,6 +702,14 @@
 "m": "Consumer Discretionary",
 "s": "Consumer Durables",
 "src": "BSE"
+},
+"INE01JE01028": {
+"b": "Industrial Products",
+"d": "2026-12-24",
+"i": "Industrial Manufacturing",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
 },
 "INE01NE01012": {
 "b": "Trading - Chemicals",
@@ -3215,6 +3255,14 @@
 "s": "Oil, Gas & Consumable Fuels",
 "src": "BSE"
 },
+"INE0FMW01018": {
+"b": "Medical Equipment & Supplies",
+"d": "2026-12-24",
+"i": "Healthcare Equipment & Supplies",
+"m": "Healthcare",
+"s": "Healthcare",
+"src": "NSE"
+},
 "INE0FOO01011": {
 "b": "E-Retail/ E-Commerce",
 "d": "2026-11-16",
@@ -3254,6 +3302,14 @@
 "m": "Industrials",
 "s": "Construction",
 "src": "BSE"
+},
+"INE0G1L01025": {
+"b": "Trading - Textile Products",
+"d": "2026-12-24",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
+"src": "NSE"
 },
 "INE0G5901015": {
 "b": "Household Appliances",
@@ -3575,6 +3631,14 @@
 "s": "Fast Moving Consumer Goods",
 "src": "BSE"
 },
+"INE0JM501013": {
+"b": "Trading - Metals",
+"d": "2026-12-24",
+"i": "Metals & Minerals Trading",
+"m": "Commodities",
+"s": "Metals & Mining",
+"src": "NSE"
+},
 "INE0JO301016": {
 "b": "Hospital",
 "d": "2026-11-16",
@@ -3895,6 +3959,14 @@
 "s": "Chemicals",
 "src": "BSE"
 },
+"INE0MEG01014": {
+"b": "Civil Construction",
+"d": "2026-12-24",
+"i": "Construction",
+"m": "Industrials",
+"s": "Construction",
+"src": "NSE"
+},
 "INE0MGS01014": {
 "b": "Hotels & Resorts",
 "d": "2026-11-16",
@@ -4110,6 +4182,14 @@
 "m": "Industrials",
 "s": "Construction",
 "src": "BSE"
+},
+"INE0OPS01011": {
+"b": "Logistics Solution Provider",
+"d": "2026-12-24",
+"i": "Transport Services",
+"m": "Services",
+"s": "Services",
+"src": "NSE"
 },
 "INE0OTC01025": {
 "b": "Iron & Steel Products",
@@ -4975,6 +5055,14 @@
 "s": "Healthcare",
 "src": "BSE"
 },
+"INE112X01025": {
+"b": "Pesticides & Agrochemicals",
+"d": "2026-12-24",
+"i": "Fertilizers & Agrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
+"src": "NSE"
+},
 "INE113A01013": {
 "b": "Commodity Chemicals",
 "d": "2026-11-16",
@@ -5030,6 +5118,14 @@
 "m": "Consumer Discretionary",
 "s": "Automobile and Auto Components",
 "src": "BSE"
+},
+"INE116G01013": {
+"b": "Other Textile Products",
+"d": "2026-12-24",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
+"src": "NSE"
 },
 "INE117A01022": {
 "b": "Heavy Electrical Equipment",
@@ -5134,6 +5230,14 @@
 "m": "Telecommunication",
 "s": "Telecommunication",
 "src": "BSE"
+},
+"INE121N01019": {
+"b": "Industrial Products",
+"d": "2026-12-24",
+"i": "Industrial Manufacturing",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
 },
 "INE121R01077": {
 "b": "IT Enabled Services",
@@ -5855,6 +5959,14 @@
 "s": "Media, Entertainment & Publication",
 "src": "BSE"
 },
+"INE155Z01011": {
+"b": "Industrial Products",
+"d": "2026-12-24",
+"i": "Industrial Manufacturing",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
+},
 "INE156A01020": {
 "b": "Other Textile Products",
 "d": "2026-11-16",
@@ -6391,6 +6503,14 @@
 "s": "Automobile and Auto Components",
 "src": "BSE"
 },
+"INE188Y01031": {
+"b": "IT Enabled Services",
+"d": "2026-12-24",
+"i": "IT - Services",
+"m": "Information Technology",
+"s": "Information Technology",
+"src": "NSE"
+},
 "INE189B01011": {
 "b": "Specialty Chemicals",
 "d": "2026-11-16",
@@ -6719,6 +6839,14 @@
 "s": "Services",
 "src": "BSE"
 },
+"INE1C2101020": {
+"b": "Paper & Paper Products",
+"d": "2026-12-24",
+"i": "Paper Forest & Jute Products",
+"m": "Commodities",
+"s": "Forest Materials",
+"src": "NSE"
+},
 "INE1C6T01020": {
 "b": "Other Electrical Equipment",
 "d": "2026-11-16",
@@ -6838,6 +6966,14 @@
 "m": "Industrials",
 "s": "Capital Goods",
 "src": "BSE"
+},
+"INE1HT701013": {
+"b": "Other Industrial Products",
+"d": "2026-12-24",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
 },
 "INE1JTV01015": {
 "b": "Residential, Commercial Projects",
@@ -7054,6 +7190,14 @@
 "m": "Services",
 "s": "Services",
 "src": "BSE"
+},
+"INE202Z01029": {
+"b": "Investment Company",
+"d": "2026-12-24",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
+"src": "NSE"
 },
 "INE203A01020": {
 "b": "Pharmaceuticals",
@@ -8151,6 +8295,14 @@
 "s": "Realty",
 "src": "BSE"
 },
+"INE263W01010": {
+"b": "Trading & Distributors",
+"d": "2026-12-24",
+"i": "Commercial Services & Supplies",
+"m": "Services",
+"s": "Services",
+"src": "NSE"
+},
 "INE264N01017": {
 "b": "Diversified Commercial Services",
 "d": "2026-12-21",
@@ -8502,6 +8654,14 @@
 "m": "Commodities",
 "s": "Metals & Mining",
 "src": "BSE"
+},
+"INE283A01014": {
+"b": "Other Textile Products",
+"d": "2026-12-24",
+"i": "Textiles & Apparels",
+"m": "Consumer Discretionary",
+"s": "Textiles",
+"src": "NSE"
 },
 "INE283H01019": {
 "b": "Hotels & Resorts",
@@ -8895,6 +9055,14 @@
 "s": "Textiles",
 "src": "BSE"
 },
+"INE2HMM01011": {
+"b": "Hotels & Resorts",
+"d": "2026-12-24",
+"i": "Leisure Services",
+"m": "Consumer Discretionary",
+"s": "Consumer Services",
+"src": "NSE"
+},
 "INE2IXO01012": {
 "b": "Gems, Jewellery And Watches",
 "d": "2026-11-16",
@@ -8911,6 +9079,14 @@
 "s": "Capital Goods",
 "src": "BSE"
 },
+"INE2J9C01014": {
+"b": "Trading - Chemicals",
+"d": "2026-12-24",
+"i": "Chemicals & Petrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
+"src": "NSE"
+},
 "INE2KCE01013": {
 "b": "Dairy Products",
 "d": "2026-11-16",
@@ -8926,6 +9102,14 @@
 "m": "Consumer Discretionary",
 "s": "Consumer Services",
 "src": "BSE"
+},
+"INE2PJK01022": {
+"b": "Breweries & Distilleries",
+"d": "2026-12-24",
+"i": "Beverages",
+"m": "Fast Moving Consumer Goods",
+"s": "Fast Moving Consumer Goods",
+"src": "NSE"
 },
 "INE2S5801018": {
 "b": "Aluminium, Copper & Zinc Products",
@@ -9342,6 +9526,14 @@
 "m": "Industrials",
 "s": "Capital Goods",
 "src": "BSE"
+},
+"INE319Y01024": {
+"b": "Castings & Forgings",
+"d": "2026-12-24",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
 },
 "INE320B01020": {
 "b": "Aerospace & Defense",
@@ -9999,6 +10191,14 @@
 "s": "Healthcare",
 "src": "BSE"
 },
+"INE358U01012": {
+"b": "Pharmaceuticals",
+"d": "2026-12-24",
+"i": "Pharmaceuticals & Biotechnology",
+"m": "Healthcare",
+"s": "Healthcare",
+"src": "NSE"
+},
 "INE359U01028": {
 "b": "Logistics Solution Provider",
 "d": "2026-11-16",
@@ -10118,6 +10318,14 @@
 "m": "Financial Services",
 "s": "Financial Services",
 "src": "BSE"
+},
+"INE365I01020": {
+"b": "Non Banking Financial Company (NBFC)",
+"d": "2026-12-24",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
+"src": "NSE"
 },
 "INE365Y01019": {
 "b": "Pharmaceuticals",
@@ -11142,6 +11350,14 @@
 "m": "Consumer Discretionary",
 "s": "Realty",
 "src": "BSE"
+},
+"INE431F01018": {
+"b": "Tea & Coffee",
+"d": "2026-12-24",
+"i": "Agricultural Food & other Products",
+"m": "Fast Moving Consumer Goods",
+"s": "Fast Moving Consumer Goods",
+"src": "NSE"
 },
 "INE432A01017": {
 "b": "Pharmaceuticals",
@@ -12399,6 +12615,14 @@
 "s": "Financial Services",
 "src": "BSE"
 },
+"INE511Y01018": {
+"b": "Aluminium",
+"d": "2026-12-24",
+"i": "Non - Ferrous Metals",
+"m": "Commodities",
+"s": "Metals & Mining",
+"src": "NSE"
+},
 "INE512B01022": {
 "b": "IT Enabled Services",
 "d": "2026-11-16",
@@ -13103,6 +13327,14 @@
 "s": "Financial Services",
 "src": "BSE"
 },
+"INE555Z01020": {
+"b": "Diversified Commercial Services",
+"d": "2026-12-24",
+"i": "Commercial Services & Supplies",
+"m": "Services",
+"s": "Services",
+"src": "NSE"
+},
 "INE557A01011": {
 "b": "Other Construction Materials",
 "d": "2026-11-16",
@@ -13182,6 +13414,14 @@
 "m": "Financial Services",
 "s": "Financial Services",
 "src": "BSE"
+},
+"INE562X01013": {
+"b": "Civil Construction",
+"d": "2026-12-24",
+"i": "Construction",
+"m": "Industrials",
+"s": "Construction",
+"src": "NSE"
 },
 "INE563J01010": {
 "b": "Pesticides & Agrochemicals",
@@ -15071,6 +15311,14 @@
 "s": "Consumer Services",
 "src": "BSE"
 },
+"INE697V01011": {
+"b": "Residential Commercial Projects",
+"d": "2026-12-24",
+"i": "Realty",
+"m": "Consumer Discretionary",
+"s": "Realty",
+"src": "NSE"
+},
 "INE699H01024": {
 "b": "Edible Oil",
 "d": "2026-11-16",
@@ -15278,6 +15526,14 @@
 "m": "Commodities",
 "s": "Chemicals",
 "src": "BSE"
+},
+"INE715Y01031": {
+"b": "Residential Commercial Projects",
+"d": "2026-12-24",
+"i": "Realty",
+"m": "Consumer Discretionary",
+"s": "Realty",
+"src": "NSE"
 },
 "INE716A01013": {
 "b": "Household Appliances",
@@ -15559,6 +15815,14 @@
 "s": "Financial Services",
 "src": "BSE"
 },
+"INE732S01012": {
+"b": "Pharmaceuticals",
+"d": "2026-12-24",
+"i": "Pharmaceuticals & Biotechnology",
+"m": "Healthcare",
+"s": "Healthcare",
+"src": "NSE"
+},
 "INE732W01014": {
 "b": "Holding Company",
 "d": "2026-12-21",
@@ -15831,6 +16095,14 @@
 "s": "Automobile and Auto Components",
 "src": "BSE"
 },
+"INE753W01010": {
+"b": "Specialty Chemicals",
+"d": "2026-12-24",
+"i": "Chemicals & Petrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
+"src": "NSE"
+},
 "INE754A01055": {
 "b": "Software Products",
 "d": "2026-11-16",
@@ -15870,6 +16142,14 @@
 "m": "Consumer Discretionary",
 "s": "Textiles",
 "src": "BSE"
+},
+"INE756C01015": {
+"b": "Investment Company",
+"d": "2026-12-24",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
+"src": "NSE"
 },
 "INE756I01012": {
 "b": "Non Banking Financial Company (NBFC)",
@@ -16230,6 +16510,14 @@
 "m": "Healthcare",
 "s": "Healthcare",
 "src": "BSE"
+},
+"INE782X01033": {
+"b": "Other Electrical Equipment",
+"d": "2026-12-24",
+"i": "Electrical Equipment",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
 },
 "INE783E01023": {
 "b": "Household Products",
@@ -17911,6 +18199,14 @@
 "s": "Fast Moving Consumer Goods",
 "src": "BSE"
 },
+"INE895W01019": {
+"b": "IT Enabled Services",
+"d": "2026-12-24",
+"i": "IT - Services",
+"m": "Information Technology",
+"s": "Information Technology",
+"src": "NSE"
+},
 "INE896J01014": {
 "b": "Diversified Commercial Services",
 "d": "2026-11-16",
@@ -17974,6 +18270,14 @@
 "m": "Consumer Discretionary",
 "s": "Automobile and Auto Components",
 "src": "BSE"
+},
+"INE900L01028": {
+"b": "Fertilizers",
+"d": "2026-12-24",
+"i": "Fertilizers & Agrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
+"src": "NSE"
 },
 "INE901L01018": {
 "b": "Pharmaceuticals",
