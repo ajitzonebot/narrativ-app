@@ -82,6 +82,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Skip if there are no new prices since the last build (backup schedule and the Worker's retries)
         id: skip
+        env:
+          GH_TOKEN: ${{ github.token }}  # narrativ.derived due counts the daily runs started since a regenerate marker
         # picks.json "date" is the last PRICE (trading) date, not the IST calendar day. GitHub's backup schedule can start after
         # midnight IST, so comparing with the IST date never matched and a full rerun stamped the previous prices with the next
         # day. Compare with the newest published NSE end-of-day file instead. If that cannot be determined, run (fail open).
@@ -94,10 +96,17 @@ jobs:
           # through research rebuilds, which use stored NSE data only); an older health.json without it: its date, unless a rebuild wrote it
           full=$(python3 -c "import json;h=json.load(open('docs/data/health.json'));print(h.get('nse_api_full_date') or (h.get('date','') if h.get('nse_api','asked')=='asked' else ''))" 2>/dev/null || true)
           echo "last full run's data date=${full:-none}"
-          # data/regenerate_due.json (step "Regenerate what an edit on main changed", D-0413): an earlier run kept its copy of an
-          # output an edit on main had changed, so this run builds even when the day is built
-          if [ -f data/regenerate_due.json ]; then echo "regenerate due ($(head -c 300 data/regenerate_due.json)): not skipped"
-          elif { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.retry }}" = "true" ]; } && [ -n "$latest" ] && [ "$have" = "$latest" ] && [ "$full" = "$latest" ]; then echo "already built for $latest"; echo "skip=true" >> $GITHUB_OUTPUT; fi
+          # data/regenerate_due.json (narrativ/derived.py, D-0413): an earlier run kept its copy of an output an edit on main had
+          # changed, or Publish research left new research to a waiting run, so this run builds even when the day is built. The
+          # marker holds 36 hours and 3 daily runs (D-0417, narrativ.derived state): past either it is ignored, logged here and
+          # shown in health.json. A run it lets through on a built day uses stored NSE data (stored=true), like a rebuild.
+          due=0
+          if [ -f data/regenerate_due.json ]; then python3 -m narrativ.derived due --self "$GITHUB_RUN_ID" --github-env && due=1 || true; fi
+          # would skip: a scheduled run or retry on a built day (a manual or extra run builds in full as asked)
+          would=0
+          if { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.retry }}" = "true" ]; } && [ -n "$latest" ] && [ "$have" = "$latest" ] && [ "$full" = "$latest" ]; then would=1; fi
+          if [ "$would" = 1 ] && [ "$due" = 1 ]; then echo "regenerate due: not skipped, stored NSE data"; echo "stored=true" >> $GITHUB_OUTPUT
+          elif [ "$would" = 1 ]; then echo "already built for $latest"; echo "skip=true" >> $GITHUB_OUTPUT; fi
       # Tests gate publishing: the public copies have no push trigger, so this is where code changes get tested (~15 s).
       - name: Tests (ruff, pytest)
         if: steps.skip.outputs.skip != 'true'
@@ -107,6 +116,11 @@ jobs:
           pip install -r requirements-dev.txt
           ruff check .
           python -m pytest -q -p no:cacheprovider
+          # the caches are restored next into empty folders: nothing a test left there can reach the run or the saved cache
+          # (issue 08dc1c2813, 24 Dec 2026: 224 bare BSE day files). Both are never committed (gitignored, databranch NEVER),
+          # so before the restore they hold only what this job wrote. The tests run before the restore so they see the same
+          # tree as every session's own run (no real cache); tests/conftest.py also fails any write under data/ (D-0421).
+          rm -rf data/source_cache data/news_cache
       # This workflow owns the sources cache (prefix sources-daily-). Every other job restores it read-only.
       # The second restore key finds the caches saved before the per-workflow prefixes (first run after the change only).
       - id: srccache
@@ -153,7 +167,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
           DEFER_D1: "1"   # D1 is written after the publish (step "Database sync"), so a build the gate refuses never reaches D1
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}  # demand radar phase 2 (narrativ/globaldemand.py): SEC asks for a declared contact
-          NARRATIV_NSE_API: ${{ github.event.inputs.mode == 'rebuild' && 'off' || '' }}  # narrativ/filings.py stored_only()
+          # narrativ/filings.py stored_only(): a research rebuild, or a built day's run let through by the regenerate marker
+          NARRATIV_NSE_API: ${{ (github.event.inputs.mode == 'rebuild' || steps.skip.outputs.stored == 'true') && 'off' || '' }}
         run: python run.py
       - name: Commit results
         id: commit
@@ -166,6 +181,9 @@ jobs:
           GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
           # scripts/push_retry.sh lists here each file the run writes whole whose edit on main it replaced (narrativ/derived.py)
           DERIVED_KEPT: ${{ runner.temp }}/derived_kept.txt
+          # ... and writes the regenerate marker into the pushed commit itself, so a job stopped by its limit after the push
+          # still leaves it (D-0417, issue 79ebdf3ffe)
+          REGEN_MARKER: data/regenerate_due.json
           # after the push, scripts/push_retry.sh uploads changed docs/data files to R2 (narrativ/appsync.py; the Worker reads R2 first)
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -198,11 +216,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash scripts/publish.sh -m "data: D1 manifest $(date -u +%F)" -- data/d1_manifest.json
-      # Rebase-and-regenerate (D-0413, narrativ/derived.py): the push kept this run's copy of an output an edit on main had also
-      # changed. data/regenerate_due.json is published: the next daily run does not skip (a scheduled or retry run otherwise
-      # skips once the day is built, worker.js SCHEDULE) and clears it with its own publish, so a waiting run of any kind
-      # regenerates on the merged main. Only when no daily run waits or runs is a rebuild started (stored data, no NSE API);
-      # starting one beside a waiting run would replace that run in the concurrency group. Never fails the job.
+      # Rebase-and-regenerate (D-0413, D-0417, narrativ/derived.py): the push kept this run's copy of an output an edit on main
+      # had also changed, and carried data/regenerate_due.json (scripts/push_retry.sh REGEN_MARKER; published here only if it
+      # did not). The marker keeps the next daily run from skipping (a scheduled or retry run otherwise skips once the day is
+      # built, worker.js SCHEDULE); that run clears it with its own publish. A rebuild (stored data, no NSE API) is started only
+      # when no daily run waits or runs and no other run of concurrency group funnel (filings, data-trim) is pending: a new run
+      # would cancel the pending one (narrativ.derived rebuild); Publish research starts it later. Never fails the job.
       - name: Regenerate what an edit on main changed
         if: ${{ !cancelled() && steps.skip.outputs.skip != 'true' && steps.commit.outcome != 'skipped' }}
         continue-on-error: true
@@ -214,18 +233,13 @@ jobs:
           APP_R2: "0"   # the marker is not an app file
         run: |
           [ -f "$RUNNER_TEMP/push_done" ] && [ -s "$KEPT" ] || exit 0
-          python -m narrativ.derived mark "$KEPT" data/regenerate_due.json "$GITHUB_RUN_ID"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/publish.sh -m "data: regenerate due $(date -u +%F)" -- data/regenerate_due.json
-          w=0
-          for st in queued pending waiting requested in_progress; do
-            c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=$st \
-                --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length" 2>/dev/null || echo 0)
-            w=$((w + ${c:-0}))
-          done
-          if [ "$w" != "0" ]; then echo "a daily run waits: data/regenerate_due.json keeps it from skipping; it regenerates them"; exit 0; fi
-          gh workflow run daily.yml --ref main -R "$GITHUB_REPOSITORY" -f mode=rebuild && echo "rebuild started"
+          if [ ! -f data/regenerate_due.json ]; then
+            python -m narrativ.derived mark "$KEPT" data/regenerate_due.json "$GITHUB_RUN_ID"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            bash scripts/publish.sh -m "data: regenerate due $(date -u +%F)" -- data/regenerate_due.json
+          fi
+          python -m narrativ.derived rebuild --self "$GITHUB_RUN_ID" || true
       - name: Save the log in the private repo
         if: failure() || cancelled()   # cancelled: also a job stopped at its time limit
         shell: bash

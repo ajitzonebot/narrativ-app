@@ -153,32 +153,47 @@ jobs:
           gh workflow run packs.yml --ref main -R "$GITHUB_REPOSITORY" && echo "packs run started"
       # one code path for every stock (owner, 28 Nov 2026: "every information ties back to the stock"): when Claude's research
       # changed, the full daily pipeline rebuilds every stock from it (decision, Outlook, gates, conviction, ledger, queue,
-      # consistency check) instead of this job patching a few fields; a run already waiting covers it
+      # consistency check) instead of this job patching a few fields. narrativ.derived rebuild (D-0417) starts daily.yml
+      # mode=rebuild only when no daily run waits or runs (it takes the research: a run that started after this research was
+      # pushed checks it out itself, as it waits for this job first; 28 Nov 2026 two rebuilds of the same research) and no
+      # other run of concurrency group funnel is pending (a new run would cancel it, issue cbb80f734b). New research first
+      # publishes the regenerate marker data/regenerate_due.json: a waiting scheduled run or Worker retry would otherwise skip
+      # on a built day and leave the research for the next one (issue 8c14a77bc9). Also every 30 minutes for a marker that
+      # still holds (narrativ.derived due: 36 hours, 3 daily runs) whose rebuild was deferred or never started.
       - name: Rebuild the stocks with the new research
-        if: steps.n.outputs.new == 'true' && steps.d.outputs.busy != 'true'
+        if: steps.d.outputs.busy != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_PUSH_TOKEN: ${{ secrets.NARRATIV_RW_TOKEN }}
+          APP_R2: "0"   # the marker is not an app file
+          NEW: ${{ steps.n.outputs.new }}
           BASE: ${{ steps.n.outputs.base }}
           HEAD: ${{ steps.n.outputs.head }}
         run: |
-          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" "$HEAD" -- docs/data/theses.json; then
-            echo "no research change (only the run log): no rebuild"; exit 0; fi
-          w=0
-          for st in queued pending waiting requested; do
-            c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=$st --jq .total_count 2>/dev/null || echo 0)
-            w=$((w + ${c:-0}))
-          done
-          if [ "$w" != "0" ]; then echo "a daily run is already waiting: it takes the new research"; exit 0; fi
-          # a daily run that started after this research was pushed checks it out itself (it waits for this job first): starting
-          # another would rebuild the same research twice (28 Nov 2026: a manual run at 16:00:46 and this job's at 16:02:11)
-          t=$(git show -s --format=%cI "$HEAD" 2>/dev/null | xargs -I{} date -u -d {} +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)
-          if [ -n "$t" ]; then
-            c=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f status=in_progress \
-                --jq "[.workflow_runs[] | select(.created_at > \"$t\")] | length" 2>/dev/null || echo 0)
-            if [ "${c:-0}" != "0" ]; then echo "a daily run started after this research: it takes it"; exit 0; fi
+          research=0
+          if [ "$NEW" = "true" ]; then
+            if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" "$HEAD" -- docs/data/theses.json; then
+              echo "no research change (only the run log)"
+            else research=1; fi
+          fi
+          due=0
+          if [ -f data/regenerate_due.json ]; then python -m narrativ.derived due && due=1 || true; fi
+          if [ "$research" = 0 ] && [ "$due" = 0 ]; then echo "nothing to rebuild"; exit 0; fi
+          # new research: the marker first (fresh `since`), so whichever daily run builds next takes it, also a scheduled run
+          # or retry that replaces a pending rebuild in the group (review of D-0417)
+          # Not fatal (the public shell runs with -e): a marker that is not published must not skip the rebuild start below.
+          # No check for a running daily run first (unlike the Commit step): a daily run that started meanwhile waits for this
+          # job before it checks out (daily.yml), and if it is a scheduled run or retry on a built day it needs this marker
+          # to build instead of skipping (review round 3).
+          if [ "$research" = 1 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            { python -m narrativ.derived mark-research data/regenerate_due.json "$GITHUB_RUN_ID" \
+              && bash scripts/publish.sh -m "data: regenerate due (new research) $(TZ=Asia/Kolkata date '+%F %H:%M') IST" -- data/regenerate_due.json; } \
+              || echo "::warning::regenerate marker for the new research not published; a waiting daily run may skip it"
           fi
           # mode=rebuild: no NSE API request in the rebuild, stored NSE data is used (ideas.md section 2, 4 Dec 2026)
-          gh workflow run daily.yml --ref main -R "$GITHUB_REPOSITORY" -f mode=rebuild && echo "rebuild started"
+          python -m narrativ.derived rebuild || true
       - name: Save the log in the private repo
         if: failure()
         shell: bash
