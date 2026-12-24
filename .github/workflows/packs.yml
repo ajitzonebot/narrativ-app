@@ -92,7 +92,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 120  # 75 for the build, 45 for the OCR wait
+    # the OCR wait 46, packs 45 (config.PACK_MINUTES), unread documents 6 (packs.REREAD_MINUTES), past calls 12 and latest calls 12
+    # (histdocs), setup 5 = 126, and 14 for the items under way when a budget ends (each is checked only before an item starts)
+    timeout-minutes: 140
     steps:
       - name: Quiet logs (public repo)
         shell: bash

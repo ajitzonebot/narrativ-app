@@ -35,12 +35,14 @@ concurrency:
 jobs:
   funnel:
     runs-on: ubuntu-latest
-    # Time budget (D-0413): run.py stops itself 84 minutes after the job starts (RUN_DEADLINE, health.watchdog); the 41 minutes
+    # Time budget (D-0413): run.py stops itself 84 minutes after the wait for a research publish (RUN_DEADLINE, health.watchdog),
+    # which takes up to 65 minutes and no longer eats the run's own time (issue 5c2cebd7a2); the 41 minutes
     # after it are kept for the publish (own limit 30: gate, three push tries, R2 upload at most 15, archive at most 10), the D1
     # sync with its catch-up (own limit 12), the rebuild start (3) and the log. 23 Dec 2026: with one 90-minute limit for everything, a build published at
     # minute 89.7 had its D1 sync cancelled 28 seconds in (run 51337541890, attempt 4), and a job stopped by the limit saves no
     # log (its later steps are skipped, run 51318471103). The 10 Dec to 22 Dec runs took 4 to 39 minutes.
-    timeout-minutes: 130
+    # The cache save after them took 3 to 6 seconds on 23 and 24 Dec 2026 (issue 561f3873e1), so 1 minute covers it.
+    timeout-minutes: 195
     steps:
       - name: Quiet logs (public repo)
         shell: bash
@@ -50,8 +52,6 @@ jobs:
           echo "Step failed. The full log is saved in the private repo (logs/)."
           exit 1
           EOF
-      - name: Stop time   # run.py ends itself here with its stacks printed (health.watchdog): it fails like any step and its log is saved
-        run: echo "RUN_DEADLINE=$(( $(date +%s) + 84 * 60 ))" >> "$GITHUB_ENV"
       - name: Wait for a running research publish to finish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +63,8 @@ jobs:
             sleep 30
           done
           echo "republish still running after 65 minutes; going on"
+      - name: Stop time   # run.py ends itself here with its stacks printed (health.watchdog): it fails like any step and its log is saved
+        run: echo "RUN_DEADLINE=$(( $(date +%s) + 84 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           repository: ajitzonebot/Narrativ
@@ -115,6 +117,8 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           ruff check .
+          # NSE's price file of the day, which the skip step asked for, waits outside the tree (issue d2c1bb55cd)
+          rm -rf "$RUNNER_TEMP/skip_bhav"; if [ -d data/source_cache/bhav ]; then mv data/source_cache/bhav "$RUNNER_TEMP/skip_bhav"; fi
           python -m pytest -q -p no:cacheprovider
           # the caches are restored next into empty folders: nothing a test left there can reach the run or the saved cache
           # (issue 08dc1c2813, 24 Dec 2026: 224 bare BSE day files). Both are never committed (gitignored, databranch NEVER),
@@ -138,6 +142,14 @@ jobs:
           path: data/news_cache
           key: news-${{ github.run_id }}
           restore-keys: news-
+      - name: Put back the price file the skip step read   # a file the restored cache holds stands
+        if: steps.skip.outputs.skip != 'true'
+        run: |
+          [ -d "$RUNNER_TEMP/skip_bhav" ] || exit 0
+          mkdir -p data/source_cache/bhav
+          for f in "$RUNNER_TEMP"/skip_bhav/*; do
+            [ ! -f "$f" ] || [ -e "data/source_cache/bhav/${f##*/}" ] || cp "$f" data/source_cache/bhav/
+          done
       # The documents new research cites, read before the funnel and saved at once: the cache step above saves only when the
       # whole job succeeds, so on 23 Dec 2026 each failed run read the same documents again until they filled the 90 minutes.
       # Out of time or failed: the funnel reads the rest itself, and what was read is saved.
@@ -233,7 +245,8 @@ jobs:
           APP_R2: "0"   # the marker is not an app file
         run: |
           [ -f "$RUNNER_TEMP/push_done" ] && [ -s "$KEPT" ] || exit 0
-          if [ ! -f data/regenerate_due.json ]; then
+          # none there, or one this run is not in: the push could not add it (push_retry.sh mark_kept)
+          if [ ! -f data/regenerate_due.json ] || ! grep -q "\"$GITHUB_RUN_ID\"" data/regenerate_due.json; then
             python -m narrativ.derived mark "$KEPT" data/regenerate_due.json "$GITHUB_RUN_ID"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
