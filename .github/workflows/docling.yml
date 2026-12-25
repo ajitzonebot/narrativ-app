@@ -114,7 +114,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-eng
           tesseract --version | head -1
-      - run: pip install -r requirements.txt "docling>=2.0" "ocrmypdf>=17"
+      # onnxruntime: docling's OCR (RapidOCR) picks it when installed. Its PyTorch models stopped loading with torch 2.16
+      # ("Cannot use weights_only=True with a checkpoint", 25 Dec 2026), so every scan only docling could read failed
+      - run: pip install -r requirements.txt "docling>=2.0" "ocrmypdf>=17" "onnxruntime<2"
       - uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
