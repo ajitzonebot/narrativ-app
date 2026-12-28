@@ -2126,6 +2126,11 @@
 "date": "2026-12-10",
 "px": 32
 },
+"IMPAL.NS": {
+"src": "https://impal.net/favicon.ico",
+"date": "2026-12-28",
+"px": 64
+},
 "INA.NS": {
 "src": "https://insolationenergy.in/favicon.ico",
 "date": "2026-12-10",
@@ -4996,6 +5001,11 @@
 "date": "2026-12-10",
 "px": 32
 },
+"TRANSWORLD.NS": {
+"src": "https://www.transworld.com/images/favicon.ico",
+"date": "2026-12-28",
+"px": 102
+},
 "TRAVELPLUS.NS": {
 "src": "https://static.travelplusapp.com/images/travelplus/favicon.ico",
 "date": "2026-12-10",
@@ -5760,6 +5770,7 @@
 "INDIAMART.NS": "2026-12-10",
 "INDIANB.NS": "2026-12-10",
 "INDIASHLTR.NS": "2026-12-10",
+"INDIQUBE.NS": "2026-12-28",
 "INDOKEM.NS": "2026-12-10",
 "INDOMIM.NS": "2026-12-10",
 "INDORAMA.NS": "2026-12-10",
