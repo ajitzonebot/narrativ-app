@@ -273,11 +273,11 @@
 },
 "INE00MX01016": {
 "b": "Microfinance Institutions",
-"d": "2026-12-24",
+"d": "2026-12-28",
 "i": "Finance",
 "m": "Financial Services",
 "s": "Financial Services",
-"src": "NSE"
+"src": "BSE"
 },
 "INE00OQ01016": {
 "b": "Pesticides & Agrochemicals",
@@ -6841,11 +6841,11 @@
 },
 "INE1C2101020": {
 "b": "Paper & Paper Products",
-"d": "2026-12-24",
-"i": "Paper Forest & Jute Products",
+"d": "2026-12-28",
+"i": "Paper, Forest & Jute Products",
 "m": "Commodities",
 "s": "Forest Materials",
-"src": "NSE"
+"src": "BSE"
 },
 "INE1C6T01020": {
 "b": "Other Electrical Equipment",
@@ -6968,12 +6968,12 @@
 "src": "BSE"
 },
 "INE1HT701013": {
-"b": "Other Industrial Products",
-"d": "2026-12-24",
-"i": "Industrial Products",
+"b": "Industrial Products",
+"d": "2026-12-28",
+"i": "Industrial Manufacturing",
 "m": "Industrials",
 "s": "Capital Goods",
-"src": "NSE"
+"src": "BSE"
 },
 "INE1JTV01015": {
 "b": "Residential, Commercial Projects",
@@ -6989,6 +6989,14 @@
 "i": "Industrial Manufacturing",
 "m": "Industrials",
 "s": "Capital Goods",
+"src": "BSE"
+},
+"INE1L8901028": {
+"b": "Gems, Jewellery And Watches",
+"d": "2026-12-28",
+"i": "Consumer Durables",
+"m": "Consumer Discretionary",
+"s": "Consumer Durables",
 "src": "BSE"
 },
 "INE1M2N01020": {
@@ -9057,11 +9065,11 @@
 },
 "INE2HMM01011": {
 "b": "Hotels & Resorts",
-"d": "2026-12-24",
+"d": "2026-12-28",
 "i": "Leisure Services",
 "m": "Consumer Discretionary",
 "s": "Consumer Services",
-"src": "NSE"
+"src": "BSE"
 },
 "INE2IXO01012": {
 "b": "Gems, Jewellery And Watches",
@@ -9081,11 +9089,11 @@
 },
 "INE2J9C01014": {
 "b": "Trading - Chemicals",
-"d": "2026-12-24",
+"d": "2026-12-28",
 "i": "Chemicals & Petrochemicals",
 "m": "Commodities",
 "s": "Chemicals",
-"src": "NSE"
+"src": "BSE"
 },
 "INE2KCE01013": {
 "b": "Dairy Products",
@@ -9105,11 +9113,11 @@
 },
 "INE2PJK01022": {
 "b": "Breweries & Distilleries",
-"d": "2026-12-24",
+"d": "2026-12-28",
 "i": "Beverages",
 "m": "Fast Moving Consumer Goods",
 "s": "Fast Moving Consumer Goods",
-"src": "NSE"
+"src": "BSE"
 },
 "INE2S5801018": {
 "b": "Aluminium, Copper & Zinc Products",
@@ -13877,6 +13885,14 @@
 "i": "Healthcare Services",
 "m": "Healthcare",
 "s": "Healthcare",
+"src": "BSE"
+},
+"INE594R01018": {
+"b": "Non Banking Financial Company (NBFC)",
+"d": "2026-12-28",
+"i": "Finance",
+"m": "Financial Services",
+"s": "Financial Services",
 "src": "BSE"
 },
 "INE594W01042": {

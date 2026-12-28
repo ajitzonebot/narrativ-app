@@ -599,6 +599,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=526173&Company=Andrew-Yule-%26-Company-Ltd&qtr=131.00&RType="
 },
+"ANJALILAB.NS": {
+"checked": "2026-12-28",
+"code": "545086",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "APIS.BO": {
 "checked": "2026-12-14",
 "code": "506166",
@@ -651,6 +658,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/NBFC.aspx?Code=512437&qtr=378&Rtype=P&Company=Apollo-Finvest-India-Ltd"
+},
+"APPLCONTNR.NS": {
+"checked": "2026-12-24",
+"code": "545080",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "ARIHANT.NS": {
 "checked": "2026-11-16",
@@ -922,7 +936,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531847&Company=Asian-Star-Company-Ltd&qtr=131.00&RType="
 },
 "ATOMBERG.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545070",
 "fy": {},
 "q": {},
@@ -1919,6 +1933,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=533108&Company=Bhilwara-Technical-Textiles-Ltd&qtr=131.00&RType="
+},
+"CARLINDIA.NS": {
+"checked": "2026-12-24",
+"code": "545083",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "CCME.BO": {
 "checked": "2026-11-16",
@@ -2945,7 +2966,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=531676&Company=Emrock-Corporation-Ltd&qtr=131.00&RType="
 },
 "ENCUBE.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545047",
 "fy": {},
 "q": {},
@@ -3096,7 +3117,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=511628&Company=Fedders-Holding-Ltd&qtr=131.00&RType="
 },
 "FIBE.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545067",
 "fy": {},
 "q": {},
@@ -3151,7 +3172,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=522017&Company=Fluidomat-Ltd&qtr=131.00&RType="
 },
 "FOODLINK.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545033",
 "fy": {},
 "q": {},
@@ -3695,7 +3716,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539479&Company=GTV-Engineering-Ltd&qtr=131.00&RType="
 },
 "GUJVICTORY.NS": {
-"checked": "2026-12-21",
+"checked": "2026-12-28",
 "code": "545052",
 "fy": {},
 "q": {},
@@ -4013,6 +4034,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=500449&Company=Hindustan-Organic-Chemicals-Ltd&qtr=131.00&RType="
 },
+"HOTELPOLO.NS": {
+"checked": "2026-12-24",
+"code": "545079",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "HPBL.BO": {
 "checked": "2026-11-16",
 "code": "526717",
@@ -4149,7 +4177,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=535667&Company=India-Finsec-Ltd&qtr=131.00&RType="
 },
 "INCRDFIN.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545063",
 "fy": {},
 "q": {},
@@ -4595,7 +4623,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=524592&Company=Jaysynth-Orgochem-Ltd&qtr=131.00&RType="
 },
 "JAYTEX.BO": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "512233",
 "fy": {
 "2019-03-31": {
@@ -5381,7 +5409,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=502958&Company=Lakshmi-Mills-Company-Ltd-$&qtr=131.00&RType="
 },
 "LALBABA.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545066",
 "fy": {},
 "q": {},
@@ -5652,7 +5680,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517449&Company=Magna-Electro-Castings-Ltd-$&qtr=131.00&RType="
 },
 "MAHACOAL.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545032",
 "fy": {},
 "q": {},
@@ -5960,7 +5988,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=538668&Company=Meghna-Infracon-Infrastructure-Ltd&qtr=131.00&RType="
 },
 "MILEGEARS.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545056",
 "fy": {},
 "q": {},
@@ -6219,7 +6247,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=517336&Company=Modern-Malleables-Ltd&qtr=131.00&RType="
 },
 "MONOMARK.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545045",
 "fy": {},
 "q": {},
@@ -7373,7 +7401,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=519299&Company=Prime-Industries-Ltd&qtr=131.00&RType="
 },
 "PRISMOYO.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545069",
 "fy": {},
 "q": {},
@@ -8700,6 +8728,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=523606&Company=Sika-Interplant-Systems-Ltd&qtr=131.00&RType="
 },
+"SILLVERTON.NS": {
+"checked": "2026-12-24",
+"code": "545078",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "SIMMOND.BO": {
 "checked": "2026-11-16",
 "code": "507998",
@@ -9282,6 +9317,13 @@
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=526211&Company=Suraj-Industries-Ltd&qtr=131.00&RType="
 },
+"SVATANTRA.NS": {
+"checked": "2026-12-24",
+"code": "545077",
+"fy": {},
+"q": {},
+"url": "--"
+},
 "SVGLOBAL.NS": {
 "checked": "2026-11-16",
 "code": "535621",
@@ -9684,7 +9726,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=524717&Company=Titan-Biotech-Ltd&qtr=131.00&RType="
 },
 "TMCINDIA.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545049",
 "fy": {},
 "q": {},
@@ -9922,6 +9964,13 @@
 }
 },
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=539518&Company=Uday-Jewellery-Industries-Ltd&qtr=131.00&RType="
+},
+"UJINPHARMA.NS": {
+"checked": "2026-12-24",
+"code": "545081",
+"fy": {},
+"q": {},
+"url": "--"
 },
 "ULTRAMAR.NS": {
 "checked": "2026-11-16",
@@ -10212,7 +10261,7 @@
 "url": "https://www.bseindia.com/corporates/results.aspx?Code=512229&Company=Veritas-(India)-Ltd&qtr=131.00&RType="
 },
 "VERITASFIN.NS": {
-"checked": "2026-12-18",
+"checked": "2026-12-28",
 "code": "545062",
 "fy": {},
 "q": {},
