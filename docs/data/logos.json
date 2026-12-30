@@ -1,5 +1,5 @@
 {
-"updated": "2026-12-29",
+"updated": "2026-12-30",
 "logos": {
 "3BBLACKBIO.NS": {
 "src": "https://3bblackbio.com/cimages/favcon.png",
@@ -1125,6 +1125,11 @@
 "src": "https://cityunionbank.bank.in/assets/frontend/images/favicon.jpg",
 "date": "2026-12-11",
 "px": 69
+},
+"CUPID.NS": {
+"src": "https://i0.wp.com/www.cupidlimited.com/wp-content/uploads/2025/09/Cupid-Icon.png?fit=180%2C180&#038;ssl=1",
+"date": "2026-12-30",
+"px": 180
 },
 "CYBERTECH.NS": {
 "src": "https://cybertech.com/wp-content/uploads/2023/10/cropped-CT-Logo-1-e1696332311115-180x180.png",
@@ -4191,6 +4196,11 @@
 "date": "2026-12-10",
 "px": 32
 },
+"SDE.NS": {
+"src": "https://www.sagardefence.com/apple-icon.png?1da116697aa6f3cf",
+"date": "2026-12-29",
+"px": 94
+},
 "SEAMECLTD.NS": {
 "src": "https://seamec.in/images/favicon.png",
 "date": "2026-12-10",
@@ -5809,6 +5819,7 @@
 "KAMDHENU.NS": "2026-12-10",
 "KANSAINER.NS": "2026-12-10",
 "KARURVYSYA.NS": "2026-12-10",
+"KBUILD.NS": "2026-12-29",
 "KCP.NS": "2026-12-10",
 "KELENRG.BO": "2026-12-10",
 "KENNAMET.NS": "2026-12-10",
@@ -6052,6 +6063,7 @@
 "SUNPHARMA.NS": "2026-12-10",
 "SUNRAKSHAK.NS": "2026-12-10",
 "SUNSHIEL.NS": "2026-12-10",
+"SUPREET.NS": "2026-12-29",
 "SUPREMEIND.NS": "2026-12-10",
 "SURJIND.BO": "2026-12-10",
 "SUTLEJTEX.NS": "2026-12-10",

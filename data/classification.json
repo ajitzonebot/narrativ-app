@@ -3375,6 +3375,14 @@
 "s": "Consumer Durables",
 "src": "BSE"
 },
+"INE0H1W01021": {
+"b": "Aerospace & Defense",
+"d": "2026-12-30",
+"i": "Aerospace & Defense",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
+},
 "INE0H4201019": {
 "b": "Residential, Commercial Projects",
 "d": "2026-11-16",
@@ -3830,6 +3838,14 @@
 "m": "Industrials",
 "s": "Capital Goods",
 "src": "BSE"
+},
+"INE0LDS01021": {
+"b": "Specialty Chemicals",
+"d": "2026-12-30",
+"i": "Chemicals & Petrochemicals",
+"m": "Commodities",
+"s": "Chemicals",
+"src": "NSE"
 },
 "INE0LEG01024": {
 "b": "Other Industrial Products",
@@ -6991,6 +7007,14 @@
 "s": "Capital Goods",
 "src": "BSE"
 },
+"INE1L6W01015": {
+"b": "Civil Construction",
+"d": "2026-12-30",
+"i": "Construction",
+"m": "Industrials",
+"s": "Construction",
+"src": "NSE"
+},
 "INE1L8901028": {
 "b": "Gems, Jewellery And Watches",
 "d": "2026-12-28",
@@ -9538,6 +9562,14 @@
 "INE319Y01024": {
 "b": "Castings & Forgings",
 "d": "2026-12-24",
+"i": "Industrial Products",
+"m": "Industrials",
+"s": "Capital Goods",
+"src": "NSE"
+},
+"INE319Z01021": {
+"b": "Iron & Steel Products",
+"d": "2026-12-30",
 "i": "Industrial Products",
 "m": "Industrials",
 "s": "Capital Goods",
