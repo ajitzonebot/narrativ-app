@@ -17583,6 +17583,14 @@
 "s": "Capital Goods",
 "src": "BSE"
 },
+"INE855F01042": {
+"b": "IT Enabled Services",
+"d": "2027-01-01",
+"i": "IT - Services",
+"m": "Information Technology",
+"s": "Information Technology",
+"src": "BSE"
+},
 "INE855R01021": {
 "b": "Diversified Commercial Services",
 "d": "2026-11-16",
